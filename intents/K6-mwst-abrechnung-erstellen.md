@@ -1,6 +1,6 @@
 # Intent K6: MWST-Abrechnung erstellen
 
-- Status: Entwurf, Fachfragen von Reto am 6.12.2026 entschieden, Bestätigung durch Reto bis 10.1.2027
+- Status: von Reto bestätigt (6.12.2026)
 - Quelle: feinkonzept/05-Intent-Katalog.md
 
 

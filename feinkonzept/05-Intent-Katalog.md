@@ -6,14 +6,14 @@ Für alle Intents gelten die Definition of Done im Projektplan, das Datenmodell 
 
 | # | Intent | Agent | Priorität | Sprint | Status |
 | --- | --- | --- | --- | --- | --- |
-| K1 | Eingangsrechnungen verbuchen | Kreditorenbuchhalter | Muss | 3 | Entwurf |
-| K2 | Ausgangsrechnungen erstellen | Debitorenbuchhalter | Muss | 4 | Entwurf |
-| K3 | Ausgangsrechnungen verbuchen | Debitorenbuchhalter | Muss | 4 | Entwurf |
-| K4 | Zahlungen abgleichen und verbuchen | Bankbuchhalter | Muss | 5 | Entwurf |
-| K5 | Monats- oder Quartalsabschluss buchen | Hauptbuchbuchhalter | Muss | 6 | Entwurf |
-| K6 | MWST-Abrechnung erstellen | Hauptbuchbuchhalter | Muss | 6 | Entwurf |
-| K7 | Jahresabschluss ohne Treuhänder | Hauptbuchbuchhalter | Muss | 7 | Entwurf |
-| K8 | Datenübernahme aus Drittsystemen | Hauptbuchbuchhalter | Muss | 2 | Entwurf |
+| K1 | Eingangsrechnungen verbuchen | Kreditorenbuchhalter | Muss | 3 | von Reto bestätigt (6.12.2026) |
+| K2 | Ausgangsrechnungen erstellen | Debitorenbuchhalter | Muss | 4 | von Reto bestätigt (6.12.2026) |
+| K3 | Ausgangsrechnungen verbuchen | Debitorenbuchhalter | Muss | 4 | von Reto bestätigt (6.12.2026) |
+| K4 | Zahlungen abgleichen und verbuchen | Bankbuchhalter | Muss | 5 | von Reto bestätigt (6.12.2026) |
+| K5 | Monats- oder Quartalsabschluss buchen | Hauptbuchbuchhalter | Muss | 6 | von Reto bestätigt (6.12.2026) |
+| K6 | MWST-Abrechnung erstellen | Hauptbuchbuchhalter | Muss | 6 | von Reto bestätigt (6.12.2026) |
+| K7 | Jahresabschluss ohne Treuhänder | Hauptbuchbuchhalter | Muss | 7 | von Reto bestätigt (6.12.2026) |
+| K8 | Datenübernahme aus Drittsystemen | Hauptbuchbuchhalter | Muss | 2 | von Reto bestätigt (6.12.2026) |
 
 ---
 
