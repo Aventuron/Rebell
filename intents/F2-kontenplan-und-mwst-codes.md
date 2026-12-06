@@ -1,7 +1,7 @@
 # Intent F2: Kontenplan und MWST-Codes
 
 - Fundament (Sprint 1, Release R0)
-- Status: Entwurf, zur Bestätigung durch Reto
+- Status: von Reto bestätigt (6.12.2026)
 - Quelle: feinkonzept/02-Roadmap.md (Sprint 1), sprints/sprint-01.md
 
 **Absicht.** Ein neues Unternehmen kann sofort buchen, ohne einen Kontenplan von Hand anzulegen.

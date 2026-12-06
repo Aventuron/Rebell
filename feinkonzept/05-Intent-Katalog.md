@@ -15,7 +15,7 @@ Für alle Intents gelten die Definition of Done im Projektplan, das Datenmodell 
 | K7 | Jahresabschluss ohne Treuhänder | Hauptbuchbuchhalter | Muss | 7 | von Reto bestätigt (6.12.2026) |
 | K8 | Datenübernahme aus Drittsystemen | Hauptbuchbuchhalter | Muss | 2 | von Reto bestätigt (6.12.2026) |
 
-Fundament-Intents (Sprint 1, Dateien in intents/F1 bis F5): F1 Mandant, Unternehmen, Benutzer und Rollen; F2 Kontenplan und MWST-Codes; F3 Buchen über die API; F4 Änderungsprotokoll; F5 MCP- und Modell-Gateway-Grundgerüst. Status: Entwurf, zur Bestätigung durch Reto.
+Fundament-Intents (Sprint 1, Dateien in intents/F1 bis F5): F1 Mandant, Unternehmen, Benutzer und Rollen; F2 Kontenplan und MWST-Codes; F3 Buchen über die API; F4 Änderungsprotokoll; F5 MCP- und Modell-Gateway-Grundgerüst. Status: von Reto bestätigt (6.12.2026).
 
 ---
 

@@ -1,7 +1,7 @@
 # Intent F3: Buchen über die API
 
 - Fundament (Sprint 1, Release R0)
-- Status: Entwurf, zur Bestätigung durch Reto
+- Status: von Reto bestätigt (6.12.2026)
 - Quelle: feinkonzept/02-Roadmap.md (Sprint 1), sprints/sprint-01.md
 
 **Absicht.** Menschen, eigene Agenten und fremde Programme buchen über denselben Weg, ohne Doppelbuchungen und ohne Lücken.

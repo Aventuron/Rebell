@@ -1,7 +1,7 @@
 # Intent F1: Mandant, Unternehmen, Benutzer und Rollen
 
 - Fundament (Sprint 1, Release R0)
-- Status: Entwurf, zur Bestätigung durch Reto
+- Status: von Reto bestätigt (6.12.2026)
 - Quelle: feinkonzept/02-Roadmap.md (Sprint 1), sprints/sprint-01.md
 
 **Absicht.** Sandra und Leo führen mehrere Firmen in einem Zugang und bestimmen, wer was sehen und tun darf.

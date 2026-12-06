@@ -16,7 +16,7 @@ Stand 6.12.2026 · von Reto freigegeben (6.12.2026)
 
 ## Fundament-Intents (neu, von Reto zu bestätigen)
 
-Die acht Kernabläufe K1 bis K8 brauchen ein Fundament, das bisher nur in der Roadmap als Stichwort steht. Ich schlage fünf Fundament-Intents F1 bis F5 vor. Sie liegen als Dateien in intents/F1 bis F5 und warten auf Retos Bestätigung.
+Die acht Kernabläufe K1 bis K8 brauchen ein Fundament, das bisher nur in der Roadmap als Stichwort steht. Ich schlage fünf Fundament-Intents F1 bis F5 vor. Sie liegen als Dateien in intents/F1 bis F5 und sind von Reto bestätigt (6.12.2026).
 
 ### F1 Mandant, Unternehmen, Benutzer und Rollen
 
