@@ -60,3 +60,6 @@ table.bericht tr.konto td { font-size: .85rem; color: #57534e; }
 table.bericht tr.konto td:first-child { padding-left: 3.2rem; }
 table.bericht .nummer { display: inline-block; min-width: 3.5rem; font-variant-numeric: tabular-nums; }
 table.bericht tr.total td { font-weight: 700; border-top: 2px solid #1c1917; }
+.pruefung { background: #fff; border: 1px solid #e7e5e4; border-left: 4px solid currentColor; padding: .6rem .9rem; border-radius: 6px; margin-bottom: 1rem; }
+.pruefung.ok { color: #15803d; } .pruefung.fehler { color: #b91c1c; }
+code { font-size: .8rem; }

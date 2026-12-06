@@ -33,6 +33,19 @@ import {
   bilanz,
   erfolgsrechnung,
   saldenliste,
+  archivPruefen,
+  belegEintragen,
+  belegLesen,
+  belegPruefen,
+  belegVerknuepfen,
+  belegVerlauf,
+  belegVorhanden,
+  belegeFuerPruefung,
+  belegeListe,
+  sha256Hex,
+  speicherSchluessel,
+  sperrfrist,
+  BELEG_HOECHSTENS,
   type Absender,
   type Kontext,
   type Trx,
@@ -41,6 +54,7 @@ import {
 import { ALLE, Datum, Uuid } from "./schemas.js";
 import type { Auth } from "./auth.js";
 import { graphqlAnbinden } from "./graphql.js";
+import type { Speicher } from "./speicher.js";
 import { alsCsv, alsPdf, bilanzZeilen, erZeilen, saldenlisteZeilen, type Bericht } from "./bericht-export.js";
 
 export interface AppOptionen {
@@ -50,6 +64,10 @@ export interface AppOptionen {
   /** Ermittelt den angemeldeten Benutzer aus der Sitzung (Better Auth); null, wenn keine Sitzung besteht. */
   sitzung?: (req: FastifyRequest) => Promise<string | null>;
   logger?: boolean;
+  /** Objektspeicher für Belege (F9); ohne Angabe sind die Beleg-Endpunkte nicht verfügbar (503) */
+  speicher?: Speicher;
+  /** Testumgebung: Sperrfrist in Tagen statt 10 Jahre (Entscheid Reto) */
+  archivSperreTage?: number;
 }
 
 declare module "fastify" {
@@ -705,6 +723,172 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       const e = await als(req, (trx, k) => erfolgsrechnung(trx, k, req.params.unternehmenId, req.query.von, req.query.bis));
       return berichtAntwort(reply, req.query.format, e, () => erZeilen(e, req.query.detail ?? false), `erfolgsrechnung-${e.von}-${e.bis}`);
     },
+  );
+
+  // ---------------- Belegarchiv (F9) ----------------
+  app.addContentTypeParser(["application/pdf", "image/jpeg", "image/png", "application/octet-stream"], { parseAs: "buffer", bodyLimit: BELEG_HOECHSTENS + 1024 }, (_req, body, done) =>
+    done(null, body),
+  );
+  const speicher = () => {
+    if (!opt.speicher) throw new FachFehler("speicher_fehler", "kein Belegspeicher eingerichtet");
+    return opt.speicher;
+  };
+  const UBelP = { type: "object", required: ["unternehmenId", "belegId"], properties: { unternehmenId: Uuid, belegId: Uuid } };
+  type UBel = { Params: { unternehmenId: string; belegId: string } };
+  const heuteCH = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+  const belegImUnternehmen = <T extends { unternehmenId: string }>(b: T, unternehmenId: string) => {
+    if (b.unternehmenId !== unternehmenId) throw new FachFehler("nicht_gefunden", "Beleg");
+    return b;
+  };
+
+  app.post<U & { Querystring: { dateiname?: string }; Body: Buffer }>(
+    "/v1/unternehmen/:unternehmenId/belege",
+    {
+      bodyLimit: BELEG_HOECHSTENS + 1024,
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Beleg hochladen (PDF, JPEG, PNG; höchstens 20 MB). Inhalt als Rumpf, Dateityp im Kopf Content-Type",
+        description:
+          "Der Beleg wird mit Prüfwert (SHA-256) archiviert und im Objektspeicher gesperrt (10 Jahre ab Ende des Geschäftsjahres). " +
+          "Derselbe Inhalt im selben Unternehmen ergibt keinen zweiten Beleg (200, bereitsVorhanden).",
+        params: UP,
+        headers: idemKopf,
+        querystring: { type: "object", properties: { dateiname: { type: "string", maxLength: 255 } } },
+        consumes: ["application/pdf", "image/jpeg", "image/png", "application/octet-stream"],
+        response: { 200: { $ref: "Beleg#" }, 201: { $ref: "Beleg#" }, ...fehler(400, 401, 403, 409, 413, 422, 503) },
+      },
+    },
+    async (req, reply) => {
+      const schluessel = idempotenz(req);
+      if (!Buffer.isBuffer(req.body)) throw new FachFehler("beleg_ungueltig", "Inhalt als Rumpf mit Content-Type application/pdf, image/jpeg oder image/png");
+      const inhalt = req.body;
+      const p = belegPruefen(inhalt);
+      const { beleg, neu } = await als(req, async (trx, k) => {
+        const vorhanden = await belegVorhanden(trx, k, req.params.unternehmenId, { sha256: p.sha256, idempotenzSchluessel: schluessel });
+        if (vorhanden) return { beleg: vorhanden, neu: false };
+        const sk = speicherSchluessel(k.mandantId, req.params.unternehmenId, p.sha256);
+        const gesperrtBis = await sperrfrist(trx, req.params.unternehmenId, heuteCH(), opt.archivSperreTage);
+        await speicher().ablegen(sk, inhalt, p.medientyp, gesperrtBis);
+        const b = await belegEintragen(trx, k, {
+          unternehmenId: req.params.unternehmenId,
+          dateiname: req.query.dateiname ?? `beleg-${p.sha256.slice(0, 12)}${p.medientyp === "application/pdf" ? ".pdf" : p.medientyp === "image/png" ? ".png" : ".jpg"}`,
+          ...p,
+          speicherSchluessel: sk,
+          gesperrtBis,
+          idempotenzSchluessel: schluessel,
+        });
+        return { beleg: b, neu: true };
+      });
+      return reply.status(neu ? 201 : 200).send({ ...beleg, bereitsVorhanden: !neu });
+    },
+  );
+
+  app.get<U & { Querystring: { buchungId?: string; anzahl?: number } }>(
+    "/v1/unternehmen/:unternehmenId/belege",
+    {
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Belege auflisten (neueste zuerst), optional nur die einer Buchung",
+        params: UP,
+        querystring: { type: "object", properties: { buchungId: Uuid, anzahl: { type: "integer", minimum: 1, maximum: 500 } } },
+        response: { 200: { type: "array", items: { $ref: "Beleg#" } }, ...fehler(401, 403) },
+      },
+    },
+    (req) => als(req, (trx, k) => belegeListe(trx, k, req.params.unternehmenId, req.query)),
+  );
+
+  app.get<UBel>(
+    "/v1/unternehmen/:unternehmenId/belege/:belegId",
+    {
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Angaben zu einem Beleg mit Verlauf (der Abruf wird selbst ein Glied der Prüfwert-Kette)",
+        params: UBelP,
+        response: { 200: { $ref: "Beleg#" }, ...fehler(401, 403, 404) },
+      },
+    },
+    (req) =>
+      als(req, async (trx, k) => {
+        const { speicherSchluessel: _, ...b } = belegImUnternehmen(await belegLesen(trx, k, req.params.belegId, "angaben"), req.params.unternehmenId);
+        return { ...b, verlauf: await belegVerlauf(trx, k, b.id) };
+      }),
+  );
+
+  app.get<UBel>(
+    "/v1/unternehmen/:unternehmenId/belege/:belegId/inhalt",
+    {
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Inhalt eines Belegs (Original); jeder Abruf wird ein Glied der Prüfwert-Kette",
+        params: UBelP,
+        produces: ["application/pdf", "image/jpeg", "image/png"],
+        response: fehler(401, 403, 404, 503),
+      },
+    },
+    async (req, reply) => {
+      const { b, inhalt } = await als(req, async (trx, k) => {
+        const b = belegImUnternehmen(await belegLesen(trx, k, req.params.belegId, "inhalt"), req.params.unternehmenId);
+        const inhalt = await speicher().lesen(b.speicherSchluessel);
+        if (sha256Hex(inhalt) !== b.sha256) throw new FachFehler("speicher_fehler", "Inhalt weicht vom Prüfwert ab");
+        return { b, inhalt };
+      });
+      return reply
+        .type(b.medientyp)
+        .header("content-disposition", `inline; filename*=UTF-8''${encodeURIComponent(b.dateiname)}`)
+        .header("x-content-sha256", b.sha256)
+        .send(inhalt);
+    },
+  );
+
+  for (const [methode, aktion] of [["PUT", "verknuepfen"], ["DELETE", "loesen"]] as const) {
+    app.route<{ Params: { unternehmenId: string; belegId: string; buchungId: string } }>({
+      method: methode,
+      url: "/v1/unternehmen/:unternehmenId/belege/:belegId/buchungen/:buchungId",
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: aktion === "verknuepfen" ? "Beleg mit einer Buchung verknüpfen (Glied der Prüfwert-Kette)" : "Verknüpfung lösen (Glied der Prüfwert-Kette; die alte Verknüpfung bleibt nachvollziehbar)",
+        params: { type: "object", required: ["unternehmenId", "belegId", "buchungId"], properties: { unternehmenId: Uuid, belegId: Uuid, buchungId: Uuid } },
+        response: { 204: { type: "null" }, ...fehler(401, 403, 404, 409, 422) },
+      },
+      handler: async (req, reply) => {
+        await als(req, async (trx, k) => {
+          await pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId);
+          await belegVerknuepfen(trx, k, req.params.unternehmenId, req.params.belegId, req.params.buchungId, aktion);
+        });
+        return reply.status(204).send();
+      },
+    });
+  }
+
+  app.get<{ Querystring: { inhalte?: boolean } }>(
+    "/v1/archiv/pruefung",
+    {
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Prüfwert-Kette des Mandanten nachrechnen, Siegel prüfen und (inhalte=true) jeden Beleg im Speicher mit seinem Prüfwert vergleichen",
+        querystring: { type: "object", properties: { inhalte: { type: "boolean", default: false } } },
+        response: { 200: { $ref: "Pruefbericht#" }, ...fehler(401, 403) },
+      },
+    },
+    (req) =>
+      als(req, async (trx, k) => {
+        const bericht = await archivPruefen(trx, k);
+        let geprueft = 0;
+        let ohneInhalt = 0;
+        if (req.query.inhalte) {
+          for (const b of await belegeFuerPruefung(trx, k)) {
+            const inhalt = await speicher().lesen(b.speicher_schluessel).catch(() => null);
+            if (!inhalt) {
+              ohneInhalt++;
+              bericht.befunde.push({ nr: null, befund: `Beleg ${b.id}: Inhalt fehlt im Speicher` });
+            } else if (sha256Hex(inhalt) !== b.sha256) {
+              bericht.befunde.push({ nr: null, befund: `Beleg ${b.id}: Inhalt weicht vom Prüfwert ab` });
+            }
+            geprueft++;
+          }
+        }
+        return { ...bericht, ok: bericht.befunde.length === 0, belege: { geprueft, ohneInhalt } };
+      }),
   );
 
   // GraphQL nur lesend (F5), unter /v1 mit derselben Anmeldung

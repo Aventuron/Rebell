@@ -1,6 +1,10 @@
 /**
  * Prüffälle F5 (MCP): Werkzeuge mit den Rechten des Zugangs, Entwürfe als Standard.
  */
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DateiSpeicher } from "./speicher.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -42,7 +46,7 @@ beforeAll(async () => {
       await trx.insertInto("rebell.api_schluessel_berechtigung").values({ mandant_id: k.mandantId, api_schluessel_id: sch.id, unternehmen_id: u, rolle: "buchhalter" }).execute();
     });
   }
-  app = await bauen({ rebell });
+  app = await bauen({ rebell, speicher: new DateiSpeicher(await mkdtemp(path.join(tmpdir(), "rebell-mcp-archiv-"))) });
   await mcpAnbinden(app, { basisUrl: "http://127.0.0.1" });
   basis = await app.listen({ host: "127.0.0.1", port: 0 });
 }, 60_000);
@@ -65,7 +69,7 @@ describe("F5 MCP-Server", () => {
     const c = await verbinden(ENTWURF);
     const { tools } = await c.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
-      "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
+      "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
       "konto_abfragen", "kostenstelle_anlegen", "kostenstellen_auflisten", "unternehmen_auflisten",
     ]);
     await c.close();
@@ -158,6 +162,25 @@ describe("F5 MCP-Server", () => {
     const f = await verbinden(FREMD);
     const fremd = await f.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "erfolgsrechnung", von: "2026-01-01", bis: "2026-12-31" } });
     expect(fremd.isError).toBe(true);
+    await c.close();
+    await f.close();
+  });
+
+  it("F9: Beleg über MCP archivieren, auflisten und das Archiv prüfen", async () => {
+    const c = await verbinden(ENTWURF);
+    const pdf = Buffer.from("%PDF-1.4\n% Quittung MCP\n%%EOF\n").toString("base64");
+    const h = await c.callTool({ name: "beleg_hochladen", arguments: { unternehmenId: u1, dateiname: "quittung.pdf", inhaltBase64: pdf, idempotenzSchluessel: "mcp-beleg-0001" } });
+    expect(h.isError, inhalt(h)).toBeFalsy();
+    const beleg = JSON.parse(inhalt(h).split("\n\n").slice(1).join("\n\n"));
+    expect(beleg).toMatchObject({ dateiname: "quittung.pdf", medientyp: "application/pdf", kanal: "mcp" });
+    const nochmals = await c.callTool({ name: "beleg_hochladen", arguments: { unternehmenId: u1, dateiname: "quittung.pdf", inhaltBase64: pdf, idempotenzSchluessel: "mcp-beleg-0002" } });
+    expect(inhalt(nochmals)).toContain("schon archiviert");
+    const liste = JSON.parse(inhalt(await c.callTool({ name: "belege_auflisten", arguments: { unternehmenId: u1 } })));
+    expect(liste.map((b: { id: string }) => b.id)).toContain(beleg.id);
+    const p = JSON.parse(inhalt(await c.callTool({ name: "archiv_pruefen", arguments: {} })));
+    expect(p).toMatchObject({ ok: true, belege: { geprueft: 1, ohneInhalt: 0 } });
+    const f = await verbinden(FREMD);
+    expect((await f.callTool({ name: "belege_auflisten", arguments: { unternehmenId: u1 } })).isError).toBe(true);
     await c.close();
     await f.close();
   });

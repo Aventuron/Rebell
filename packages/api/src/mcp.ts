@@ -53,14 +53,14 @@ function fehler(daten: { code?: string; title?: string; detail?: string }) {
 
 function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
   const server = new McpServer({ name: "rebell", version: "0.1.0" });
-  const aufruf = async (method: "GET" | "POST", url: string, payload?: unknown, idem?: string) => {
+  const aufruf = async (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown, idem?: string, typ?: string) => {
     const r = await app.inject({
       method,
       url,
-      headers: { ...zugang.kopf, "x-rebell-intern": INTERN, "x-rebell-weg": "mcp", ...(idem ? { "idempotency-key": idem } : {}) },
+      headers: { ...zugang.kopf, "x-rebell-intern": INTERN, "x-rebell-weg": "mcp", ...(idem ? { "idempotency-key": idem } : {}), ...(typ ? { "content-type": typ } : {}) },
       ...(payload !== undefined ? { payload: payload as object } : {}),
     });
-    return { ok: r.statusCode < 400, daten: r.json() };
+    return { ok: r.statusCode < 400, daten: r.statusCode === 204 ? { ok: true } : r.json() };
   };
 
   server.registerTool(
@@ -294,6 +294,72 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     async ({ unternehmenId, bericht, ...f }) => {
       const q = new URLSearchParams(Object.entries(f).filter(([, w]) => w !== undefined) as [string, string][]).toString();
       const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/berichte/${bericht}${q ? `?${q}` : ""}`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  // ---------------- Belegarchiv (F9) ----------------
+  server.registerTool(
+    "belege_auflisten",
+    {
+      title: "Belege auflisten",
+      description: "Archivierte Belege eines Unternehmens (neueste zuerst) mit Prüfwert, Sperrfrist und verknüpften Buchungen; optional nur die Belege einer Buchung.",
+      inputSchema: { unternehmenId: z.string().uuid(), buchungId: z.string().uuid().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, buchungId }) => {
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/belege${buchungId ? `?buchungId=${buchungId}` : ""}`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "beleg_hochladen",
+    {
+      title: "Beleg archivieren",
+      description:
+        "Archiviert einen Beleg (PDF, JPEG oder PNG, Base64, höchstens 20 MB) unveränderbar für 10 Jahre. Derselbe Inhalt wird nicht doppelt archiviert. " +
+        "Nur Belege hochladen, die der Benutzer dafür bestimmt hat.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        dateiname: z.string().min(1).max(255),
+        inhaltBase64: z.string().min(8),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, dateiname, inhaltBase64, idempotenzSchluessel }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/belege?dateiname=${encodeURIComponent(dateiname)}`, Buffer.from(inhaltBase64, "base64"), idempotenzSchluessel, "application/octet-stream");
+      return r.ok ? text(r.daten, (r.daten as { bereitsVorhanden?: boolean }).bereitsVorhanden ? "Dieser Beleg war schon archiviert." : "Beleg archiviert.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "beleg_verknuepfen",
+    {
+      title: "Beleg mit Buchung verknüpfen oder lösen",
+      description: "Verknüpft einen archivierten Beleg mit einer Buchung (oder löst die Verknüpfung). Jede Änderung bleibt im Archivprotokoll nachvollziehbar.",
+      inputSchema: { unternehmenId: z.string().uuid(), belegId: z.string().uuid(), buchungId: z.string().uuid(), loesen: z.boolean().optional() },
+      annotations: { destructiveHint: false, idempotentHint: false },
+    },
+    async ({ unternehmenId, belegId, buchungId, loesen }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf(loesen ? "DELETE" : "PUT", `/v1/unternehmen/${unternehmenId}/belege/${belegId}/buchungen/${buchungId}`);
+      return r.ok ? text(r.daten, loesen ? "Verknüpfung gelöst." : "Verknüpft.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "archiv_pruefen",
+    {
+      title: "Belegarchiv prüfen",
+      description: "Rechnet die Prüfwert-Kette nach, prüft die Siegel und vergleicht jeden Beleg im Speicher mit seinem Prüfwert. Liefert ok und allfällige Befunde.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const r = await aufruf("GET", "/v1/archiv/pruefung?inhalte=true");
       return r.ok ? text(r.daten) : fehler(r.daten);
     },
   );

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { AlertDialog, Dialog } from "radix-ui";
 import { api, type Buchung, type Seite } from "../api.js";
 import { betragAnzeigen, betragLesen, datumAnzeigen, datumLesen, heute, summe } from "../eingabe.js";
+import { BelegeZurBuchung } from "./Belege.js";
 import { KontoListe, KostenstellenListe, useKonten, useKostenstellen } from "./konten.js";
 
 const WEG: Record<string, string> = { api: "API", mcp: "Claude (MCP)", system: "System" };
@@ -47,6 +48,8 @@ export function BuchungSeite() {
       )}
       {x.status === "entwurf" ? <EntwurfBearbeiten u={u} x={x} konten={konten} /> : <Ansicht x={x} konten={konten} />}
       {x.status === "gebucht" && !x.storniertDurch && <Stornieren u={u} x={x} />}
+
+      <BelegeZurBuchung u={u} buchungId={x.id} />
 
       <h2>Änderungsprotokoll</h2>
       <table className="raster" aria-label="Änderungsprotokoll">

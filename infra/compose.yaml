@@ -95,6 +95,14 @@ services:
       DATABASE_URL: postgres://rebell_api:${PG_TEST_API_PASSWORD}@pg-test:5432/rebell
       BASIS_URL: https://test.${DOMAIN}
       AUTH_SECRET: ${AUTH_SECRET_TEST}
+      # F9 Belegarchiv: eigener Bucket mit Objektsperre (Compliance), Sperrfrist auf der Testumgebung verkuerzt
+      ARCHIV_S3_BUCKET: ${ARCHIV_S3_BUCKET_TEST:-}
+      ARCHIV_S3_ENDPUNKT: https://${S3_ENDPOINT}
+      ARCHIV_S3_REGION: ${S3_REGION}
+      ARCHIV_S3_ZUGANG: ${S3_ACCESS_KEY}
+      ARCHIV_S3_GEHEIMNIS: ${S3_SECRET_KEY}
+      ARCHIV_SPERRE_TAGE: ${ARCHIV_SPERRE_TAGE_TEST:-}
+      ARCHIV_SIEGEL_SCHLUESSEL: ${ARCHIV_SIEGEL_SCHLUESSEL_TEST:-}
     networks: [test]
 
   web-test:

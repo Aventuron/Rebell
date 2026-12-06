@@ -242,6 +242,67 @@ export interface Aenderung {
   zeitpunkt: Zeitpunkt;
 }
 
+export interface Beleg {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  dateiname: string;
+  medientyp: "application/pdf" | "image/jpeg" | "image/png";
+  groesse: ColumnType<string, number | string, never>;
+  sha256: string;
+  speicher_schluessel: string;
+  gesperrt_bis: Datum;
+  kanal: Standard<string>;
+  idempotenz_schluessel: string | null;
+  absender_typ: Standard<string>;
+  absender_id: Standard<string>;
+  eingegangen_am: Zeitpunkt;
+}
+
+export interface BelegVerknuepfung {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  beleg_id: string;
+  buchung_id: string;
+  aktion: "verknuepfen" | "loesen";
+  zeitpunkt: Zeitpunkt;
+}
+
+export interface BelegBuchung {
+  mandant_id: string;
+  unternehmen_id: string;
+  beleg_id: string;
+  buchung_id: string;
+  zeitpunkt: Date;
+}
+
+export interface ArchivKette {
+  mandant_id: string;
+  nr: ColumnType<string, never, never>;
+  art: "beleg" | "zugriff" | "verknuepfen" | "loesen" | "siegel";
+  unternehmen_id: string | null;
+  beleg_id: string | null;
+  bezug_id: string | null;
+  inhalt: string;
+  vorher: string;
+  pruefwert: string;
+  zeitpunkt: Date;
+}
+
+export interface ArchivKopf {
+  mandant_id: string;
+  nr: string;
+  pruefwert: string;
+}
+
+export interface SiegelSchluessel {
+  id: string;
+  oeffentlich: string;
+  algorithmus: Standard<string>;
+  erstellt_am: Zeitpunkt;
+}
+
 export interface DB {
   "rebell.mandant": Mandant;
   "rebell.unternehmen": Unternehmen;
@@ -261,4 +322,10 @@ export interface DB {
   "rebell.geschaeftspartner": Geschaeftspartner;
   "rebell.geschaeftspartner_rolle": GeschaeftspartnerRolle;
   "rebell.bankverbindung": Bankverbindung;
+  "rebell.beleg": Beleg;
+  "rebell.beleg_verknuepfung": BelegVerknuepfung;
+  "rebell.beleg_buchung": BelegBuchung;
+  "rebell.archiv_kette": ArchivKette;
+  "rebell.archiv_kopf": ArchivKopf;
+  "rebell.siegel_schluessel": SiegelSchluessel;
 }

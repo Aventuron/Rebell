@@ -47,6 +47,19 @@ groups:
         annotations:
           summary: "Letzter erfolgreicher Wiederherstellungstest {{ $labels.stanza }} ist aelter als 8 Tage"
 
+      - alert: VersiegelungZuAlt
+        expr: time() - max by (umgebung) (rebell_archiv_siegel_last_success_timestamp_seconds) > 26 * 3600
+        labels: { severity: kritisch }
+        annotations:
+          summary: "Belegarchiv {{ $labels.umgebung }}: letzte erfolgreiche Versiegelung ist aelter als 26 Stunden"
+
+      - alert: VersiegelungFehlt
+        expr: absent(rebell_archiv_siegel_last_success_timestamp_seconds{umgebung="test"})
+        for: 26h
+        labels: { severity: kritisch }
+        annotations:
+          summary: "Keine Kennzahl zur Versiegelung des Belegarchivs vorhanden"
+
       - alert: SpeicherplatzKnapp
         expr: node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"} < 0.15
         for: 10m

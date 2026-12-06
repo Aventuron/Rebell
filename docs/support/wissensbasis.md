@@ -23,6 +23,12 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | keine_berechtigung | 403 | Rolle reicht nicht oder fremdes Unternehmen | Rolle beim Inhaber prüfen lassen; Lese-Zugänge können nicht schreiben; API-Schlüssel buchen standardmässig nur Entwürfe. |
 | nicht_angemeldet | 401 | Kein oder ungültiger Zugang | Neu anmelden bzw. Konnektor neu verbinden; API-Schlüssel prüfen. |
 | fremde_herkunft | 403 | Schreibender Aufruf mit Sitzung von einer fremden Seite | Nur über die Rebell-Oberfläche oder mit API-Schlüssel schreiben. |
+| beleg_gesperrt | 409 | Belege sind während der Aufbewahrungsfrist gesperrt | Nicht möglich, auch nicht für den Support. Falsch verknüpft? Verknüpfung lösen und richtig verknüpfen. |
+| archiv_unveraenderbar | 409 | Archiv und Kette sind unveränderbar | Nicht möglich (GeBüV). |
+| beleg_ungueltig | 422 | Kein PDF, JPEG oder PNG | Datei als PDF speichern oder fotografieren (JPEG). |
+| beleg_zu_gross | 413 | Mehr als 20 MB | Datei verkleinern (z. B. Scan mit tieferer Auflösung). |
+| speicher_fehler | 503 | Belegspeicher nicht erreichbar oder Inhalt weicht ab | Später wiederholen; bei «weicht vom Prüfwert ab» sofort an das Entwicklungsteam (möglicher Eingriff). |
+| konflikt | 409 | Gleichzeitige Änderung | Wiederholen. |
 | kostenstelle_fehlt | 422 | Das Konto verlangt eine Kostenstelle | Kostenstelle in der Zeile angeben (Oberfläche: Feld «Kostenstelle»). |
 | kostenstelle_inaktiv | 422 | Kostenstelle deaktiviert | Aktive Kostenstelle wählen oder sie wieder aktivieren. |
 | bezug_fremd | 422 | Kostenstelle oder Partner gehört zu einem anderen Unternehmen | Kostenstelle bzw. Partner des richtigen Unternehmens wählen. |
@@ -46,6 +52,8 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 **«Wer hat das gebucht?»** Das Änderungsprotokoll jeder Buchung zeigt Absender (Benutzer, API-Schlüssel oder Agent), Weg (API, MCP) und Vorher/Nachher. Abrufbar über API, GraphQL und das Claude-Werkzeug «Protokoll einer Buchung».
 
 **«Die Bilanz zeigt nicht dieselben Zahlen wie das Journal.»** Berichte zählen nur gebuchte Buchungen (und Stornos samt Gegenbuchung), keine Entwürfe. Erst freigeben, dann erscheint die Buchung im Bericht. Erscheint ein Hinweis «Nicht zugeordnete Konten», liegt ein Konto ausserhalb der Nummernbereiche des KMU-Kontenrahmens: an das Entwicklungsteam melden.
+
+**«Archiv prüfen meldet Abweichungen.»** Das ist ein Sicherheitsvorfall: nichts ändern, Befunde (Glied-Nummer, Text) an das Entwicklungsteam. Die Prüfung rechnet jedes Glied der Prüfwert-Kette nach, prüft die täglichen Siegel und vergleicht jeden Beleg im Speicher mit seinem Prüfwert.
 
 **MWST-Sätze.** Die Satztabelle enthält 7.7/2.5/3.7 % bis 31.12.2023 und 8.1/2.6/3.8 % ab 1.1.2024 (ESTV, geprüft 6.12.2026). Sätze werden nie überschrieben, nur ergänzt.
 

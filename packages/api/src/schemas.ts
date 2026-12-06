@@ -189,4 +189,47 @@ export const Kostenstelle = {
   properties: { id: Uuid, nummer: { type: "string" }, bezeichnung: { type: "string" }, aktiv: { type: "boolean" } },
 } as const;
 
-export const ALLE = [Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, Partner, Kostenstelle];
+export const Beleg = {
+  $id: "Beleg",
+  type: "object",
+  properties: {
+    id: Uuid,
+    unternehmenId: Uuid,
+    dateiname: { type: "string" },
+    medientyp: { type: "string", enum: ["application/pdf", "image/jpeg", "image/png"] },
+    groesse: { type: "integer", description: "Bytes" },
+    sha256: { type: "string", description: "Prüfwert SHA-256 des Inhalts (hex)" },
+    gesperrtBis: { ...Datum, description: "Ende der Sperrfrist (OR Art. 958f: 10 Jahre ab Ende des Geschäftsjahres)" },
+    kanal: { type: "string", description: "Eingangskanal (api, mcp, oberflaeche)" },
+    eingegangenAm: { type: "string", format: "date-time" },
+    buchungen: { type: "array", items: Uuid, description: "aktuell verknüpfte Buchungen" },
+    bereitsVorhanden: { type: "boolean", description: "true: derselbe Inhalt war schon archiviert; es gibt kein zweites Exemplar" },
+    verlauf: {
+      type: "array",
+      description: "Glieder der Prüfwert-Kette zu diesem Beleg (Eingang, Zugriffe, Verknüpfungen)",
+      items: {
+        type: "object",
+        properties: {
+          nr: { type: "integer" }, art: { type: "string" }, zeit: { type: "string" }, weg: { type: "string" }, zweck: { type: "string" },
+          buchung: Uuid, pruefwert: { type: "string" },
+          absender: { type: "object", properties: { typ: { type: "string" }, id: { type: ["string", "null"] }, name: { type: ["string", "null"] } } },
+        },
+      },
+    },
+  },
+} as const;
+
+export const Pruefbericht = {
+  $id: "Pruefbericht",
+  type: "object",
+  properties: {
+    ok: { type: "boolean" },
+    glieder: { type: "integer" },
+    pruefwert: { type: ["string", "null"], description: "Prüfwert des letzten Glieds (Kopf der Kette)" },
+    befunde: { type: "array", items: { type: "object", properties: { nr: { type: ["integer", "null"] }, befund: { type: "string" } } } },
+    siegel: { type: "object", properties: { anzahl: { type: "integer" }, letztes: { type: ["string", "null"] }, letztesBisNr: { type: ["integer", "null"] } } },
+    belege: { type: "object", properties: { geprueft: { type: "integer" }, ohneInhalt: { type: "integer" } } },
+  },
+} as const;
+
+export const ALLE = [Beleg, Pruefbericht, Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, Partner, Kostenstelle];

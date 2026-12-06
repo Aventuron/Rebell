@@ -115,6 +115,30 @@ export interface Saldenliste {
   summeHaben: string;
   summeSaldo: string;
 }
+// F9 Belegarchiv
+export interface Beleg {
+  id: string;
+  unternehmenId: string;
+  dateiname: string;
+  medientyp: string;
+  groesse: number;
+  sha256: string;
+  gesperrtBis: string;
+  kanal: string;
+  eingegangenAm: string;
+  buchungen: string[];
+  bereitsVorhanden?: boolean;
+  verlauf?: { nr: number; art: string; zeit: string; weg: string; zweck?: string; buchung?: string; absender: { typ: string; id: string | null; name: string | null } }[];
+}
+export interface Pruefbericht {
+  ok: boolean;
+  glieder: number;
+  pruefwert: string | null;
+  befunde: { nr: number | null; befund: string }[];
+  siegel: { anzahl: number; letztes: string | null; letztesBisNr: number | null };
+  belege: { geprueft: number; ohneInhalt: number };
+}
+
 export type BerichtArt = "bilanz" | "erfolgsrechnung" | "saldenliste";
 
 export class ApiFehler extends Error {
@@ -129,9 +153,10 @@ export class ApiFehler extends Error {
 
 async function aufruf<T>(methode: string, pfad: string, body?: unknown, idempotent = false): Promise<T> {
   const headers: Record<string, string> = { accept: "application/json" };
-  if (body !== undefined) headers["content-type"] = "application/json";
+  const roh = body instanceof Blob;
+  if (body !== undefined) headers["content-type"] = roh ? body.type || "application/octet-stream" : "application/json";
   if (idempotent) headers["idempotency-key"] = crypto.randomUUID();
-  const r = await fetch(pfad, { method: methode, headers, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetch(pfad, { method: methode, headers, credentials: "same-origin", body: body === undefined ? undefined : roh ? body : JSON.stringify(body) });
   if (r.status === 204) return undefined as T;
   const j = await r.json().catch(() => null);
   if (!r.ok) {
@@ -183,6 +208,16 @@ export const api = {
   bilanz: (uid: string, stichtag: string) => aufruf<Bilanz>("GET", berichtPfad(uid, "bilanz", { stichtag })),
   erfolgsrechnung: (uid: string, von: string, bis: string) => aufruf<Erfolgsrechnung>("GET", berichtPfad(uid, "erfolgsrechnung", { von, bis })),
   saldenliste: (uid: string, bis: string, von?: string) => aufruf<Saldenliste>("GET", berichtPfad(uid, "saldenliste", { bis, ...(von ? { von } : {}) })),
+  // F9 Belegarchiv; Inhalt als Link (Abruf steht in der Prüfwert-Kette)
+  belege: (uid: string, buchungId?: string) => aufruf<Beleg[]>("GET", `${u(uid)}/belege${buchungId ? `?buchungId=${encodeURIComponent(buchungId)}` : ""}`),
+  beleg: (uid: string, id: string) => aufruf<Beleg>("GET", `${u(uid)}/belege/${encodeURIComponent(id)}`),
+  belegHochladen: (uid: string, datei: File) => aufruf<Beleg>("POST", `${u(uid)}/belege?dateiname=${encodeURIComponent(datei.name)}`, datei, true),
+  belegVerknuepfen: (uid: string, id: string, buchungId: string) =>
+    aufruf<void>("PUT", `${u(uid)}/belege/${encodeURIComponent(id)}/buchungen/${encodeURIComponent(buchungId)}`),
+  belegLoesen: (uid: string, id: string, buchungId: string) =>
+    aufruf<void>("DELETE", `${u(uid)}/belege/${encodeURIComponent(id)}/buchungen/${encodeURIComponent(buchungId)}`),
+  belegInhaltLink: (uid: string, id: string) => `${u(uid)}/belege/${encodeURIComponent(id)}/inhalt`,
+  archivPruefen: () => aufruf<Pruefbericht>("GET", "/v1/archiv/pruefung?inhalte=true"),
   exportLink: (uid: string, art: BerichtArt, f: Record<string, string>, format: "csv" | "pdf", detail: boolean) =>
     berichtPfad(uid, art, { ...f, format, detail: String(detail) }),
 };

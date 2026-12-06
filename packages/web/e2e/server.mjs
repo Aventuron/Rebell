@@ -3,14 +3,15 @@
  * echte API mit Better Auth und MCP, dazu die gebaute Oberfläche aus dist/ auf derselben Herkunft
  * (wie im Betrieb hinter Caddy). Nur Testdaten.
  */
-import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path, { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Rebell, geschaeftsjahrEroeffnen, kontenplanEinrichten, kontoEinstellen, kostenstelleAnlegen, schluesselHash } from "@rebell/db";
 import { testDatenbank } from "@rebell/db/test";
-import { bauen, authErstellen, authPool, sitzungAus, mcpAnbinden, seitenAnbinden } from "@rebell/api";
+import { bauen, authErstellen, authPool, sitzungAus, mcpAnbinden, seitenAnbinden, DateiSpeicher } from "@rebell/api";
 
 const PORT = Number(process.env.E2E_PORT ?? 4310);
 const BASIS = `http://localhost:${PORT}`;
@@ -40,7 +41,8 @@ await rebell.als({ typ: "benutzer", benutzerId: m.benutzer_id }, "api", async (t
 const u = new URL(t.api.options.connectionString);
 const pool = authPool(u.toString());
 const auth = authErstellen({ pool, basisUrl: BASIS, geheimnis: "e2e-geheimnis-".repeat(4) });
-const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool) });
+const archiv = await mkdtemp(path.join(tmpdir(), "rebell-e2e-archiv-"));
+const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), speicher: new DateiSpeicher(archiv) });
 await mcpAnbinden(app, { basisUrl: BASIS, auth, pool });
 seitenAnbinden(app);
 

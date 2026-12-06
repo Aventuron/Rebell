@@ -141,7 +141,7 @@ test("Entwurf prüfen, ändern und freigeben; Gebuchtes nur stornieren (Gegenbuc
   await page.getByRole("button", { name: "Änderungen speichern" }).click();
   await expect(page.getByRole("button", { name: "Freigeben" })).toBeEnabled();
   await page.getByRole("button", { name: "Freigeben" }).click();
-  await expect(page.getByRole("heading", { name: /Beleg/ })).toContainText("gebucht");
+  await expect(page.getByRole("heading", { level: 1, name: /Beleg/ })).toContainText("gebucht");
   await expect(page.getByLabel("Soll Zeile 1")).toHaveCount(0); // Gebuchtes ist nicht mehr bearbeitbar
   // Protokoll: Reto über die API (die Oberfläche hat keinen eigenen Weg)
   await expect(page.getByRole("table", { name: "Änderungsprotokoll" })).toContainText("Reto Test");
@@ -152,7 +152,7 @@ test("Entwurf prüfen, ändern und freigeben; Gebuchtes nur stornieren (Gegenbuc
   await dialog.getByLabel("Datum des Stornos").fill("4.12.2026");
   await dialog.getByRole("button", { name: "Stornieren" }).click();
   await expect(page.getByText("Storno von")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Beleg/ })).toContainText("gebucht");
+  await expect(page.getByRole("heading", { level: 1, name: /Beleg/ })).toContainText("gebucht");
 });
 
 test("Einstellungen: UID mit Prüfziffer, MWST-Methode (nur Inhaber)", async () => {
@@ -193,6 +193,22 @@ test("F8: Bilanz und Erfolgsrechnung nach OR, Detail nach Kontengruppen umschalt
 
   await page.getByRole("tab", { name: "Saldenliste" }).click();
   await expect(page.getByRole("table", { name: "Saldenliste" }).getByRole("row", { name: /^Total/ })).toContainText("0.00");
+});
+
+test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async () => {
+  await page.getByRole("link", { name: "Journal" }).click();
+  await zeile("Software-Abo Dezember").getByRole("link").first().click();
+  const belege = page.getByRole("region", { name: "Belege" });
+  await expect(belege.getByText("Noch kein Beleg verknüpft.")).toBeVisible();
+  await belege.getByLabel(/Beleg hinzufügen/).setInputFiles({ name: "Rechnung Software-Abo.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Testbeleg Software-Abo\n%%EOF\n") });
+  await expect(belege.getByRole("link", { name: "Rechnung Software-Abo.pdf" })).toBeVisible();
+  await expect(belege).toContainText("gesperrt bis 31.12.2036");
+
+  await page.getByRole("link", { name: "Archiv" }).click();
+  await expect(page.getByRole("table", { name: "Belege" }).getByRole("row", { name: /Rechnung Software-Abo\.pdf/ })).toBeVisible();
+  await page.getByRole("button", { name: "Archiv prüfen" }).click();
+  await expect(page.getByRole("status")).toContainText("Archiv unverändert");
+  await expect(page.getByRole("status")).toContainText("1 Belege mit ihrem Prüfwert verglichen");
 });
 
 test("AK4: Zwei-Faktor in der Oberfläche einschalten; danach verlangt die Anmeldung den Code", async () => {

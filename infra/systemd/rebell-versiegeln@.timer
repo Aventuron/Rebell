@@ -1,0 +1,10 @@
+[Unit]
+Description=Rebell Versiegelung Belegarchiv %i, taeglich
+
+[Timer]
+OnCalendar=*-*-* 00:15:00 Europe/Zurich
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
