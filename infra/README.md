@@ -10,7 +10,7 @@ Ab Go-Live laufen dieselben Container auf flow.swiss (siehe Skill «rebell-betri
 | Server `rebell-dev` | Hetzner Cloud CX43, Nürnberg, Ubuntu 24.04 | App, PostgreSQL, MCP, Monitoring |
 | Hetzner Firewall `rebell-fw` | Console | Eingehend nur 22/tcp, 80/tcp, 443/tcp+udp |
 | Hetzner Backups | Console | Tägliches Abbild des ganzen Servers (7 Stände) |
-| Object Storage | Hetzner, Helsinki (anderer Standort), Bucket mit Objektsperre 14 Tage | pgBackRest: fortlaufende WAL-Sicherung, Voll- und Differenzsicherung, verschlüsselt |
+| Object Storage | Hetzner, Falkenstein (anderer Standort), Bucket mit Objektsperre 14 Tage | pgBackRest: fortlaufende WAL-Sicherung, Voll- und Differenzsicherung, verschlüsselt |
 | `pg-test`, `pg-beta` | Container, je eigenes Netz und Volume | Test nur mit Testdaten; Beta ab Beta 2 mit Kundendaten |
 | Caddy | Container | HTTPS mit Let's Encrypt für `test.` und `beta.` |
 | Prometheus, Alertmanager, Grafana, Uptime Kuma | Container, nur über SSH-Tunnel | Monitoring und Alarme |
