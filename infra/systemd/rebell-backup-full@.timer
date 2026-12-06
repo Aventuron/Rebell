@@ -1,0 +1,10 @@
+[Unit]
+Description=Rebell Vollsicherung %i, sonntags
+
+[Timer]
+OnCalendar=Sun *-*-* 02:00:00 Europe/Zurich
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

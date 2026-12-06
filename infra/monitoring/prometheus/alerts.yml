@@ -1,0 +1,62 @@
+groups:
+  - name: rebell
+    rules:
+      - alert: DienstNichtErreichbar
+        expr: up == 0
+        for: 5m
+        labels: { severity: kritisch }
+        annotations:
+          summary: "{{ $labels.job }} ({{ $labels.instance }}) antwortet seit 5 Minuten nicht"
+
+      - alert: DatenbankNichtErreichbar
+        expr: pg_up == 0
+        for: 2m
+        labels: { severity: kritisch }
+        annotations:
+          summary: "PostgreSQL {{ $labels.umgebung }} ist nicht erreichbar"
+
+      - alert: WalArchivierungFehlerhaft
+        expr: increase(pg_stat_archiver_failed_count[15m]) > 0
+        for: 15m
+        labels: { severity: kritisch }
+        annotations:
+          summary: "WAL-Archivierung {{ $labels.umgebung }} schlaegt fehl: fortlaufende Sicherung unterbrochen"
+
+      - alert: SicherungZuAlt
+        expr: time() - max by (stanza) (rebell_backup_last_success_timestamp_seconds) > 26 * 3600
+        labels: { severity: kritisch }
+        annotations:
+          summary: "Letzte erfolgreiche Sicherung {{ $labels.stanza }} ist aelter als 26 Stunden"
+
+      - alert: VollsicherungZuAlt
+        expr: time() - max by (stanza) (rebell_backup_last_success_timestamp_seconds{type="full"}) > 8 * 86400
+        labels: { severity: kritisch }
+        annotations:
+          summary: "Letzte Vollsicherung {{ $labels.stanza }} ist aelter als 8 Tage"
+
+      - alert: SicherungFehlt
+        expr: absent(rebell_backup_last_success_timestamp_seconds)
+        for: 26h
+        labels: { severity: kritisch }
+        annotations:
+          summary: "Keine Kennzahl zur Datenbank-Sicherung vorhanden"
+
+      - alert: WiederherstellungstestZuAlt
+        expr: time() - rebell_restore_test_last_success_timestamp_seconds > 8 * 86400
+        labels: { severity: warnung }
+        annotations:
+          summary: "Letzter erfolgreicher Wiederherstellungstest {{ $labels.stanza }} ist aelter als 8 Tage"
+
+      - alert: SpeicherplatzKnapp
+        expr: node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"} < 0.15
+        for: 10m
+        labels: { severity: warnung }
+        annotations:
+          summary: "Weniger als 15 % freier Speicher auf /"
+
+      - alert: ArbeitsspeicherKnapp
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels: { severity: warnung }
+        annotations:
+          summary: "Weniger als 10 % freier Arbeitsspeicher"

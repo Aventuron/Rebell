@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  infra:
+    name: Infrastruktur prüfen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell-Skripte prüfen
+        run: shellcheck -S warning infra/scripts/*.sh infra/postgres/initdb/*.sh
+      - name: Compose-Datei prüfen
+        working-directory: infra
+        run: |
+          cp secrets/hetzner.env.example .env
+          docker compose config -q
+      - name: PostgreSQL-Image bauen
+        run: docker build -t rebell/postgres:18 infra/postgres
+      - name: pgBackRest im Image vorhanden
+        run: docker run --rm --entrypoint pgbackrest rebell/postgres:18 version
+
+  lizenzen:
+    name: Lizenzen und Stückliste
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stückliste (SBOM) erzeugen
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom.spdx.json
+      - name: Verbotene Lizenzen blockieren (AGPL, GPL, SSPL)
+        run: |
+          # Prüft alle Pakete in der Stückliste; LGPL bleibt erlaubt.
+          verboten=$(jq -r '.packages[] | select((.licenseConcluded // "") + " " + (.licenseDeclared // "") | test("(^|[^L])(AGPL|GPL)|SSPL")) | "\(.name) \(.versionInfo // "") \(.licenseDeclared // .licenseConcluded)"' sbom.spdx.json)
+          if [ -n "$verboten" ]; then echo "Verbotene Lizenz gefunden:"; echo "$verboten"; exit 1; fi
+          echo "Keine verbotenen Lizenzen."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.spdx.json

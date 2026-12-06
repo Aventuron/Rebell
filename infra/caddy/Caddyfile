@@ -1,0 +1,22 @@
+# HTTPS mit Let's Encrypt, automatisch erneuert (ohne E-Mail-Adresse beim Zertifikatsanbieter).
+
+(sicherheit) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+}
+
+test.{$DOMAIN} {
+	import sicherheit
+	# Bis Sprint 1 nur ein Platzhalter; danach reverse_proxy api-test:3000 usw.
+	respond "Rebell Test: Umgebung bereit" 200
+}
+
+beta.{$DOMAIN} {
+	import sicherheit
+	respond "Rebell Beta: Umgebung bereit" 200
+}
