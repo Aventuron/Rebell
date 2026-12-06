@@ -164,7 +164,28 @@ describe("F5 OAuth für MCP-Clients", () => {
     expect(fremd.statusCode).toBeGreaterThanOrEqual(400);
     const neu = await app.inject({ method: "POST", url: "/v1/auth/sign-up/email", headers: { accept: "application/json" }, payload: { name: "Neu", email: "neu@oauth.test", password: PASSWORT, oauth_query: oauthQuery } });
     expect(neu.statusCode, neu.body).toBe(200);
-    expect(new URL(neu.json().url, BASIS).pathname).toBe("/zustimmen");
+    const zurZustimmung = new URL(neu.json().url, BASIS);
+    expect(zurZustimmung.pathname).toBe("/zustimmen");
+
+    // F5 AK2: ein Token nur mit rebell:lesen darf nicht schreiben
+    const ok = await app.inject({ method: "POST", url: "/v1/auth/oauth2/consent", headers: { cookie: cookieAus(neu), accept: "application/json" }, payload: { accept: true, oauth_query: zurZustimmung.search.slice(1) } });
+    const code = new URL(ok.json().url).searchParams.get("code")!;
+    const token = await app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth2/token",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      payload: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, client_id: reg.json().client_id, code_verifier: verifier, resource: `${BASIS}/mcp` }).toString(),
+    });
+    expect(token.statusCode, token.body).toBe(200);
+    const r = await app.inject({
+      method: "POST",
+      url: "/mcp",
+      headers: { authorization: `Bearer ${token.json().access_token}`, accept: "application/json, text/event-stream", "content-type": "application/json" },
+      payload: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "buchung_erfassen", arguments: { unternehmenId: "00000000-0000-4000-8000-000000000000", datum: "2026-06-01", text: "x", zeilen: [{ kontoId: "00000000-0000-4000-8000-000000000001", seite: "S", betrag: "1.00" }, { kontoId: "00000000-0000-4000-8000-000000000002", seite: "H", betrag: "1.00" }], idempotenzSchluessel: "lesen-0001" } } },
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json().result.isError).toBe(true);
+    expect(r.json().result.content[0].text).toContain("nur lesen");
   });
 
   it("ein ungültiges Token wird abgewiesen", async () => {
