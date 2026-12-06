@@ -43,7 +43,7 @@ jobs:
           verboten=$(jq -r '.packages[] | select((.licenseConcluded // "") + " " + (.licenseDeclared // "") | test("(^|[^L])(AGPL|GPL)|SSPL")) | "\(.name) \(.versionInfo // "") \(.licenseDeclared // .licenseConcluded)"' sbom.spdx.json)
           if [ -n "$verboten" ]; then echo "Verbotene Lizenz gefunden:"; echo "$verboten"; exit 1; fi
           echo "Keine verbotenen Lizenzen."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sbom
           path: sbom.spdx.json
