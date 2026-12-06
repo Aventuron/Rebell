@@ -74,7 +74,7 @@ Ergebnis laut Intent ebenfalls vorhanden: GraphQL nur lesend unter `/v1/graphql`
 | Mandantentrennung getestet | ja (Row-Level Security, direkt gegen die Datenbank) |
 | Lizenzprüfung ohne Befund | CI-Job «Lizenzen und Stückliste» grün (kein AGPL, GPL, SSPL) |
 | Auf der Testumgebung installiert | ja; die letzten Ergänzungen (GraphQL, zwei MCP-Werkzeuge) werden mit dem nächsten Ausrollen nachgezogen |
-| Dokumentation für Kunden und Support-Agent | **noch offen**: folgt bis zum Review |
+| Dokumentation für Kunden und Support-Agent | ja: `docs/kunden/erste-schritte.md`, `docs/support/wissensbasis.md` |
 
 ## Betrieb (ausserhalb der Intents)
 
