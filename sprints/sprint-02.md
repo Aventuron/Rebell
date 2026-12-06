@@ -68,7 +68,7 @@ Bestätigter Intent K8. In diesem Sprint: Kontenplan und Saldovorträge aus eine
 ## Fachfragen an Reto (im Sprint, einzeln im Chat)
 
 1. Periodenabschluss (offen aus Sprint 1): darf ein Buchhalter eine Periode abschliessen, oder nur der Inhaber?
-2. Gliederung von Bilanz und Erfolgsrechnung: Mindestgliederung nach OR 959a/959b, oder feiner (z. B. nach den Gruppen des KMU-Kontenrahmens)?
+2. ~~Gliederung von Bilanz und Erfolgsrechnung~~ Entschieden (Reto, 6.12.2026): Mindestgliederung OR 959a/959b als Standard, Detail nach Kontengruppen umschaltbar.
 3. Kostenstellen: Pflicht nur für Aufwandskonten, oder frei pro Konto einstellbar?
 
 ## Risiken

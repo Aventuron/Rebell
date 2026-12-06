@@ -16,6 +16,6 @@
 
 **Grenzen.** Keine Vorjahresspalte (Kann), keine Kostenstellenrechnung.
 
-**Fachregeln.** OR Art. 959a (Bilanz), 959b (Erfolgsrechnung, Gesamtkostenverfahren); Retos Entscheid zur Gliederung.
+**Fachregeln.** OR Art. 959a (Bilanz), 959b (Erfolgsrechnung, Gesamtkostenverfahren); Gliederung (Entscheid Reto, 6.12.2026): Mindestgliederung nach OR 959a/959b als Standard, Detailansicht nach Gruppen des KMU-Kontenrahmens umschaltbar.
 
 **Priorität.** Muss (R1).
