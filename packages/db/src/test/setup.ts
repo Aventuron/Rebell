@@ -40,6 +40,13 @@ export async function testDatenbank(): Promise<TestDb> {
   apiUrl.username = "rebell_api";
   apiUrl.password = API_PASSWORT;
   const api = new pg.Pool({ connectionString: apiUrl.toString(), max: 60 });
+  // Beim Aufräumen beendet "drop database ... with (force)" Verbindungen, die pg noch schliesst:
+  // diese Fehler (57P01) sind erwartet und dürfen den Testlauf nicht abbrechen.
+  const ignorieren = (e: Error & { code?: string }) => {
+    if (e.code !== "57P01") throw e;
+  };
+  admin.on("error", ignorieren);
+  api.on("error", ignorieren);
   return {
     name,
     admin,
