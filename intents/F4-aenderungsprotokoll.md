@@ -1,7 +1,7 @@
 # Intent F4: Änderungsprotokoll
 
 - Fundament (Sprint 1, Release R0)
-- Status: von Reto bestätigt (6.12.2026)
+- Status: von Reto bestätigt (6.12.2026); abgenommen am 6.12.2026 (Sprint 1)
 - Quelle: feinkonzept/02-Roadmap.md (Sprint 1), sprints/sprint-01.md
 
 **Absicht.** Reto, ein Revisor oder die Steuerverwaltung können jederzeit nachvollziehen, wer was wann über welchen Weg geändert hat.

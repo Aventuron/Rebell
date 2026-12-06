@@ -1,13 +1,13 @@
 # Sprint 1 «Fundament»: Testbericht pro Intent
 
-Stand: 6.12.2026, Zweig `claude/project-thread-4n9pl1` (PR 9). Zur Abnahme durch Reto im Review am 18.12.2026.
+Stand: 6.12.2026, Zweig `claude/project-thread-4n9pl1` (PR 9). **Abnahme durch Reto am 6.12.2026:** F1, F3, F4 und F5 erfüllt; F2 teilweise, bis Reto die Kontenliste und die MWST-Codes fachlich durchgesehen hat.
 
 **Gesamtbild.** 68 automatische Tests grün (Domäne 7, Datenbank 30, Modell-Gateway 4, API/MCP/GraphQL/Anmeldung 27), lokal und in GitHub Actions gegen PostgreSQL 18. Die API läuft auf der Testumgebung https://test.rebell.alpaca-consulting.ch. Reto hat am 6.12.2026 Claude über OAuth mit der Testumgebung verbunden; aus einem Claude-Chat entstand ein Buchungsentwurf (Software-Abo, 6570 an 1020, CHF 49.00, Quelle «mcp», erfasst von Retos Benutzer).
 
-| Intent | Vorschlag | Offen |
+| Intent | Abnahme Reto (6.12.2026) | Offen |
 |---|---|---|
 | F1 Mandant, Unternehmen, Benutzer, Rollen | erfüllt | – |
-| F2 Kontenplan und MWST-Codes | erfüllt | Fachliche Durchsicht der Kontenliste und MWST-Codes durch Reto |
+| F2 Kontenplan und MWST-Codes | teilweise | Fachliche Durchsicht der Kontenliste und MWST-Codes durch Reto |
 | F3 Buchen über die API | erfüllt | – |
 | F4 Änderungsprotokoll | erfüllt | – |
 | F5 MCP und Modell-Gateway | erfüllt | – |
