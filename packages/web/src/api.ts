@@ -10,6 +10,8 @@ export type Seite = "S" | "H";
 export interface Unternehmen {
   id: string;
   name: string;
+  uid?: string | null;
+  mwst_nummer?: string | null;
   rechtsform: string;
   mwst_methode: string;
   waehrung: string;
@@ -126,6 +128,8 @@ export const api = {
 
   // REST /v1
   unternehmen: () => aufruf<Unternehmen[]>("GET", "/v1/unternehmen"),
+  unternehmenAendern: (uid: string, b: { name?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: string }) =>
+    aufruf<Unternehmen>("PATCH", u(uid), b, true),
   konten: (uid: string) => aufruf<Konto[]>("GET", `${u(uid)}/konten`),
   kostenstellen: (uid: string) => aufruf<Kostenstelle[]>("GET", `${u(uid)}/kostenstellen`),
   journal: (uid: string, f: { status?: Status; nach?: string } = {}) => {

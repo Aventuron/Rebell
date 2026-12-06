@@ -314,3 +314,23 @@ describe("F7 Geschäftspartner und Kostenstellen über REST und GraphQL", () => 
     expect(rest.statusCode).toBe(403);
   });
 });
+
+describe("Unternehmen ändern (Inhaber): MWST-Methode nachträglich", () => {
+  it("Inhaber stellt von keine auf effektiv; MWST-Codes werden ergänzt; Agent darf nicht", async () => {
+    const neu = await app.inject({
+      method: "POST", url: "/v1/unternehmen", headers: { "x-test-benutzer": inhaberId, "idempotency-key": "anlegen-ohne-mwst" },
+      payload: { name: "Ohne MWST GmbH", rechtsform: "gmbh", kontenplan: "schlank" },
+    });
+    const id = neu.json().id;
+    const vorher = await app.inject({ method: "GET", url: `/v1/unternehmen/${id}/mwst-codes`, headers: { "x-test-benutzer": inhaberId } });
+    expect(vorher.json()).toEqual([]);
+    const r = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${id}`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "mwst-effektiv-1" }, payload: { mwstMethode: "effektiv", uid: "CHE116281710" } });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject({ mwst_methode: "effektiv", uid: "CHE-116.281.710" });
+    const nachher = await app.inject({ method: "GET", url: `/v1/unternehmen/${id}/mwst-codes`, headers: { "x-test-benutzer": inhaberId } });
+    expect(nachher.json().length).toBeGreaterThan(5);
+    const agent = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}`, headers: kopf(SCHLUESSEL_DIREKT, "mwst-agent-1"), payload: { mwstMethode: "saldo" } });
+    expect(agent.statusCode).toBe(403);
+  });
+});
+

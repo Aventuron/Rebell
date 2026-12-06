@@ -155,6 +155,19 @@ test("Entwurf prüfen, ändern und freigeben; Gebuchtes nur stornieren (Gegenbuc
   await expect(page.getByRole("heading", { name: /Beleg/ })).toContainText("gebucht");
 });
 
+test("Einstellungen: UID mit Prüfziffer, MWST-Methode (nur Inhaber)", async () => {
+  await page.getByRole("link", { name: "Einstellungen" }).click();
+  await page.getByLabel("UID").fill("CHE-116.281.711");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "UID" })).toContainText("UID ungültig");
+  await page.getByLabel("UID").fill("CHE116281710");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("UID")).toHaveValue("CHE-116.281.710");
+  await expect(page.getByLabel("MWST-Methode")).toHaveValue("effektiv");
+});
+
 test("AK4: Zwei-Faktor in der Oberfläche einschalten; danach verlangt die Anmeldung den Code", async () => {
   await page.getByRole("link", { name: "Sicherheit" }).click();
   await page.getByLabel("Passwort zur Bestätigung").fill(PASSWORT);

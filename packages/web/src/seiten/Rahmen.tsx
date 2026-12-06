@@ -54,6 +54,11 @@ function Kopf({ name }: { name: string }) {
             Journal
           </Link>
         )}
+        {params.u && (
+          <Link to="/u/$u/einstellungen" params={{ u: params.u }}>
+            Einstellungen
+          </Link>
+        )}
         <Link to="/sicherheit">Sicherheit</Link>
       </nav>
       <span className="wer">{name}</span>

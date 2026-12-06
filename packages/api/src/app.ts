@@ -19,6 +19,7 @@ import {
   periodeAbschliessen,
   protokollBuchung,
   unternehmenAnlegen,
+  unternehmenAendern,
   bankverbindungen,
   bankverbindungHinzufuegen,
   kontoEinstellen,
@@ -193,7 +194,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
   // ---------------- Unternehmen ----------------
   app.get("/v1/unternehmen", { schema: { tags: ["Zugang"], summary: "Unternehmen, für die der Zugang eine Rolle hat", response: fehler(401) } }, (req) =>
     als(req, (trx) =>
-      trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "mwst_methode", "waehrung"]).orderBy("name").execute(),
+      trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung"]).orderBy("name").execute(),
     ),
   );
 
@@ -216,6 +217,32 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
   );
 
   // ---------------- Konten und MWST ----------------
+  app.patch<U & { Body: { name?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: "keine" | "effektiv" | "saldo" } }>(
+    "/v1/unternehmen/:unternehmenId",
+    {
+      schema: {
+        tags: ["Zugang"],
+        summary: "Unternehmen ändern (nur Inhaber): Name, UID, MWST-Nummer, MWST-Methode (solange nichts mit MWST gebucht ist)",
+        params: UP,
+        headers: idemKopf,
+        body: {
+          type: "object", additionalProperties: false, minProperties: 1,
+          properties: {
+            name: { type: "string", minLength: 1, maxLength: 200 },
+            uid: { type: "string", nullable: true },
+            mwstNummer: { type: "string", nullable: true, maxLength: 40 },
+            mwstMethode: { type: "string", enum: ["keine", "effektiv", "saldo"] },
+          },
+        },
+        response: fehler(400, 401, 403, 409, 422),
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => unternehmenAendern(trx, k, req.params.unternehmenId, req.body));
+    },
+  );
+
   app.get<U>("/v1/unternehmen/:unternehmenId/konten", { schema: { tags: ["Stammdaten"], summary: "Kontenplan", params: UP, response: fehler(401, 403) } }, (req) =>
     als(req, (trx, k) => kontenListe(trx, k, req.params.unternehmenId)),
   );

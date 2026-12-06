@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import pg from "pg";
 import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
-import { FachFehler, istFehlerCode, pruefeAusgeglichen, pruefeBetraege, stornoZeilen, type ZeileEingabe } from "@rebell/domain";
+import { FachFehler, istFehlerCode, uidNormalisieren, pruefeAusgeglichen, pruefeBetraege, stornoZeilen, type ZeileEingabe } from "@rebell/domain";
 import type { DB, Quelle } from "./schema.js";
 import { kontenFuer, MWST_CODES_EFFEKTIV, MWST_CODES_SALDO, type KontenplanVorlage, type Rechtsform } from "./vorlagen.js";
 
@@ -199,6 +199,70 @@ export async function unternehmenAnlegen(trx: Trx, k: Kontext, e: UnternehmenEin
   k.inhaber.push(u.id);
   await kontenplanEinrichten(trx, k, u.id, e.rechtsform, e.kontenplan, e.mwstMethode ?? "keine");
   return u.id;
+}
+
+/**
+ * Ändert Angaben des Unternehmens (nur Inhaber). Die MWST-Methode lässt sich nur wechseln, solange keine gebuchte
+ * Zeile einen MWST-Code trägt; fehlende MWST-Codes der neuen Methode werden ergänzt.
+ */
+export async function unternehmenAendern(
+  trx: Trx,
+  k: Kontext,
+  unternehmenId: string,
+  e: { name?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: "keine" | "effektiv" | "saldo" },
+) {
+  istInhaber(k, unternehmenId);
+  const set: { name?: string; uid?: string | null; mwst_nummer?: string | null; mwst_methode?: "keine" | "effektiv" | "saldo" } = {};
+  if (e.name !== undefined) set.name = e.name.trim();
+  if (e.uid !== undefined) set.uid = e.uid ? uidNormalisieren(e.uid) : null;
+  if (e.mwstNummer !== undefined) set.mwst_nummer = e.mwstNummer || null;
+  const alt = await trx.selectFrom("rebell.unternehmen").select(["mwst_methode"]).where("id", "=", unternehmenId).executeTakeFirstOrThrow();
+  if (e.mwstMethode !== undefined && e.mwstMethode !== alt.mwst_methode) {
+    const benutzt = await trx
+      .selectFrom("rebell.buchungszeile as z")
+      .innerJoin("rebell.buchung as b", "b.id", "z.buchung_id")
+      .select("z.id")
+      .where("z.unternehmen_id", "=", unternehmenId)
+      .where("b.status", "!=", "entwurf")
+      .where("z.mwst_code_id", "is not", null)
+      .limit(1)
+      .executeTakeFirst();
+    if (benutzt) throw new FachFehler("stammdaten_unveraenderbar", "MWST-Methode: es gibt bereits Buchungen mit MWST");
+    set.mwst_methode = e.mwstMethode;
+    if (e.mwstMethode !== "keine") {
+      const vorhanden = new Set(
+        (await trx.selectFrom("rebell.mwst_code").select("kuerzel").where("unternehmen_id", "=", unternehmenId).execute()).map((c) => c.kuerzel),
+      );
+      const konten = new Map(
+        (await trx.selectFrom("rebell.konto").select(["id", "nummer"]).where("unternehmen_id", "=", unternehmenId).execute()).map((x) => [x.nummer, x.id]),
+      );
+      const fehlend = (e.mwstMethode === "effektiv" ? MWST_CODES_EFFEKTIV : MWST_CODES_SALDO).filter((c) => !vorhanden.has(c.kuerzel));
+      if (fehlend.length) {
+        await trx
+          .insertInto("rebell.mwst_code")
+          .values(
+            fehlend.map((c) => ({
+              mandant_id: k.mandantId,
+              unternehmen_id: unternehmenId,
+              kuerzel: c.kuerzel,
+              bezeichnung: JSON.stringify({ de: c.bezeichnung }),
+              art: c.art,
+              satzart: c.satzart,
+              saldo_satz_nr: c.saldoSatzNr ?? null,
+              ziffer: c.ziffer,
+              konto_id: c.konto ? (konten.get(c.konto) ?? null) : null,
+            })),
+          )
+          .execute();
+      }
+    }
+  }
+  if (Object.keys(set).length) await trx.updateTable("rebell.unternehmen").set(set).where("id", "=", unternehmenId).execute();
+  return trx
+    .selectFrom("rebell.unternehmen")
+    .select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung"])
+    .where("id", "=", unternehmenId)
+    .executeTakeFirstOrThrow();
 }
 
 /** Legt den Kontenplan aus der gewählten Vorlage und die MWST-Codes der Methode an. */
