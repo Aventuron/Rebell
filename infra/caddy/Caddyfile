@@ -1,7 +1,4 @@
-# HTTPS mit Let's Encrypt, automatisch erneuert.
-{
-	email {$ACME_EMAIL}
-}
+# HTTPS mit Let's Encrypt, automatisch erneuert (ohne E-Mail-Adresse beim Zertifikatsanbieter).
 
 (sicherheit) {
 	header {

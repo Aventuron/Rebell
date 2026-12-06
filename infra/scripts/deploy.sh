@@ -10,7 +10,12 @@ chmod 600 .env
 set -a; . ./.env; set +a
 
 echo "== Alertmanager-Konfiguration erzeugen"
-envsubst < monitoring/alertmanager/alertmanager.yml > monitoring/alertmanager/alertmanager.generated.yml
+if [ -n "${SMTP_HOST:-}" ] && [ -n "${ALERT_TO:-}" ]; then
+  envsubst < monitoring/alertmanager/alertmanager.yml > monitoring/alertmanager/alertmanager.generated.yml
+else
+  echo "Hinweis: SMTP noch nicht gesetzt, Alertmanager laeuft vorerst ohne Versand"
+  printf 'route:\n  receiver: betrieb\nreceivers:\n  - name: betrieb\n' > monitoring/alertmanager/alertmanager.generated.yml
+fi
 chmod 600 monitoring/alertmanager/alertmanager.generated.yml
 
 echo "== Container bauen und starten"
