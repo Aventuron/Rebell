@@ -1,0 +1,151 @@
+# Schweizer KMU-Kontenrahmen, Vorlage für Rebell (F2). Entwurf zur fachlichen Prüfung durch Reto.
+# Spalten: Nummer | Bezeichnung | Art | Gruppe | schlank (x = in der schlanken Auswahl) | Rechtsform (leer = alle; e = Einzelfirma; k = GmbH und AG) | Sammelkonto
+1000|Kasse|aktiv|100 Flüssige Mittel|x||
+1020|Bank|aktiv|100 Flüssige Mittel|x||
+1050|Kurzfristige Geldanlagen|aktiv|100 Flüssige Mittel|||
+1060|Wertschriften|aktiv|106 Kurzfristig gehaltene Aktiven mit Börsenkurs|||
+1069|Wertberichtigungen Wertschriften|aktiv|106 Kurzfristig gehaltene Aktiven mit Börsenkurs|||
+1100|Forderungen aus Lieferungen und Leistungen (Debitoren)|aktiv|110 Forderungen aus Lieferungen und Leistungen|x||debitoren
+1109|Delkredere|aktiv|110 Forderungen aus Lieferungen und Leistungen|||
+1110|Forderungen aus Lieferungen und Leistungen gegenüber Beteiligungen|aktiv|110 Forderungen aus Lieferungen und Leistungen|||
+1140|Vorschüsse und Darlehen|aktiv|114 Übrige kurzfristige Forderungen|||
+1170|Vorsteuer MWST Material, Waren, Dienstleistungen, Energie|aktiv|114 Übrige kurzfristige Forderungen|x||
+1171|Vorsteuer MWST Investitionen, übriger Betriebsaufwand|aktiv|114 Übrige kurzfristige Forderungen|x||
+1176|Verrechnungssteuer|aktiv|114 Übrige kurzfristige Forderungen|x||
+1180|Forderungen gegenüber Sozialversicherungen und Vorsorgeeinrichtungen|aktiv|114 Übrige kurzfristige Forderungen|||
+1189|Quellensteuer|aktiv|114 Übrige kurzfristige Forderungen|||
+1190|Sonstige kurzfristige Forderungen|aktiv|114 Übrige kurzfristige Forderungen|x||
+1199|Wertberichtigungen sonstige kurzfristige Forderungen|aktiv|114 Übrige kurzfristige Forderungen|||
+1200|Handelswaren|aktiv|120 Vorräte und nicht fakturierte Dienstleistungen|x||
+1210|Rohstoffe|aktiv|120 Vorräte und nicht fakturierte Dienstleistungen|||
+1220|Werkstoffe|aktiv|120 Vorräte und nicht fakturierte Dienstleistungen|||
+1230|Hilfs- und Verbrauchsmaterial|aktiv|120 Vorräte und nicht fakturierte Dienstleistungen|||
+1250|Handelswaren in Konsignation|aktiv|120 Vorräte und nicht fakturierte Dienstleistungen|||
+1260|Fertige Erzeugnisse|aktiv|120 Vorräte und nicht fakturierte Dienstleistungen|||
+1270|Unfertige Erzeugnisse|aktiv|120 Vorräte und nicht fakturierte Dienstleistungen|||
+1280|Nicht fakturierte Dienstleistungen|aktiv|120 Vorräte und nicht fakturierte Dienstleistungen|x||
+1300|Bezahlter Aufwand des Folgejahres|aktiv|130 Aktive Rechnungsabgrenzungen|x||
+1301|Noch nicht erhaltener Ertrag|aktiv|130 Aktive Rechnungsabgrenzungen|x||
+1400|Wertschriften (Anlagevermögen)|aktiv|140 Finanzanlagen|||
+1440|Darlehen|aktiv|140 Finanzanlagen|||
+1441|Hypotheken|aktiv|140 Finanzanlagen|||
+1480|Beteiligungen|aktiv|148 Beteiligungen|||
+1500|Maschinen und Apparate|aktiv|150 Mobile Sachanlagen|||
+1509|Wertberichtigungen Maschinen und Apparate|aktiv|150 Mobile Sachanlagen|||
+1510|Mobiliar und Einrichtungen|aktiv|150 Mobile Sachanlagen|x||
+1519|Wertberichtigungen Mobiliar und Einrichtungen|aktiv|150 Mobile Sachanlagen|||
+1520|Büromaschinen, Informatik, Kommunikationstechnologie|aktiv|150 Mobile Sachanlagen|x||
+1529|Wertberichtigungen Büromaschinen, Informatik, Kommunikationstechnologie|aktiv|150 Mobile Sachanlagen|||
+1530|Fahrzeuge|aktiv|150 Mobile Sachanlagen|x||
+1539|Wertberichtigungen Fahrzeuge|aktiv|150 Mobile Sachanlagen|||
+1540|Werkzeuge und Geräte|aktiv|150 Mobile Sachanlagen|||
+1549|Wertberichtigungen Werkzeuge und Geräte|aktiv|150 Mobile Sachanlagen|||
+1600|Geschäftsliegenschaften|aktiv|160 Immobile Sachanlagen|||
+1609|Wertberichtigungen Geschäftsliegenschaften|aktiv|160 Immobile Sachanlagen|||
+1700|Patente, Know-how, Lizenzen, Rechte, Entwicklungen|aktiv|170 Immaterielle Werte|||
+1709|Wertberichtigungen Patente, Know-how, Lizenzen, Rechte, Entwicklungen|aktiv|170 Immaterielle Werte|||
+1770|Goodwill|aktiv|170 Immaterielle Werte|||
+1779|Wertberichtigungen Goodwill|aktiv|170 Immaterielle Werte|||
+1850|Nicht einbezahltes Aktien-, Stamm- oder Genossenschaftskapital|aktiv|180 Nicht einbezahltes Grund-, Gesellschafter- oder Stiftungskapital||k|
+2000|Verbindlichkeiten aus Lieferungen und Leistungen (Kreditoren)|passiv|200 Verbindlichkeiten aus Lieferungen und Leistungen|x||kreditoren
+2030|Erhaltene Anzahlungen|passiv|200 Verbindlichkeiten aus Lieferungen und Leistungen|||
+2050|Verbindlichkeiten aus Lieferungen und Leistungen gegenüber Beteiligungen|passiv|200 Verbindlichkeiten aus Lieferungen und Leistungen|||
+2100|Bankverbindlichkeiten|passiv|210 Kurzfristige verzinsliche Verbindlichkeiten|x||
+2120|Verbindlichkeiten aus Finanzierungsleasing|passiv|210 Kurzfristige verzinsliche Verbindlichkeiten|||
+2140|Übrige verzinsliche Verbindlichkeiten|passiv|210 Kurzfristige verzinsliche Verbindlichkeiten|||
+2200|Geschuldete MWST (Umsatzsteuer)|passiv|220 Übrige kurzfristige Verbindlichkeiten|x||
+2201|Abrechnungskonto MWST|passiv|220 Übrige kurzfristige Verbindlichkeiten|x||
+2206|Verrechnungssteuer|passiv|220 Übrige kurzfristige Verbindlichkeiten||k|
+2208|Direkte Steuern|passiv|220 Übrige kurzfristige Verbindlichkeiten|x|k|
+2210|Sonstige kurzfristige Verbindlichkeiten|passiv|220 Übrige kurzfristige Verbindlichkeiten|x||
+2261|Beschlossene Ausschüttungen|passiv|220 Übrige kurzfristige Verbindlichkeiten||k|
+2270|Verbindlichkeiten gegenüber Sozialversicherungen und Vorsorgeeinrichtungen|passiv|220 Übrige kurzfristige Verbindlichkeiten|x||
+2279|Quellensteuer|passiv|220 Übrige kurzfristige Verbindlichkeiten|||
+2300|Noch nicht bezahlter Aufwand|passiv|230 Passive Rechnungsabgrenzungen und kurzfristige Rückstellungen|x||
+2301|Erhaltener Ertrag des Folgejahres|passiv|230 Passive Rechnungsabgrenzungen und kurzfristige Rückstellungen|x||
+2330|Kurzfristige Rückstellungen|passiv|230 Passive Rechnungsabgrenzungen und kurzfristige Rückstellungen|x||
+2400|Bankverbindlichkeiten (langfristig)|passiv|240 Langfristige verzinsliche Verbindlichkeiten|||
+2420|Verbindlichkeiten aus Finanzierungsleasing (langfristig)|passiv|240 Langfristige verzinsliche Verbindlichkeiten|||
+2430|Obligationenanleihen|passiv|240 Langfristige verzinsliche Verbindlichkeiten||k|
+2450|Darlehen|passiv|240 Langfristige verzinsliche Verbindlichkeiten|x||
+2451|Hypotheken|passiv|240 Langfristige verzinsliche Verbindlichkeiten|||
+2500|Übrige langfristige Verbindlichkeiten|passiv|250 Übrige langfristige Verbindlichkeiten|||
+2600|Rückstellungen|passiv|260 Rückstellungen sowie vom Gesetz vorgesehene ähnliche Positionen|||
+2800|Eigenkapital|passiv|280 Eigenkapital (Einzelfirma)|x|e|
+2850|Privat|passiv|280 Eigenkapital (Einzelfirma)|x|e|
+2891|Jahresgewinn oder Jahresverlust|passiv|280 Eigenkapital (Einzelfirma)|x|e|
+2800|Aktien-, Stamm- oder Genossenschaftskapital|passiv|280 Grund-, Gesellschafter- oder Stiftungskapital|x|k|
+2900|Gesetzliche Kapitalreserve|passiv|290 Reserven und Jahresgewinn oder Jahresverlust|x|k|
+2950|Gesetzliche Gewinnreserve|passiv|290 Reserven und Jahresgewinn oder Jahresverlust|x|k|
+2960|Freiwillige Gewinnreserven|passiv|290 Reserven und Jahresgewinn oder Jahresverlust||k|
+2970|Gewinnvortrag oder Verlustvortrag|passiv|290 Reserven und Jahresgewinn oder Jahresverlust|x|k|
+2979|Jahresgewinn oder Jahresverlust|passiv|290 Reserven und Jahresgewinn oder Jahresverlust|x|k|
+2980|Eigene Aktien, Stammanteile oder Anteilscheine (Minusposten)|passiv|290 Reserven und Jahresgewinn oder Jahresverlust||k|
+3000|Produktionserlöse|ertrag|30 Produktionserlöse|||
+3200|Handelserlöse|ertrag|32 Handelserlöse|x||
+3400|Dienstleistungserlöse|ertrag|34 Dienstleistungserlöse|x||
+3600|Übrige Erlöse aus Lieferungen und Leistungen|ertrag|36 Übrige Erlöse aus Lieferungen und Leistungen|x||
+3700|Eigenleistungen|ertrag|37 Eigenleistungen und Eigenverbrauch|||
+3710|Eigenverbrauch|ertrag|37 Eigenleistungen und Eigenverbrauch|x||
+3800|Skonti|ertrag|38 Erlösminderungen|x||
+3801|Rabatte und Preisnachlässe|ertrag|38 Erlösminderungen|||
+3805|Verluste aus Forderungen, Veränderung Delkredere|ertrag|38 Erlösminderungen|x||
+3806|Kursdifferenzen|ertrag|38 Erlösminderungen|||
+3900|Bestandesänderungen unfertige Erzeugnisse|ertrag|39 Bestandesänderungen|||
+3901|Bestandesänderungen fertige Erzeugnisse|ertrag|39 Bestandesänderungen|||
+3940|Bestandesänderungen nicht fakturierte Dienstleistungen|ertrag|39 Bestandesänderungen|||
+4000|Materialaufwand Produktion|aufwand|40 Materialaufwand|||
+4200|Handelswarenaufwand|aufwand|42 Handelswarenaufwand|x||
+4400|Aufwand für bezogene Dienstleistungen|aufwand|44 Aufwand für bezogene Dienstleistungen|x||
+4500|Energieaufwand zur Leistungserstellung|aufwand|45 Energieaufwand zur Leistungserstellung|||
+4900|Aufwandminderungen (Skonti, Rabatte)|aufwand|49 Aufwandminderungen|x||
+5000|Lohnaufwand|aufwand|50 Lohnaufwand|x||
+5700|AHV, IV, EO, ALV|aufwand|57 Sozialversicherungsaufwand|x||
+5710|FAK|aufwand|57 Sozialversicherungsaufwand|||
+5720|Berufliche Vorsorge|aufwand|57 Sozialversicherungsaufwand|x||
+5730|Unfallversicherung|aufwand|57 Sozialversicherungsaufwand|x||
+5740|Krankentaggeldversicherung|aufwand|57 Sozialversicherungsaufwand|||
+5790|Quellensteuer|aufwand|57 Sozialversicherungsaufwand|||
+5800|Personalinserate und Personalrekrutierung|aufwand|58 Übriger Personalaufwand|||
+5810|Aus- und Weiterbildung|aufwand|58 Übriger Personalaufwand|x||
+5820|Spesenentschädigungen effektiv|aufwand|58 Übriger Personalaufwand|x||
+5830|Spesenentschädigungen pauschal|aufwand|58 Übriger Personalaufwand|||
+5880|Sonstiger Personalaufwand|aufwand|58 Übriger Personalaufwand|||
+5900|Leistungen Dritter|aufwand|59 Leistungen Dritter|||
+6000|Mietaufwand|aufwand|60 Raumaufwand|x||
+6040|Reinigung|aufwand|60 Raumaufwand|||
+6050|Unterhalt Geschäftsräume|aufwand|60 Raumaufwand|||
+6100|Unterhalt, Reparaturen, Ersatz mobile Sachanlagen|aufwand|61 Unterhalt, Reparaturen, Ersatz|x||
+6105|Leasingaufwand mobile Sachanlagen|aufwand|61 Unterhalt, Reparaturen, Ersatz|||
+6200|Fahrzeugaufwand|aufwand|62 Fahrzeug- und Transportaufwand|x||
+6260|Fahrzeugleasing und -mieten|aufwand|62 Fahrzeug- und Transportaufwand|||
+6280|Transportaufwand|aufwand|62 Fahrzeug- und Transportaufwand|||
+6300|Sachversicherungen|aufwand|63 Sachversicherungen, Abgaben, Gebühren, Bewilligungen|x||
+6360|Abgaben, Gebühren, Bewilligungen|aufwand|63 Sachversicherungen, Abgaben, Gebühren, Bewilligungen|x||
+6400|Energieaufwand|aufwand|64 Energie- und Entsorgungsaufwand|x||
+6460|Entsorgungsaufwand|aufwand|64 Energie- und Entsorgungsaufwand|||
+6500|Büromaterial|aufwand|65 Verwaltungs- und Informatikaufwand|x||
+6510|Telefon, Internet, Porti|aufwand|65 Verwaltungs- und Informatikaufwand|x||
+6520|Beiträge, Spenden|aufwand|65 Verwaltungs- und Informatikaufwand|||
+6530|Buchführungs- und Beratungsaufwand|aufwand|65 Verwaltungs- und Informatikaufwand|x||
+6540|Verwaltungsrat, Generalversammlung, Revisionsstelle|aufwand|65 Verwaltungs- und Informatikaufwand||k|
+6570|Informatikaufwand inkl. Leasing|aufwand|65 Verwaltungs- und Informatikaufwand|x||
+6600|Werbeaufwand|aufwand|66 Werbeaufwand|x||
+6640|Reisespesen|aufwand|66 Werbeaufwand|x||
+6641|Kundenbetreuung|aufwand|66 Werbeaufwand|||
+6700|Sonstiger betrieblicher Aufwand|aufwand|67 Sonstiger betrieblicher Aufwand|x||
+6800|Abschreibungen und Wertberichtigungen auf Positionen des Anlagevermögens|aufwand|68 Abschreibungen und Wertberichtigungen|x||
+6900|Finanzaufwand|aufwand|69 Finanzaufwand und Finanzertrag|x||
+6940|Bankspesen|aufwand|69 Finanzaufwand und Finanzertrag|x||
+6942|Kursdifferenzen|aufwand|69 Finanzaufwand und Finanzertrag|||
+6950|Finanzertrag|ertrag|69 Finanzaufwand und Finanzertrag|x||
+7000|Ertrag Nebenbetrieb|ertrag|70 Betrieblicher Nebenerfolg|||
+7010|Aufwand Nebenbetrieb|aufwand|70 Betrieblicher Nebenerfolg|||
+7500|Ertrag betriebliche Liegenschaft|ertrag|75 Erfolg aus betrieblichen Liegenschaften|||
+7510|Aufwand betriebliche Liegenschaft|aufwand|75 Erfolg aus betrieblichen Liegenschaften|||
+8000|Betriebsfremder Aufwand|aufwand|80 Betriebsfremder Aufwand und Ertrag|||
+8100|Betriebsfremder Ertrag|ertrag|80 Betriebsfremder Aufwand und Ertrag|||
+8500|Ausserordentlicher, einmaliger oder periodenfremder Aufwand|aufwand|85 Ausserordentlicher, einmaliger oder periodenfremder Aufwand und Ertrag|x||
+8510|Ausserordentlicher, einmaliger oder periodenfremder Ertrag|ertrag|85 Ausserordentlicher, einmaliger oder periodenfremder Aufwand und Ertrag|x||
+8900|Direkte Steuern|aufwand|89 Direkte Steuern|x|k|
+9200|Gewinn oder Verlust|passiv|92 Gewinnverwendung|||

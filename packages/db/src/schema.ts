@@ -1,0 +1,211 @@
+import type { ColumnType, Generated } from "kysely";
+
+type Standard<T> = ColumnType<T, T | undefined, T>;
+type Zeitpunkt = ColumnType<Date, Date | string | undefined, Date | string>;
+type Datum = ColumnType<string, string, string>;
+/** numeric kommt als Zeichenkette zurück und wird als Zeichenkette geschrieben */
+type Numeric = ColumnType<string, string, string>;
+
+export interface Mandant {
+  id: Generated<string>;
+  name: string;
+  status: Standard<"test" | "aktiv" | "gesperrt" | "gekuendigt">;
+  partner_fuehrung: Standard<"zentral" | "dezentral">;
+  erstellt_am: Zeitpunkt;
+}
+
+export interface Unternehmen {
+  id: Generated<string>;
+  mandant_id: string;
+  name: string;
+  rechtsform: "einzelfirma" | "gmbh" | "ag";
+  uid: string | null;
+  mwst_nummer: string | null;
+  waehrung: Standard<string>;
+  gj_beginn_monat: Standard<number>;
+  mwst_methode: Standard<"keine" | "effektiv" | "saldo">;
+  mwst_abrechnungsart: Standard<"vereinbart" | "vereinnahmt">;
+  mwst_periodizitaet: Standard<"quartal" | "semester" | "jahr">;
+  erstellt_am: Zeitpunkt;
+}
+
+export interface Benutzer {
+  id: Generated<string>;
+  mandant_id: string;
+  name: string;
+  email: string;
+  typ: Standard<"mitarbeiter" | "treuhaender" | "revisor">;
+  zwei_faktor: Standard<boolean>;
+  auth_id: string | null;
+  aktiv: Standard<boolean>;
+  erstellt_am: Zeitpunkt;
+}
+
+export type Rolle = "inhaber" | "buchhalter" | "lesend";
+
+export interface Berechtigung {
+  mandant_id: string;
+  benutzer_id: string;
+  unternehmen_id: string;
+  rolle: Rolle;
+  erstellt_am: Zeitpunkt;
+}
+
+export interface ApiSchluessel {
+  id: Generated<string>;
+  mandant_id: string;
+  bezeichnung: string;
+  praefix: string;
+  hash: string;
+  direkt_buchen: Standard<boolean>;
+  agent_name: string | null;
+  erstellt_von: string | null;
+  erstellt_am: Zeitpunkt;
+  widerrufen_am: Date | null;
+}
+
+export interface ApiSchluesselBerechtigung {
+  mandant_id: string;
+  api_schluessel_id: string;
+  unternehmen_id: string;
+  rolle: "buchhalter" | "lesend";
+}
+
+export interface MwstSatz {
+  satzart: "normal" | "reduziert" | "beherbergung";
+  gueltig_ab: Datum;
+  prozent: Numeric;
+  quelle: string;
+}
+
+export interface Konto {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  nummer: string;
+  bezeichnung: ColumnType<Record<string, string>, string, string>;
+  art: "aktiv" | "passiv" | "aufwand" | "ertrag";
+  gruppe: string | null;
+  waehrung: Standard<string>;
+  mwst_code_id: string | null;
+  sammelkonto: "debitoren" | "kreditoren" | null;
+  kostenstelle_pflicht: Standard<boolean>;
+  gesperrt: Standard<boolean>;
+  erstellt_am: Zeitpunkt;
+}
+
+export type MwstArt =
+  | "umsatzsteuer"
+  | "vorsteuer_material_dl"
+  | "vorsteuer_investitionen"
+  | "bezugsteuer"
+  | "privatanteil"
+  | "eigenverbrauch"
+  | "steuerbefreit"
+  | "ausgenommen"
+  | "saldosteuer";
+
+export interface MwstCode {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  kuerzel: string;
+  bezeichnung: ColumnType<Record<string, string>, string, string>;
+  art: MwstArt;
+  satzart: "normal" | "reduziert" | "beherbergung" | null;
+  saldo_satz_nr: number | null;
+  ziffer: string | null;
+  konto_id: string | null;
+  inklusive: Standard<boolean>;
+  gesperrt: Standard<boolean>;
+}
+
+export interface Geschaeftsjahr {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  beginn: Datum;
+  ende: Datum;
+  status: Standard<"offen" | "abgeschlossen">;
+}
+
+export interface Periode {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  geschaeftsjahr_id: string;
+  beginn: Datum;
+  ende: Datum;
+  status: Standard<"offen" | "abgeschlossen">;
+  abgeschlossen_am: Date | null;
+}
+
+export type Quelle = "oberflaeche" | "api" | "mcp" | "agent" | "import";
+
+export interface Buchung {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  datum: Datum;
+  belegnummer: ColumnType<string | null, never, never>;
+  text: Standard<string>;
+  status: Standard<"entwurf" | "gebucht" | "storniert">;
+  storno_von: string | null;
+  storniert_durch: string | null;
+  idempotenz_schluessel: string | null;
+  idempotenz_pruefwert: string | null;
+  quelle: Standard<Quelle>;
+  erfasst_von: string;
+  erfasst_am: Zeitpunkt;
+  gebucht_von: string | null;
+  gebucht_am: Date | null;
+}
+
+export interface Buchungszeile {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  buchung_id: string;
+  zeile: number;
+  konto_id: string;
+  seite: "S" | "H";
+  betrag: Numeric;
+  mwst_code_id: string | null;
+  mwst_betrag: Numeric | null;
+  mwst_bezug_zeile: number | null;
+  text: string | null;
+}
+
+export interface Aenderung {
+  id: Generated<string>;
+  mandant_id: string | null;
+  unternehmen_id: string | null;
+  tabelle: string;
+  datensatz_id: string;
+  bezug_id: string | null;
+  aktion: "anlegen" | "aendern" | "loeschen";
+  vorher: unknown;
+  nachher: unknown;
+  absender_typ: "benutzer" | "agent" | "api_schluessel" | "system";
+  absender_id: string;
+  absender_name: string | null;
+  weg: string;
+  zeitpunkt: Zeitpunkt;
+}
+
+export interface DB {
+  "rebell.mandant": Mandant;
+  "rebell.unternehmen": Unternehmen;
+  "rebell.benutzer": Benutzer;
+  "rebell.berechtigung": Berechtigung;
+  "rebell.api_schluessel": ApiSchluessel;
+  "rebell.api_schluessel_berechtigung": ApiSchluesselBerechtigung;
+  "rebell.mwst_satz": MwstSatz;
+  "rebell.konto": Konto;
+  "rebell.mwst_code": MwstCode;
+  "rebell.geschaeftsjahr": Geschaeftsjahr;
+  "rebell.periode": Periode;
+  "rebell.buchung": Buchung;
+  "rebell.buchungszeile": Buchungszeile;
+  "rebell.aenderung": Aenderung;
+}

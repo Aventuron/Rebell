@@ -1,0 +1,42 @@
+/**
+ * Fachliche Fehlercodes. Die API gibt sie als Problem Details (RFC 9457) aus;
+ * die Datenbank meldet dieselben Codes als Text der Ausnahme.
+ */
+export const FEHLER = {
+  soll_ungleich_haben: { status: 422, titel: "Soll und Haben sind nicht gleich" },
+  zu_wenig_zeilen: { status: 422, titel: "Eine Buchung braucht mindestens zwei Zeilen" },
+  betrag_ungueltig: { status: 422, titel: "Betrag ungültig (Zeichenkette mit zwei Nachkommastellen, grösser als null)" },
+  periode_abgeschlossen: { status: 409, titel: "Die Periode ist abgeschlossen" },
+  keine_periode: { status: 422, titel: "Für dieses Datum gibt es keine Periode" },
+  buchung_unveraenderbar: { status: 409, titel: "Gebuchte Buchungen sind unveränderbar; Korrektur nur per Storno" },
+  buchung_nicht_stornierbar: { status: 409, titel: "Diese Buchung kann nicht storniert werden" },
+  konto_gesperrt: { status: 422, titel: "Das Konto ist gesperrt" },
+  konto_fremd: { status: 422, titel: "Das Konto gehört zu einem anderen Unternehmen" },
+  konto_hat_bewegungen: { status: 409, titel: "Konto mit Bewegungen kann nicht gelöscht werden, nur gesperrt" },
+  mwst_code_fremd: { status: 422, titel: "Der MWST-Code gehört zu einem anderen Unternehmen" },
+  stammdaten_unveraenderbar: { status: 409, titel: "Diese Angaben werden nie überschrieben" },
+  protokoll_unveraenderbar: { status: 409, titel: "Das Änderungsprotokoll ist unveränderbar" },
+  absender_fehlt: { status: 500, titel: "Schreibender Zugriff ohne Absender" },
+  idempotenz_konflikt: { status: 409, titel: "Idempotenz-Schlüssel wurde mit anderem Inhalt verwendet" },
+  keine_berechtigung: { status: 403, titel: "Keine Berechtigung für dieses Unternehmen oder diese Handlung" },
+  nicht_angemeldet: { status: 401, titel: "Nicht angemeldet" },
+  nicht_gefunden: { status: 404, titel: "Nicht gefunden" },
+  ungueltige_eingabe: { status: 400, titel: "Ungültige Eingabe" },
+  idempotenz_schluessel_fehlt: { status: 400, titel: "Kopf Idempotency-Key fehlt" },
+} as const;
+
+export type FehlerCode = keyof typeof FEHLER;
+
+export function istFehlerCode(code: string): code is FehlerCode {
+  return Object.hasOwn(FEHLER, code);
+}
+
+export class FachFehler extends Error {
+  constructor(
+    readonly code: FehlerCode,
+    readonly detail?: string,
+  ) {
+    super(detail ? `${code}: ${detail}` : code);
+    this.name = "FachFehler";
+  }
+}
