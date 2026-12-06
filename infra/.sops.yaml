@@ -1,0 +1,6 @@
+# Oeffentlicher age-Schluessel des Servers (und optional Retos) eintragen.
+# Den privaten Schluessel kennt nur der Server (~/.config/sops/age/keys.txt) und Retos Ablage.
+creation_rules:
+  - path_regex: secrets/.*\.sops$
+    age: >-
+      AGE_PUBLIC_KEY_SERVER

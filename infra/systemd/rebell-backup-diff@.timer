@@ -1,0 +1,10 @@
+[Unit]
+Description=Rebell Differenzsicherung %i, Montag bis Samstag
+
+[Timer]
+OnCalendar=Mon..Sat *-*-* 02:00:00 Europe/Zurich
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

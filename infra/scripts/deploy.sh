@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Rollt den Stand aus dem Repository auf dem Server aus. Als Betriebsbenutzer in /opt/rebell/infra.
+# Erwartet den age-Schluessel in ~/.config/sops/age/keys.txt.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "== Geheimnisse entschluesseln"
+sops --decrypt --input-type dotenv --output-type dotenv secrets/hetzner.env.sops > .env
+chmod 600 .env
+set -a; . ./.env; set +a
+
+echo "== Alertmanager-Konfiguration erzeugen"
+envsubst < monitoring/alertmanager/alertmanager.yml > monitoring/alertmanager/alertmanager.generated.yml
+chmod 600 monitoring/alertmanager/alertmanager.generated.yml
+
+echo "== Container bauen und starten"
+docker compose build --pull
+docker compose up -d --remove-orphans
+
+echo "== Warten auf die Datenbanken"
+for svc in pg-test pg-beta; do
+  for _ in $(seq 1 30); do
+    [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$svc")")" = healthy ] && break
+    sleep 2
+  done
+done
+
+echo "== pgBackRest-Stanzas anlegen (idempotent)"
+docker compose exec -T -u postgres pg-test pgbackrest stanza-create
+docker compose exec -T -u postgres pg-beta pgbackrest stanza-create
+docker compose exec -T -u postgres pg-test pgbackrest check
+docker compose exec -T -u postgres pg-beta pgbackrest check
+
+docker compose ps
