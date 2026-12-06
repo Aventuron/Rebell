@@ -115,6 +115,30 @@ export interface Saldenliste {
   summeHaben: string;
   summeSaldo: string;
 }
+// K8 Datenübernahme aus Banana
+export type UebernahmeAktion = "gleich" | "anlegen" | "sammelkonto" | "zuordnen" | "weglassen";
+export type UebernahmeEntscheid = { aktion: "anlegen"; gruppe?: string } | { aktion: "zuordnen"; ziel: string } | { aktion: "weglassen" };
+export interface UebernahmeZuordnung {
+  quelle: { nummer: string; bezeichnung: string; klasse: number; gruppe: string; waehrung: string; eroeffnung: string; saldo: string };
+  aktion: UebernahmeAktion;
+  ziel: string | null;
+  art: string;
+  gruppe: string | null;
+  rueckfrage: string | null;
+}
+export interface UebernahmeVorschau {
+  format: string;
+  konten: UebernahmeZuordnung[];
+  vortrag: { zeilen: { nummer: string; seite: "S" | "H"; betrag: string }[]; summeSoll: string; summeHaben: string; differenz: string };
+  rueckfragen: number;
+  gruppen: { gruppe: string; art: string }[];
+}
+export interface UebernahmeErgebnis {
+  buchung: { id: string; belegnummer: string | null } | null;
+  angelegt: string[];
+  abstimmung: { nummer: string; quellKonten: string[]; quelle: string; rebell: string; differenz: string }[];
+  wiederholt: boolean;
+}
 // F9 Belegarchiv
 export interface Beleg {
   id: string;
@@ -218,6 +242,12 @@ export const api = {
     aufruf<void>("DELETE", `${u(uid)}/belege/${encodeURIComponent(id)}/buchungen/${encodeURIComponent(buchungId)}`),
   belegInhaltLink: (uid: string, id: string) => `${u(uid)}/belege/${encodeURIComponent(id)}/inhalt`,
   archivPruefen: () => aufruf<Pruefbericht>("GET", "/v1/archiv/pruefung?inhalte=true"),
+  // K8 Datenübernahme aus Banana (Export als Excel oder Text, Base64)
+  uebernahmeVorschau: (uid: string, inhaltBase64: string, entscheide: Record<string, UebernahmeEntscheid>) =>
+    aufruf<UebernahmeVorschau>("POST", `${u(uid)}/uebernahme/vorschau`, { inhaltBase64, entscheide }),
+  uebernehmen: (uid: string, b: { inhaltBase64: string; beginn: string; entscheide: Record<string, UebernahmeEntscheid> }) =>
+    aufruf<UebernahmeErgebnis>("POST", `${u(uid)}/uebernahme`, b, true),
+  geschaeftsjahrEroeffnen: (uid: string, beginn: string) => aufruf<{ id: string }>("POST", `${u(uid)}/geschaeftsjahre`, { beginn }, true),
   exportLink: (uid: string, art: BerichtArt, f: Record<string, string>, format: "csv" | "pdf", detail: boolean) =>
     berichtPfad(uid, art, { ...f, format, detail: String(detail) }),
 };

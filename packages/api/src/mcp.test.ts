@@ -70,7 +70,7 @@ describe("F5 MCP-Server", () => {
     const { tools } = await c.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
       "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
-      "konto_abfragen", "kostenstelle_anlegen", "kostenstellen_auflisten", "unternehmen_auflisten",
+      "konto_abfragen", "kostenstelle_anlegen", "kostenstellen_auflisten", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_auflisten",
     ]);
     await c.close();
   });
@@ -183,5 +183,24 @@ describe("F5 MCP-Server", () => {
     expect((await f.callTool({ name: "belege_auflisten", arguments: { unternehmenId: u1 } })).isError).toBe(true);
     await c.close();
     await f.close();
+  });
+
+  it("K8: Vorschau eines Banana-Exports mit Rückfragen; Übernahme nur mit Recht zum Buchen", async () => {
+    const { readFileSync } = await import("node:fs");
+    const b64 = readFileSync(new URL("../../domain/testdaten/banana-excel-muster.xml", import.meta.url)).toString("base64");
+    const c = await verbinden(ENTWURF);
+    const v = await c.callTool({ name: "uebernahme_vorschau", arguments: { unternehmenId: u1, inhaltBase64: b64 } });
+    expect(v.isError, inhalt(v)).toBeFalsy();
+    expect(inhalt(v)).toContain("1 Rückfragen offen");
+    const daten = JSON.parse(inhalt(v).split("\n\n").slice(1).join("\n\n"));
+    expect(daten.rueckfragen.map((r: { konto: string }) => r.konto)).toEqual(["1091"]);
+    expect(daten.vortrag.differenz).toBe("0.00");
+    const a = await c.callTool({
+      name: "uebernahme_ausfuehren",
+      arguments: { unternehmenId: u1, inhaltBase64: b64, beginn: "2026-01-01", entscheide: { "1091": { aktion: "weglassen" } }, idempotenzSchluessel: "mcp-uebernahme-1" },
+    });
+    expect(a.isError).toBe(true);
+    expect(inhalt(a)).toContain("keine_berechtigung");
+    await c.close();
   });
 });

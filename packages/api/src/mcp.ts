@@ -364,6 +364,71 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     },
   );
 
+  const entscheideSchema = z
+    .record(
+      z.string(),
+      z.discriminatedUnion("aktion", [
+        z.object({ aktion: z.literal("anlegen"), gruppe: z.string().optional() }),
+        z.object({ aktion: z.literal("zuordnen"), ziel: z.string().regex(/^\d{3,6}$/) }),
+        z.object({ aktion: z.literal("weglassen") }),
+      ]),
+    )
+    .optional();
+  type Zuo = { quelle: { nummer: string; bezeichnung: string; eroeffnung: string }; aktion: string; ziel: string | null; gruppe: string | null; rueckfrage: string | null };
+
+  server.registerTool(
+    "uebernahme_vorschau",
+    {
+      title: "Banana-Export prüfen (Datenübernahme)",
+      description:
+        "Liest einen Banana-Export (Excel .xls im XML-Format oder Text, Base64; nicht die .ac2-Datei) und schlägt die Zuordnung der Konten zum KMU-Kontenrahmen vor. " +
+        "Schreibt nichts. Liefert Rückfragen (unklare Zuordnungen), neu anzulegende Konten und den Saldovortrag. Rückfragen dem Benutzer vorlegen, nicht selbst entscheiden.",
+      inputSchema: { unternehmenId: z.string().uuid(), inhaltBase64: z.string().min(8), entscheide: entscheideSchema },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, inhaltBase64, entscheide }) => {
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/uebernahme/vorschau`, { inhaltBase64, entscheide });
+      if (!r.ok) return fehler(r.daten);
+      const v = r.daten as { format: string; konten: Zuo[]; vortrag: unknown; rueckfragen: number };
+      const anzahl: Record<string, number> = {};
+      for (const k of v.konten) anzahl[k.aktion] = (anzahl[k.aktion] ?? 0) + 1;
+      return text(
+        {
+          format: v.format,
+          konten: v.konten.length,
+          anzahl,
+          rueckfragen: v.konten.filter((k) => k.rueckfrage).map((k) => ({ konto: k.quelle.nummer, bezeichnung: k.quelle.bezeichnung, eroeffnung: k.quelle.eroeffnung, vorschlag: k.aktion, ziel: k.ziel, rueckfrage: k.rueckfrage })),
+          anlegen: v.konten.filter((k) => k.aktion === "anlegen").map((k) => ({ konto: k.quelle.nummer, bezeichnung: k.quelle.bezeichnung, gruppe: k.gruppe })),
+          vortrag: v.vortrag,
+        },
+        v.rueckfragen ? `${v.rueckfragen} Rückfragen offen.` : "Keine Rückfragen; bereit zur Übernahme.",
+      );
+    },
+  );
+
+  server.registerTool(
+    "uebernahme_ausfuehren",
+    {
+      title: "Kontenplan und Saldovorträge übernehmen",
+      description:
+        "Übernimmt Kontenplan und Saldovorträge aus dem Banana-Export in ein Geschäftsjahr ohne Buchungen und stimmt jedes Konto mit der Quelle ab. " +
+        "Nur nach ausdrücklicher Bestätigung des Benutzers und mit seinen Entscheiden zu allen Rückfragen. Bei einer Differenz wird nichts übernommen.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        inhaltBase64: z.string().min(8),
+        beginn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        entscheide: entscheideSchema,
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, inhaltBase64, beginn, entscheide, idempotenzSchluessel }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/uebernahme`, { inhaltBase64, beginn, entscheide }, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Übernommen; alle Konten stimmen mit der Quelle überein.") : fehler(r.daten);
+    },
+  );
+
   return server;
 }
 

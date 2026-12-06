@@ -211,6 +211,26 @@ test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async (
   await expect(page.getByRole("status")).toContainText("1 Belege mit ihrem Prüfwert verglichen");
 });
 
+test("K8: Banana-Export wählen, Rückfrage entscheiden, Geschäftsjahr eröffnen, übernehmen; Abstimmung ohne Differenz", async () => {
+  const start = Date.now();
+  await page.getByRole("link", { name: "Übernahme" }).click();
+  await page.getByLabel("Geschäftsjahr beginnt am").fill("2025-01-01");
+  await page.getByLabel("Banana-Export (Excel oder Text)").setInputFiles(new URL("../../domain/testdaten/banana-excel-muster.xml", import.meta.url).pathname);
+  await expect(page.getByRole("status")).toContainText("19 Konten gelesen");
+  await expect(page.getByRole("status")).toContainText("1 Rückfragen offen");
+  await expect(page.getByRole("button", { name: "Übernehmen" })).toBeDisabled();
+  await page.getByLabel("Entscheid 1091").selectOption("anlegen:100 Flüssige Mittel");
+  await expect(page.getByRole("status")).toContainText("Keine Rückfragen");
+  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(page.getByRole("alert")).toContainText("kein Geschäftsjahr beginnt am 2025-01-01");
+  await page.getByRole("button", { name: "Geschäftsjahr ab 2025-01-01 eröffnen" }).click();
+  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(page.getByRole("status")).toContainText("Alle Konten stimmen mit Banana überein");
+  const abstimmung = page.getByRole("table", { name: "Abstimmung" });
+  await expect(abstimmung.getByRole("row", { name: /^1100 1100, D1, D2 3'200\.00 3'200\.00 0\.00$/ })).toBeVisible();
+  expect(Date.now() - start).toBeLessThan(10 * 60 * 1000); // AK1, ohne Denkzeit des Benutzers
+});
+
 test("AK4: Zwei-Faktor in der Oberfläche einschalten; danach verlangt die Anmeldung den Code", async () => {
   await page.getByRole("link", { name: "Sicherheit" }).click();
   await page.getByLabel("Passwort zur Bestätigung").fill(PASSWORT);

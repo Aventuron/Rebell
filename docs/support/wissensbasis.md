@@ -28,6 +28,10 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | beleg_ungueltig | 422 | Kein PDF, JPEG oder PNG | Datei als PDF speichern oder fotografieren (JPEG). |
 | beleg_zu_gross | 413 | Mehr als 20 MB | Datei verkleinern (z. B. Scan mit tieferer Auflösung). |
 | speicher_fehler | 503 | Belegspeicher nicht erreichbar oder Inhalt weicht ab | Später wiederholen; bei «weicht vom Prüfwert ab» sofort an das Entwicklungsteam (möglicher Eingriff). |
+| export_ungueltig | 422 | Datei ist kein lesbarer Banana-Export | In Banana als Excel-Datei (oder Text) exportieren, nicht die .ac2-Datei hochladen. Das Blatt «Konten» muss die Spalten Konto, BKlasse, Gr und Eröffnung enthalten. |
+| uebernahme_rueckfrage | 422 | Unklare Kontozuordnung ohne Entscheid | Bei jeder markierten Zeile entscheiden: anlegen in einer Gruppe, zuordnen oder weglassen. |
+| uebernahme_differenz | 422 | Eröffnung in Banana geht nicht auf oder Saldo weicht nach der Übernahme ab | Nichts wurde übernommen. In Banana prüfen, ob Aktiven gleich Passiven sind (Eröffnung); sonst an das Entwicklungsteam mit der Kontoliste aus der Meldung. |
+| uebernahme_nicht_leer | 409 | Das Geschäftsjahr hat schon Buchungen | Saldovorträge nur in ein leeres Geschäftsjahr; anderes Geschäftsjahr wählen. Bei einer Wiederholung mit demselben Schlüssel kommt das erste Ergebnis. |
 | konflikt | 409 | Gleichzeitige Änderung | Wiederholen. |
 | kostenstelle_fehlt | 422 | Das Konto verlangt eine Kostenstelle | Kostenstelle in der Zeile angeben (Oberfläche: Feld «Kostenstelle»). |
 | kostenstelle_inaktiv | 422 | Kostenstelle deaktiviert | Aktive Kostenstelle wählen oder sie wieder aktivieren. |
@@ -54,6 +58,8 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 **«Die Bilanz zeigt nicht dieselben Zahlen wie das Journal.»** Berichte zählen nur gebuchte Buchungen (und Stornos samt Gegenbuchung), keine Entwürfe. Erst freigeben, dann erscheint die Buchung im Bericht. Erscheint ein Hinweis «Nicht zugeordnete Konten», liegt ein Konto ausserhalb der Nummernbereiche des KMU-Kontenrahmens: an das Entwicklungsteam melden.
 
 **«Archiv prüfen meldet Abweichungen.»** Das ist ein Sicherheitsvorfall: nichts ändern, Befunde (Glied-Nummer, Text) an das Entwicklungsteam. Die Prüfung rechnet jedes Glied der Prüfwert-Kette nach, prüft die täglichen Siegel und vergleicht jeden Beleg im Speicher mit seinem Prüfwert.
+
+**«Die Übernahme aus Banana zeigt Rückfragen.»** Rebell ordnet nur zu, was eindeutig ist (gleiche Nummer und Art, Einzelkonten auf Sammelkonten, neue Konten in einer passenden Gruppe). Alles andere entscheidet der Kunde oder sein Treuhänder, nicht der Support. Die Datei des Kunden nie anfordern: sie enthält seine ganze Buchhaltung.
 
 **MWST-Sätze.** Die Satztabelle enthält 7.7/2.5/3.7 % bis 31.12.2023 und 8.1/2.6/3.8 % ab 1.1.2024 (ESTV, geprüft 6.12.2026). Sätze werden nie überschrieben, nur ergänzt.
 

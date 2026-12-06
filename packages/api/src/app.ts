@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import swagger from "@fastify/swagger";
-import { FachFehler, FEHLER } from "@rebell/domain";
+import { FachFehler, FEHLER, type Entscheid } from "@rebell/domain";
 import {
   Rebell,
   alsFachFehler,
@@ -45,6 +45,8 @@ import {
   sha256Hex,
   speicherSchluessel,
   sperrfrist,
+  uebernahmeAusfuehren,
+  uebernahmeVorschau,
   BELEG_HOECHSTENS,
   type Absender,
   type Kontext,
@@ -889,6 +891,128 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         }
         return { ...bericht, ok: bericht.befunde.length === 0, belege: { geprueft, ohneInhalt } };
       }),
+  );
+
+  // ---------------- Datenübernahme aus Banana (K8 Teil 1) ----------------
+  const SBetrag = { type: "string", pattern: "^-?\\d{1,17}\\.\\d{2}$", description: "Betrag, Soll positiv, Haben negativ" };
+  const UEBERNAHME_HOECHSTENS = 30 * 1024 * 1024;
+  const Entscheide = {
+    type: "object",
+    description: "Entscheide je Konto der Quelle (Kontonummer in Banana): anlegen (mit Gruppe), zuordnen (auf ein Konto in Rebell) oder weglassen",
+    additionalProperties: {
+      type: "object",
+      required: ["aktion"],
+      properties: { aktion: { type: "string", enum: ["anlegen", "zuordnen", "weglassen"] }, gruppe: { type: "string" }, ziel: { type: "string", pattern: "^\\d{3,6}$" } },
+    },
+  };
+  const UebernahmeEingabe = {
+    type: "object",
+    required: ["inhaltBase64"],
+    properties: {
+      inhaltBase64: { type: "string", minLength: 8, description: "Banana-Export (Excel-Datei .xls im XML-Format oder Text mit Tabulator), Base64" },
+      entscheide: Entscheide,
+    },
+  };
+  const Zuordnung = {
+    type: "object",
+    properties: {
+      quelle: {
+        type: "object",
+        properties: { nummer: { type: "string" }, bezeichnung: { type: "string" }, klasse: { type: "integer" }, gruppe: { type: "string" }, waehrung: { type: "string" }, eroeffnung: SBetrag, saldo: SBetrag },
+      },
+      aktion: { type: "string", enum: ["gleich", "anlegen", "sammelkonto", "zuordnen", "weglassen"] },
+      ziel: { type: "string", nullable: true },
+      art: { type: "string" },
+      gruppe: { type: "string", nullable: true },
+      rueckfrage: { type: "string", nullable: true, description: "Gesetzt, wenn die Zuordnung unklar ist; die Übernahme verlangt dann einen Entscheid" },
+    },
+  };
+  const Vortrag = {
+    type: "object",
+    properties: {
+      zeilen: { type: "array", items: { type: "object", properties: { nummer: { type: "string" }, seite: { type: "string", enum: ["S", "H"] }, betrag: SBetrag } } },
+      summeSoll: SBetrag,
+      summeHaben: SBetrag,
+      differenz: SBetrag,
+    },
+  };
+  /** Text aus der Datei: UTF-8 (mit oder ohne BOM), UTF-16 mit BOM, sonst Windows-1252 */
+  const textAus = (b64: string): string => {
+    const b = Buffer.from(b64, "base64");
+    if (b.length > UEBERNAHME_HOECHSTENS) throw new FachFehler("export_ungueltig", "Datei zu gross (höchstens 30 MB)");
+    if (b[0] === 0xff && b[1] === 0xfe) return b.subarray(2).toString("utf16le");
+    const t = new TextDecoder("utf-8", { fatal: false }).decode(b);
+    return t.includes("\uFFFD") ? new TextDecoder("windows-1252").decode(b) : t;
+  };
+
+  app.post<U & { Body: { inhaltBase64: string; entscheide?: Record<string, Entscheid> } }>(
+    "/v1/unternehmen/:unternehmenId/uebernahme/vorschau",
+    {
+      bodyLimit: UEBERNAHME_HOECHSTENS * 2,
+      schema: {
+        tags: ["Datenübernahme"],
+        summary: "Banana-Export lesen und die Zuordnung zum KMU-Kontenrahmen vorschlagen (schreibt nichts)",
+        description:
+          "Liest Konten und Eröffnungssalden aus einem Banana-Export (Excel oder Text; kein Direktimport der .ac2-Datei). " +
+          "Debitoren und Kreditoren als Einzelkonten werden auf die Sammelkonten summiert, Kostenstellen übergangen. Unklare Zuordnungen kommen als Rückfrage.",
+        params: UP,
+        body: UebernahmeEingabe,
+        response: {
+          200: {
+            type: "object",
+            properties: {
+              format: { type: "string" },
+              konten: { type: "array", items: Zuordnung },
+              vortrag: Vortrag,
+              rueckfragen: { type: "integer" },
+              gruppen: { type: "array", items: { type: "object", properties: { gruppe: { type: "string" }, art: { type: "string" } } } },
+            },
+          },
+          ...fehler(400, 401, 403, 413, 422),
+        },
+      },
+    },
+    (req) => als(req, (trx, k) => uebernahmeVorschau(trx, k, req.params.unternehmenId, textAus(req.body.inhaltBase64), req.body.entscheide)),
+  );
+
+  app.post<U & { Body: { inhaltBase64: string; beginn: string; entscheide?: Record<string, Entscheid> } }>(
+    "/v1/unternehmen/:unternehmenId/uebernahme",
+    {
+      bodyLimit: UEBERNAHME_HOECHSTENS * 2,
+      schema: {
+        tags: ["Datenübernahme"],
+        summary: "Kontenplan und Saldovorträge aus dem Banana-Export übernehmen, mit Abstimmung je Konto",
+        description:
+          "Legt fehlende Konten an und bucht die Eröffnungssalden als Saldovortrag am ersten Tag des Geschäftsjahrs (Quelle «import»). " +
+          "Nichts wird übernommen, wenn eine Rückfrage offen ist, die Quelle nicht aufgeht, das Geschäftsjahr schon Buchungen hat " +
+          "oder nach dem Buchen ein Konto vom Quellsystem abweicht.",
+        params: UP,
+        headers: idemKopf,
+        body: { ...UebernahmeEingabe, required: ["inhaltBase64", "beginn"], properties: { ...UebernahmeEingabe.properties, beginn: { ...Datum, description: "Beginn des Geschäftsjahrs (JJJJ-MM-TT)" } } },
+        response: {
+          201: {
+            type: "object",
+            properties: {
+              buchung: { type: "object", nullable: true, properties: { id: Uuid, belegnummer: { type: "string", nullable: true } } },
+              angelegt: { type: "array", items: { type: "string" } },
+              abstimmung: {
+                type: "array",
+                items: { type: "object", properties: { nummer: { type: "string" }, quellKonten: { type: "array", items: { type: "string" } }, quelle: SBetrag, rebell: SBetrag, differenz: SBetrag } },
+              },
+              wiederholt: { type: "boolean" },
+            },
+          },
+          ...fehler(400, 401, 403, 409, 413, 422),
+        },
+      },
+    },
+    async (req, reply) => {
+      const schluessel = idempotenz(req);
+      const r = await als(req, (trx, k) =>
+        uebernahmeAusfuehren(trx, k, req.params.unternehmenId, { inhalt: textAus(req.body.inhaltBase64), beginn: req.body.beginn, entscheide: req.body.entscheide, idempotenzSchluessel: schluessel }),
+      );
+      return reply.status(201).send(r);
+    },
   );
 
   // GraphQL nur lesend (F5), unter /v1 mit derselben Anmeldung

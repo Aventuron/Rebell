@@ -36,6 +36,7 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 | Belege auflisten, Beleg archivieren, Beleg verknüpfen | Belege (PDF, Foto) unveränderbar archivieren und mit Buchungen verknüpfen |
 | Archiv prüfen | Prüft, ob am Archiv etwas verändert wurde |
 | Bericht abrufen | Bilanz, Erfolgsrechnung oder Saldenliste, z. B. «Wie sieht die Bilanz per 31.12. aus?» |
+| Banana-Export prüfen, Kontenplan und Saldovorträge übernehmen | Wechsel von Banana: Claude zeigt dir die Rückfragen; übernommen wird erst nach deiner Bestätigung |
 
 ## 3. Web-Oberfläche
 
@@ -48,6 +49,8 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 - **Stornieren**: Gebuchtes öffnen, «Stornieren», Datum wählen. Es entsteht eine Gegenbuchung mit eigener Belegnummer.
 - **Belege**: In einer Buchung unter «Belege» eine Datei (PDF, JPEG, PNG, höchstens 20 MB) wählen. Sie wird archiviert und mit der Buchung verknüpft. Ein Beleg kann zu mehreren Buchungen gehören. Archivierte Belege lassen sich weder ändern noch löschen, bis die Aufbewahrungsfrist abgelaufen ist (10 Jahre ab Ende des Geschäftsjahres, OR Art. 958f); lädst du denselben Beleg nochmals hoch, gibt es kein zweites Exemplar. Jeder Abruf und jede Verknüpfung wird festgehalten. Unter «Archiv» siehst du alle Belege und kannst mit «Archiv prüfen» nachweisen, dass nichts verändert wurde.
 - **Berichte**: Bilanz (per Stichtag), Erfolgsrechnung (Zeitraum) und Saldenliste. Standard ist die Mindestgliederung nach OR Art. 959a und 959b; mit «Detail nach Kontengruppen» siehst du zusätzlich die Gruppen des KMU-Kontenrahmens und die einzelnen Konten. Export als PDF oder CSV (öffnet in Excel). Es zählen nur gebuchte Buchungen, keine Entwürfe. Solange das Geschäftsjahr nicht abgeschlossen ist, steht der Gewinn oder Verlust in der Bilanz im Eigenkapital als «Ergebnis (Erfolgskonten noch nicht abgeschlossen)».
+
+- **Übernahme aus Banana**: Exportiere in Banana die Buchhaltung als Excel-Datei (oder als Text) und wähle sie unter «Übernahme». Rebell liest die Konten und die Eröffnungssalden. Konten mit gleicher Nummer wie im KMU-Kontenrahmen werden übernommen, fehlende Konten in der passenden Gruppe angelegt, Debitoren und Kreditoren (Einzelkonten wie D1, K1) auf die Sammelkonten 1100 und 2000 summiert. Wo die Zuordnung unklar ist, steht eine Rückfrage: anlegen in einer Gruppe, einem bestehenden Konto zuordnen oder (ohne Saldo) weglassen. Mit «Übernehmen» bucht Rebell die Eröffnungssalden als Saldovortrag am ersten Tag des Geschäftsjahrs und vergleicht jedes Konto mit Banana. Weicht etwas ab, wird nichts übernommen. Die Übernahme geht nur in ein Geschäftsjahr ohne Buchungen. Die Banana-Datei (.ac2) selbst kann Rebell nicht lesen; Kostenstellen und offene Posten je Kunde folgen später.
 
 ## 4. Entwurf, gebucht, storniert
 
