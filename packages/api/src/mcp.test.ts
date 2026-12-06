@@ -64,7 +64,7 @@ describe("F5 MCP-Server", () => {
   it("bietet die Werkzeuge an", async () => {
     const c = await verbinden(ENTWURF);
     const { tools } = await c.listTools();
-    expect(tools.map((x) => x.name).sort()).toEqual(["buchung_erfassen", "buchung_stornieren", "konto_abfragen", "unternehmen_auflisten"]);
+    expect(tools.map((x) => x.name).sort()).toEqual(["buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "konto_abfragen", "unternehmen_auflisten"]);
     await c.close();
   });
 
@@ -99,6 +99,12 @@ describe("F5 MCP-Server", () => {
     const r3 = await c.callTool({ name: "buchung_erfassen", arguments: { unternehmenId: u1, datum: "2026-06-01", text: "x", zeilen: buchung.zeilen.map((z: { kontoId: string; seite: string; betrag: string }) => ({ kontoId: z.kontoId, seite: z.seite, betrag: z.betrag })), idempotenzSchluessel: "mcp-test-0002", buchen: true } });
     expect(r3.isError).toBe(true);
     expect(inhalt(r3)).toContain("keine_berechtigung");
+    // F4 AK3: Protokoll über MCP, mit Weg mcp
+    const liste2 = JSON.parse(inhalt(await c.callTool({ name: "buchungen_auflisten", arguments: { unternehmenId: u1, status: "entwurf" } })));
+    expect(JSON.stringify(liste2)).toContain(buchung.id);
+    const prot = await c.callTool({ name: "buchung_protokoll", arguments: { unternehmenId: u1, buchungId: buchung.id } });
+    expect(prot.isError).toBeFalsy();
+    expect(inhalt(prot)).toContain("mcp");
     await c.close();
   });
 

@@ -99,6 +99,40 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
   );
 
   server.registerTool(
+    "buchungen_auflisten",
+    {
+      title: "Buchungen auflisten",
+      description: "Listet Buchungen eines Unternehmens (neueste zuerst), optional nach Status (entwurf, gebucht, storniert) und Zeitraum.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        status: z.enum(["entwurf", "gebucht", "storniert"]).optional(),
+        von: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        bis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, ...f }) => {
+      const q = new URLSearchParams(Object.entries(f).filter(([, w]) => w !== undefined) as [string, string][]).toString();
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/buchungen${q ? `?${q}` : ""}`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "buchung_protokoll",
+    {
+      title: "Protokoll einer Buchung",
+      description: "Änderungsprotokoll einer Buchung: wer (Benutzer, API-Schlüssel oder Agent) hat wann über welchen Weg was geändert, mit Vorher und Nachher.",
+      inputSchema: { unternehmenId: z.string().uuid(), buchungId: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, buchungId }) => {
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/buchungen/${buchungId}/protokoll`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
     "buchung_erfassen",
     {
       title: "Buchung erfassen",
