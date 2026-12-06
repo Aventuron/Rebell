@@ -174,6 +174,55 @@ export interface Buchungszeile {
   mwst_betrag: Numeric | null;
   mwst_bezug_zeile: number | null;
   text: string | null;
+  kostenstelle_id: string | null;
+  geschaeftspartner_id: string | null;
+}
+
+export interface Kostenstelle {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  nummer: string;
+  bezeichnung: string;
+  aktiv: Standard<boolean>;
+  erstellt_am: Zeitpunkt;
+}
+
+export interface Geschaeftspartner {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string | null;
+  name: string;
+  zusatz: string | null;
+  strasse: string | null;
+  plz: string | null;
+  ort: string | null;
+  land: Standard<string>;
+  uid: string | null;
+  mwst_nummer: string | null;
+  sprache: Standard<"de" | "fr" | "it" | "en">;
+  erstellt_am: Zeitpunkt;
+}
+
+export interface GeschaeftspartnerRolle {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  partner_id: string;
+  kunde: Standard<boolean>;
+  lieferant: Standard<boolean>;
+  aktiv: Standard<boolean>;
+  erstellt_am: Zeitpunkt;
+}
+
+export interface Bankverbindung {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: ColumnType<string | null, undefined, never>;
+  partner_id: string;
+  iban: string;
+  gueltig_ab: ColumnType<string, string | undefined, never>;
+  erstellt_am: Zeitpunkt;
 }
 
 export interface Aenderung {
@@ -208,4 +257,8 @@ export interface DB {
   "rebell.buchung": Buchung;
   "rebell.buchungszeile": Buchungszeile;
   "rebell.aenderung": Aenderung;
+  "rebell.kostenstelle": Kostenstelle;
+  "rebell.geschaeftspartner": Geschaeftspartner;
+  "rebell.geschaeftspartner_rolle": GeschaeftspartnerRolle;
+  "rebell.bankverbindung": Bankverbindung;
 }

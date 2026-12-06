@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import mercurius from "mercurius";
 import { FachFehler } from "@rebell/domain";
-import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, protokollBuchung, type Rebell } from "@rebell/db";
+import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, kostenstellenListe, partnerListe, protokollBuchung, type Rebell } from "@rebell/db";
 
 /**
  * GraphQL, nur lesend (F5): dieselben Rechte wie REST und MCP, weil jede Abfrage im Kontext
@@ -25,10 +25,15 @@ const schema = /* GraphQL */ `
   enum Seite { S H }
 
   type Unternehmen { id: ID! name: String! rechtsform: String! mwstMethode: String! waehrung: String! }
-  type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: Boolean! }
+  type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String kostenstellePflicht: Boolean! }
+  type Kostenstelle { id: ID! nummer: String! bezeichnung: String! aktiv: Boolean! }
+  type Geschaeftspartner {
+    id: ID! zentral: Boolean! name: String! zusatz: String strasse: String plz: String ort: String land: String!
+    uid: String mwstNummer: String sprache: String! kunde: Boolean! lieferant: Boolean! aktiv: Boolean! "aktuell gültige IBAN" iban: String
+  }
   type KontoKurz { id: ID! nummer: String! bezeichnung: String! art: String! }
   type Saldo { konto: KontoKurz! soll: Betrag! haben: Betrag! saldo: Betrag! }
-  type Buchungszeile { zeile: Int! kontoId: ID! kontoNummer: String! seite: Seite! betrag: Betrag! mwstBetrag: Betrag text: String }
+  type Buchungszeile { zeile: Int! kontoId: ID! kontoNummer: String! seite: Seite! betrag: Betrag! mwstBetrag: Betrag text: String kostenstelleId: ID geschaeftspartnerId: ID }
   type Buchung {
     id: ID! unternehmenId: ID! datum: Datum! belegnummer: String text: String! status: Status!
     stornoVon: ID storniertDurch: ID quelle: String! erfasstAm: String! gebuchtAm: String
@@ -48,7 +53,10 @@ const schema = /* GraphQL */ `
     saldo(unternehmenId: ID!, kontonummer: String!, bis: Datum): Saldo!
     buchungen(unternehmenId: ID!, status: Status, von: Datum, bis: Datum, nach: ID, anzahl: Int): Buchungsseite!
     buchung(id: ID!): Buchung!
+    kostenstellen(unternehmenId: ID!): [Kostenstelle!]!
+    geschaeftspartner(unternehmenId: ID!, suche: String, rolle: PartnerRolle): [Geschaeftspartner!]!
   }
+  enum PartnerRolle { kunde lieferant }
 `;
 
 const text = (b: unknown) => (typeof b === "object" && b !== null && "de" in b ? String((b as { de: unknown }).de) : String(b ?? ""));
@@ -81,7 +89,12 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
             ),
           ),
         konten: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) =>
-          ausfuehren(req, async (trx, k) => (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung) }))),
+          ausfuehren(req, async (trx, k) =>
+            (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung), kostenstellePflicht: kt.kostenstelle_pflicht })),
+          ),
+        kostenstellen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => kostenstellenListe(trx, k, a.unternehmenId)),
+        geschaeftspartner: (_: unknown, a: { unternehmenId: string; suche?: string; rolle?: "kunde" | "lieferant" }, { req }: Ctx) =>
+          ausfuehren(req, (trx, k) => partnerListe(trx, k, a.unternehmenId, { ...(a.suche ? { suche: a.suche } : {}), ...(a.rolle ? { rolle: a.rolle } : {}) })),
         saldo: (_: unknown, a: { unternehmenId: string; kontonummer: string; bis?: string }, { req }: Ctx) =>
           ausfuehren(req, async (trx, k) => {
             const s = await kontoSaldo(trx, k, a.unternehmenId, a.kontonummer, a.bis);

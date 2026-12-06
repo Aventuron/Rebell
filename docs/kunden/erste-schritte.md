@@ -31,6 +31,8 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 | Protokoll einer Buchung | Wer hat wann was geändert |
 | Buchung erfassen | Neue Buchung, immer als **Entwurf** |
 | Buchung stornieren | Gegenbuchung zu einer gebuchten Buchung (nur auf deinen ausdrücklichen Wunsch) |
+| Kostenstellen auflisten, Kostenstelle anlegen | Kostenstellen des Unternehmens |
+| Geschäftspartner suchen, Geschäftspartner anlegen | Kunden und Lieferanten mit Adresse und UID (eine IBAN erfasst nur ein Mensch in Rebell) |
 
 ## 3. Web-Oberfläche
 
@@ -39,6 +41,7 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 - **Journal erfassen nur mit der Tastatur**: Datum, Tab, Text, Tab, Soll-Konto, Tab, Haben-Konto, Tab, Betrag, Enter. Es entsteht ein Entwurf. Das Datum bleibt für die nächste Buchung stehen, der Cursor springt zurück in den Text. Datum kurz tippen geht auch: «3.12.» oder nur «3».
 - **Freigeben**: Entwürfe (auch die aus Claude, markiert mit «aus Claude») gibst du in der Liste mit einem Klick auf «Freigeben» frei. Danach haben sie eine Belegnummer.
 - **Ändern**: Klick auf den Text öffnet die Buchung. Entwürfe kannst du dort ändern, um Zeilen ergänzen (Sammelbuchung), freigeben oder löschen.
+- **Kostenstelle**: Verlangt ein Konto eine Kostenstelle (z. B. Mietaufwand), gib sie im Feld «Kostenstelle» an. Ohne sie lässt sich die Buchung nicht freigeben.
 - **Stornieren**: Gebuchtes öffnen, «Stornieren», Datum wählen. Es entsteht eine Gegenbuchung mit eigener Belegnummer.
 
 ## 4. Entwurf, gebucht, storniert

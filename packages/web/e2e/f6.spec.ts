@@ -114,6 +114,21 @@ test("Ungültige Eingaben werden in der Zeile gemeldet, nichts wird gespeichert"
   await expect(zeile("Falsches Konto")).toHaveCount(0);
 });
 
+test("F7: Konto mit Pflicht-Kostenstelle verlangt die Kostenstelle schon bei der Erfassung", async () => {
+  await page.getByLabel("Text", { exact: true }).fill("Miete Dezember");
+  await page.getByLabel("Soll").fill("6000");
+  await page.getByLabel("Haben").fill("1020");
+  await page.getByLabel("Betrag").fill("2400");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("form.erfassung .fehler")).toHaveText(/verlangt eine Kostenstelle/);
+  await page.getByLabel("Kostenstelle").fill("100");
+  await page.keyboard.press("Enter");
+  const z = zeile("Miete Dezember");
+  await expect(z).toBeVisible();
+  await z.getByRole("button", { name: /Freigeben/ }).click();
+  await expect(z).toContainText("gebucht");
+});
+
 test("Entwurf prüfen, ändern und freigeben; Gebuchtes nur stornieren (Gegenbuchung)", async () => {
   await zeile("Büromaterial Papeterie").getByRole("link").click();
   await expect(page.getByRole("heading", { name: /Entwurf/ })).toBeVisible();

@@ -254,3 +254,63 @@ describe("GraphQL (nur lesend, F5)", () => {
     expect(r.json().errors?.length).toBeGreaterThan(0);
   });
 });
+
+describe("F7 Geschäftspartner und Kostenstellen über REST und GraphQL", () => {
+  const mensch = (idem?: string) => ({ "x-test-benutzer": inhaberId, ...(idem ? { "idempotency-key": idem } : {}) });
+  let partnerId = "";
+  let ksId = "";
+
+  it("AK1: Partner mit UID und IBAN (Prüfziffern), Problem Details bei Fehlern", async () => {
+    const r = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u1}/geschaeftspartner`, headers: mensch("partner-0001"),
+      payload: { name: "Muster Kunde AG", kunde: true, strasse: "Bahnhofstrasse 1", plz: "3000", ort: "Bern", uid: "CHE116281710", iban: "CH93 0076 2011 6238 5295 7" },
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({ name: "Muster Kunde AG", uid: "CHE-116.281.710", iban: "CH9300762011623852957", kunde: true, lieferant: false, zentral: false });
+    partnerId = r.json().id;
+    const uid = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/geschaeftspartner`, headers: mensch("partner-0002"), payload: { name: "X", kunde: true, uid: "CHE-116.281.711" } });
+    expect(uid.statusCode).toBe(422);
+    expect(uid.json().code).toBe("uid_ungueltig");
+    const iban = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/geschaeftspartner/${partnerId}/bankverbindungen`, headers: mensch("iban-0001"), payload: { iban: "CH9300762011623852958" } });
+    expect(iban.json().code).toBe("iban_ungueltig");
+    // Agent mit API-Schlüssel darf keine IBAN setzen (Stufe C)
+    const agent = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/geschaeftspartner/${partnerId}/bankverbindungen`, headers: kopf(SCHLUESSEL_DIREKT, "iban-0002"), payload: { iban: "DE89370400440532013000" } });
+    expect(agent.statusCode).toBe(403);
+    expect(agent.json().code).toBe("nur_mensch");
+  });
+
+  it("AK2: Pflicht-Kostenstelle über die API: ohne Kostenstelle 422 kostenstelle_fehlt, mit Kostenstelle gebucht", async () => {
+    const ks = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/kostenstellen`, headers: kopf(SCHLUESSEL_DIREKT, "kost-0001"), payload: { nummer: "200", bezeichnung: "Vertrieb" } });
+    expect(ks.statusCode).toBe(201);
+    ksId = ks.json().id;
+    const doppelt = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/kostenstellen`, headers: kopf(SCHLUESSEL_DIREKT, "kost-0002"), payload: { nummer: "200", bezeichnung: "Nochmal" } });
+    expect(doppelt.json().code).toBe("doppelt");
+    const pflicht = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/6000`, headers: kopf(SCHLUESSEL_DIREKT, "konto-0001"), payload: { kostenstellePflicht: true } });
+    expect(pflicht.statusCode, pflicht.body).toBe(200);
+    expect(pflicht.json().kostenstellePflicht).toBe(true);
+    const zeilen = (ks?: string) => [
+      { kontoId: konto["6000"], seite: "S", betrag: "1800.00", ...(ks ? { kostenstelleId: ks } : {}) },
+      { kontoId: konto["1020"], seite: "H", betrag: "1800.00", geschaeftspartnerId: partnerId },
+    ];
+    const ohne = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, "miete-0001"), payload: { datum: "2026-06-01", text: "Miete", zeilen: zeilen(), buchen: true } });
+    expect(ohne.statusCode).toBe(422);
+    expect(ohne.json().code).toBe("kostenstelle_fehlt");
+    const mit = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, "miete-0002"), payload: { datum: "2026-06-01", text: "Miete", zeilen: zeilen(ksId), buchen: true } });
+    expect(mit.statusCode, mit.body).toBe(201);
+    expect(mit.json().zeilen.map((z: { kostenstelleId: string | null; geschaeftspartnerId: string | null }) => [z.kostenstelleId, z.geschaeftspartnerId])).toEqual([[ksId, null], [null, partnerId]]);
+  });
+
+  it("AK3: über GraphQL lesbar; fremder Zugang sieht nichts", async () => {
+    const q = `query($u: ID!) { kostenstellen(unternehmenId: $u) { nummer aktiv } geschaeftspartner(unternehmenId: $u, rolle: kunde) { name uid iban kunde }
+      konten(unternehmenId: $u) { nummer kostenstellePflicht } }`;
+    const r = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_DIREKT), payload: { query: q, variables: { u: u1 } } });
+    const d = r.json().data;
+    expect(d.kostenstellen).toEqual([{ nummer: "200", aktiv: true }]);
+    expect(d.geschaeftspartner).toEqual([{ name: "Muster Kunde AG", uid: "CHE-116.281.710", iban: "CH9300762011623852957", kunde: true }]);
+    expect(d.konten.find((k: { nummer: string }) => k.nummer === "6000").kostenstellePflicht).toBe(true);
+    const fremd = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_FREMD), payload: { query: q, variables: { u: u1 } } });
+    expect(fremd.json().errors[0].extensions.code).toBe("keine_berechtigung");
+    const rest = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/geschaeftspartner?suche=muster`, headers: kopf(SCHLUESSEL_FREMD) });
+    expect(rest.statusCode).toBe(403);
+  });
+});

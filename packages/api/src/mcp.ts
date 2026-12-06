@@ -150,6 +150,8 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
               kontoId: z.string().uuid(),
               seite: z.enum(["S", "H"]),
               betrag: z.string().regex(/^\d{1,17}\.\d{2}$/),
+              kostenstelleId: z.string().uuid().optional().describe("Kostenstelle; Pflicht bei Konten mit Pflicht-Kostenstelle (siehe kostenstellen_auflisten)"),
+              geschaeftspartnerId: z.string().uuid().optional().describe("Kunde oder Lieferant (siehe geschaeftspartner_suchen)"),
             }),
           )
           .min(2),
@@ -186,6 +188,88 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
       const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/buchungen/${buchungId}/stornieren`, datum ? { datum } : {}, idempotenzSchluessel);
       return r.ok ? text(r.daten, "Storniert.") : fehler(r.daten);
+    },
+  );
+
+  // ---------------- Stammdaten (F7) ----------------
+  server.registerTool(
+    "kostenstellen_auflisten",
+    {
+      title: "Kostenstellen auflisten",
+      description: "Kostenstellen eines Unternehmens (Nummer, Bezeichnung, aktiv). Konten mit Pflicht-Kostenstelle lassen sich nur mit Kostenstelle buchen.",
+      inputSchema: { unternehmenId: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId }) => {
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/kostenstellen`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "kostenstelle_anlegen",
+    {
+      title: "Kostenstelle anlegen",
+      description: "Legt eine Kostenstelle an. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        nummer: z.string().regex(/^[A-Za-z0-9._-]{1,20}$/),
+        bezeichnung: z.string().min(1).max(200),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/kostenstellen`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Kostenstelle angelegt.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "geschaeftspartner_suchen",
+    {
+      title: "Geschäftspartner suchen",
+      description: "Sucht Kunden und Lieferanten eines Unternehmens nach Name, Ort oder UID. Liefert ID, Adresse, UID und die aktuell gültige IBAN.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        suche: z.string().max(100).optional(),
+        rolle: z.enum(["kunde", "lieferant"]).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, ...f }) => {
+      const q = new URLSearchParams(Object.entries(f).filter(([, w]) => w !== undefined) as [string, string][]).toString();
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/geschaeftspartner${q ? `?${q}` : ""}`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "geschaeftspartner_anlegen",
+    {
+      title: "Geschäftspartner anlegen",
+      description:
+        "Legt einen Kunden oder Lieferanten an (Name, Adresse, UID CHE-123.456.789). Vorher mit geschaeftspartner_suchen prüfen, ob es ihn schon gibt. " +
+        "Eine IBAN kann nur ein Mensch in Rebell erfassen, nicht dieses Werkzeug.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        name: z.string().min(1).max(200),
+        kunde: z.boolean().optional(),
+        lieferant: z.boolean().optional(),
+        strasse: z.string().max(200).optional(),
+        plz: z.string().max(20).optional(),
+        ort: z.string().max(100).optional(),
+        land: z.string().regex(/^[A-Za-z]{2}$/).optional(),
+        uid: z.string().optional(),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/geschaeftspartner`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Geschäftspartner angelegt.") : fehler(r.daten);
     },
   );
 

@@ -22,7 +22,15 @@ export interface Konto {
   art: string;
   gruppe: string | null;
   gesperrt: boolean;
-  sammelkonto: boolean;
+  sammelkonto: string | null;
+  kostenstelle_pflicht?: boolean;
+}
+
+export interface Kostenstelle {
+  id: string;
+  nummer: string;
+  bezeichnung: string;
+  aktiv: boolean;
 }
 
 export interface Zeile {
@@ -34,6 +42,8 @@ export interface Zeile {
   mwstCodeId?: string | null;
   mwstBetrag?: string | null;
   text?: string | null;
+  kostenstelleId?: string | null;
+  geschaeftspartnerId?: string | null;
 }
 
 export interface Buchung {
@@ -117,6 +127,7 @@ export const api = {
   // REST /v1
   unternehmen: () => aufruf<Unternehmen[]>("GET", "/v1/unternehmen"),
   konten: (uid: string) => aufruf<Konto[]>("GET", `${u(uid)}/konten`),
+  kostenstellen: (uid: string) => aufruf<Kostenstelle[]>("GET", `${u(uid)}/kostenstellen`),
   journal: (uid: string, f: { status?: Status; nach?: string } = {}) => {
     const q = new URLSearchParams({ anzahl: "200", mitZeilen: "true" });
     if (f.status) q.set("status", f.status);

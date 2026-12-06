@@ -19,6 +19,16 @@ import {
   periodeAbschliessen,
   protokollBuchung,
   unternehmenAnlegen,
+  bankverbindungen,
+  bankverbindungHinzufuegen,
+  kontoEinstellen,
+  kostenstelleAendern,
+  kostenstelleAnlegen,
+  kostenstellenListe,
+  partnerAendern,
+  partnerAnlegen,
+  partnerLesen,
+  partnerListe,
   type Absender,
   type Kontext,
   type Trx,
@@ -240,6 +250,149 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       },
     },
     (req) => als(req, (trx, k) => kontoSaldo(trx, k, req.params.unternehmenId, req.params.nummer, req.query.bis)),
+  );
+
+  app.patch<U & { Params: { nummer: string }; Body: { kostenstellePflicht?: boolean; gesperrt?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/konten/:nummer",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Konto einstellen: Pflicht-Kostenstelle, Sperre",
+        params: { type: "object", properties: { unternehmenId: Uuid, nummer: { type: "string" } } },
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, minProperties: 1, properties: { kostenstellePflicht: { type: "boolean" }, gesperrt: { type: "boolean" } } },
+        response: fehler(400, 401, 403, 404),
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => kontoEinstellen(trx, k, req.params.unternehmenId, req.params.nummer, req.body));
+    },
+  );
+
+  // ---------------- Kostenstellen (F7) ----------------
+  const KsP = { type: "object", required: ["unternehmenId", "id"], properties: { unternehmenId: Uuid, id: Uuid } };
+  app.get<U>(
+    "/v1/unternehmen/:unternehmenId/kostenstellen",
+    { schema: { tags: ["Stammdaten"], summary: "Kostenstellen", params: UP, response: { 200: { type: "array", items: { $ref: "Kostenstelle#" } }, ...fehler(401, 403) } } },
+    (req) => als(req, (trx, k) => kostenstellenListe(trx, k, req.params.unternehmenId)),
+  );
+  app.post<U & { Body: { nummer: string; bezeichnung: string } }>(
+    "/v1/unternehmen/:unternehmenId/kostenstellen",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Kostenstelle anlegen",
+        params: UP,
+        headers: idemKopf,
+        body: {
+          type: "object", additionalProperties: false, required: ["nummer", "bezeichnung"],
+          properties: { nummer: { type: "string", pattern: "^[A-Za-z0-9._-]{1,20}$" }, bezeichnung: { type: "string", minLength: 1, maxLength: 200 } },
+        },
+        response: { 201: { $ref: "Kostenstelle#" }, ...fehler(400, 401, 403, 409) },
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      return reply.status(201).send(await als(req, (trx, k) => kostenstelleAnlegen(trx, k, req.params.unternehmenId, req.body)));
+    },
+  );
+  app.patch<{ Params: { unternehmenId: string; id: string }; Body: { bezeichnung?: string; aktiv?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/kostenstellen/:id",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Kostenstelle ändern oder deaktivieren",
+        params: KsP,
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, properties: { bezeichnung: { type: "string", minLength: 1, maxLength: 200 }, aktiv: { type: "boolean" } } },
+        response: { 200: { $ref: "Kostenstelle#" }, ...fehler(400, 401, 403, 404) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => kostenstelleAendern(trx, k, req.params.unternehmenId, req.params.id, req.body));
+    },
+  );
+
+  // ---------------- Geschäftspartner (F7) ----------------
+  app.get<U & { Querystring: { suche?: string; rolle?: "kunde" | "lieferant"; nurAktive?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Geschäftspartner (Kunden und Lieferanten) dieses Unternehmens",
+        params: UP,
+        querystring: {
+          type: "object",
+          properties: { suche: { type: "string", maxLength: 100 }, rolle: { type: "string", enum: ["kunde", "lieferant"] }, nurAktive: { type: "boolean" } },
+        },
+        response: { 200: { type: "array", items: { $ref: "Geschaeftspartner#" } }, ...fehler(401, 403) },
+      },
+    },
+    (req) => als(req, (trx, k) => partnerListe(trx, k, req.params.unternehmenId, req.query)),
+  );
+  app.get<{ Params: { unternehmenId: string; id: string } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id",
+    { schema: { tags: ["Stammdaten"], summary: "Geschäftspartner lesen", params: KsP, response: { 200: { $ref: "Geschaeftspartner#" }, ...fehler(401, 403, 404) } } },
+    (req) => als(req, (trx, k) => partnerLesen(trx, k, req.params.unternehmenId, req.params.id)),
+  );
+  app.post<U & { Body: Record<string, never> }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Geschäftspartner anlegen (zentral oder dezentral nach der Führung des Mandanten) oder zentralen Partner verwenden",
+        params: UP,
+        headers: idemKopf,
+        body: { $ref: "PartnerEingabe#" },
+        response: { 201: { $ref: "Geschaeftspartner#" }, ...fehler(400, 401, 403, 409, 422) },
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      return reply.status(201).send(await als(req, (trx, k) => partnerAnlegen(trx, k, req.params.unternehmenId, req.body)));
+    },
+  );
+  app.patch<{ Params: { unternehmenId: string; id: string }; Body: Record<string, never> }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Geschäftspartner ändern (Stammdaten, Rolle, aktiv)",
+        params: KsP,
+        headers: idemKopf,
+        body: { $ref: "PartnerAenderung#" },
+        response: { 200: { $ref: "Geschaeftspartner#" }, ...fehler(400, 401, 403, 404, 422) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => partnerAendern(trx, k, req.params.unternehmenId, req.params.id, req.body));
+    },
+  );
+  app.get<{ Params: { unternehmenId: string; id: string } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/bankverbindungen",
+    { schema: { tags: ["Stammdaten"], summary: "Bankverbindungen mit «gültig ab» (nie überschrieben)", params: KsP, response: fehler(401, 403, 404) } },
+    (req) => als(req, (trx, k) => bankverbindungen(trx, k, req.params.unternehmenId, req.params.id)),
+  );
+  app.post<{ Params: { unternehmenId: string; id: string }; Body: { iban: string; gueltigAb?: string } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/bankverbindungen",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Neue IBAN ab Datum (nur Menschen; Agenten und API-Schlüssel nicht)",
+        params: KsP,
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, required: ["iban"], properties: { iban: { type: "string", maxLength: 42 }, gueltigAb: Datum } },
+        response: fehler(400, 401, 403, 404, 422),
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      await als(req, (trx, k) => bankverbindungHinzufuegen(trx, k, req.params.unternehmenId, req.params.id, req.body));
+      return reply.status(201).send(await als(req, (trx, k) => bankverbindungen(trx, k, req.params.unternehmenId, req.params.id)));
+    },
   );
 
   app.get<U>("/v1/unternehmen/:unternehmenId/mwst-codes", { schema: { tags: ["Stammdaten"], summary: "MWST-Codes", params: UP, response: fehler(401, 403) } }, (req) =>

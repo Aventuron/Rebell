@@ -37,6 +37,8 @@ export const Zeile = {
     mwstCodeId: { ...Uuid, nullable: true },
     mwstBetrag: { ...Betrag, nullable: true },
     text: { type: "string", maxLength: 500, nullable: true },
+    kostenstelleId: { ...Uuid, nullable: true, description: "Kostenstelle (Pflicht, wenn das Konto es verlangt)" },
+    geschaeftspartnerId: { ...Uuid, nullable: true, description: "Kunde oder Lieferant" },
   },
 } as const;
 
@@ -98,6 +100,8 @@ export const Buchung = {
           mwstCodeId: { ...Uuid, nullable: true },
           mwstBetrag: { ...Betrag, nullable: true },
           text: { type: "string", nullable: true },
+          kostenstelleId: { ...Uuid, nullable: true },
+          geschaeftspartnerId: { ...Uuid, nullable: true },
         },
       },
     },
@@ -134,4 +138,55 @@ export const UnternehmenEingabe = {
   },
 } as const;
 
-export const ALLE = [Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe];
+const PartnerFelder = {
+  name: { type: "string", minLength: 1, maxLength: 200 },
+  zusatz: { type: "string", maxLength: 200, nullable: true },
+  strasse: { type: "string", maxLength: 200, nullable: true },
+  plz: { type: "string", maxLength: 20, nullable: true },
+  ort: { type: "string", maxLength: 100, nullable: true },
+  land: { type: "string", pattern: "^[A-Za-z]{2}$", description: "Ländercode ISO 3166, Standard CH" },
+  uid: { type: "string", nullable: true, description: "UID CHE-123.456.789 (mit Prüfziffer geprüft)" },
+  mwstNummer: { type: "string", maxLength: 40, nullable: true },
+  sprache: { type: "string", enum: ["de", "fr", "it", "en"] },
+  kunde: { type: "boolean" },
+  lieferant: { type: "boolean" },
+} as const;
+
+export const PartnerEingabe = {
+  $id: "PartnerEingabe",
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    ...PartnerFelder,
+    partnerId: { ...Uuid, description: "Zentral geführten Partner in diesem Unternehmen verwenden (statt neu anlegen)" },
+    iban: { type: "string", description: "IBAN (ISO 13616, Prüfziffer); nur Menschen, nicht API-Schlüssel oder MCP" },
+  },
+} as const;
+
+export const PartnerAenderung = {
+  $id: "PartnerAenderung",
+  type: "object",
+  additionalProperties: false,
+  properties: { ...PartnerFelder, aktiv: { type: "boolean" } },
+} as const;
+
+export const Partner = {
+  $id: "Geschaeftspartner",
+  type: "object",
+  properties: {
+    id: Uuid,
+    zentral: { type: "boolean", description: "true: für alle Unternehmen des Mandanten geführt" },
+    ...PartnerFelder,
+    land: { type: "string" },
+    aktiv: { type: "boolean" },
+    iban: { type: "string", nullable: true, description: "aktuell gültige IBAN" },
+  },
+} as const;
+
+export const Kostenstelle = {
+  $id: "Kostenstelle",
+  type: "object",
+  properties: { id: Uuid, nummer: { type: "string" }, bezeichnung: { type: "string" }, aktiv: { type: "boolean" } },
+} as const;
+
+export const ALLE = [Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, Partner, Kostenstelle];

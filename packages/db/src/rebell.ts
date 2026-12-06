@@ -42,6 +42,10 @@ export function alsFachFehler(e: unknown): unknown {
   if (f.code === "23503" && f.constraint?.startsWith("buchungszeile_unternehmen_id_mwst_code_id")) {
     return new FachFehler("mwst_code_fremd");
   }
+  if (f.code === "23503" && (f.constraint === "buchungszeile_kostenstelle_fremd" || f.constraint === "buchungszeile_partner_fremd" || f.constraint?.startsWith("geschaeftspartner_rolle_") || f.constraint?.startsWith("bankverbindung_"))) {
+    return new FachFehler("bezug_fremd", f.constraint);
+  }
+  if (f.code === "23505" && f.constraint === "kostenstelle_nummer_eindeutig") return new FachFehler("doppelt", f.detail);
   if (f.code === "22P02" || f.code === "22003" || f.code === "23514") return new FachFehler("ungueltige_eingabe", f.message);
   return e;
 }
@@ -85,6 +89,8 @@ export interface BuchungAusgabe {
     mwstCodeId: string | null;
     mwstBetrag: string | null;
     text: string | null;
+    kostenstelleId: string | null;
+    geschaeftspartnerId: string | null;
   }[];
 }
 
@@ -321,7 +327,11 @@ function pruefwert(e: BuchungEingabe): string {
     d: e.datum,
     t: e.text ?? "",
     b: e.buchen ?? false,
-    z: e.zeilen.map((z) => [z.kontoId, z.seite, z.betrag, z.mwstCodeId ?? null, z.mwstBetrag ?? null, z.text ?? null]),
+    // Kostenstelle und Partner nur, wenn gesetzt: Prüfwerte älterer Buchungen bleiben gleich
+    z: e.zeilen.map((z) => [
+      z.kontoId, z.seite, z.betrag, z.mwstCodeId ?? null, z.mwstBetrag ?? null, z.text ?? null,
+      ...(z.kostenstelleId || z.geschaeftspartnerId ? [z.kostenstelleId ?? null, z.geschaeftspartnerId ?? null] : []),
+    ]),
   };
   return createHash("sha256").update(JSON.stringify(inhalt)).digest("hex");
 }
@@ -343,6 +353,8 @@ async function zeilenSchreiben(trx: Trx, k: Kontext, unternehmenId: string, buch
         mwst_betrag: z.mwstBetrag ?? null,
         mwst_bezug_zeile: z.mwstBezugZeile ?? null,
         text: z.text ?? null,
+        kostenstelle_id: z.kostenstelleId ?? null,
+        geschaeftspartner_id: z.geschaeftspartnerId ?? null,
       })),
     )
     .execute();
@@ -489,6 +501,8 @@ export async function buchungStornieren(
       mwstBetrag: z.mwst_betrag,
       mwstBezugZeile: z.mwst_bezug_zeile,
       text: z.text,
+      kostenstelleId: z.kostenstelle_id,
+      geschaeftspartnerId: z.geschaeftspartner_id,
     })),
   );
   await buchen(trx, k, storno.id);
@@ -502,7 +516,7 @@ export async function buchungLesen(trx: Trx, k: Kontext, id: string): Promise<Bu
   const zeilen = await trx
     .selectFrom("rebell.buchungszeile as z")
     .innerJoin("rebell.konto as kt", "kt.id", "z.konto_id")
-    .select(["z.zeile", "z.konto_id", "kt.nummer", "z.seite", "z.betrag", "z.mwst_code_id", "z.mwst_betrag", "z.text"])
+    .select(["z.zeile", "z.konto_id", "kt.nummer", "z.seite", "z.betrag", "z.mwst_code_id", "z.mwst_betrag", "z.text", "z.kostenstelle_id", "z.geschaeftspartner_id"])
     .where("z.buchung_id", "=", id)
     .orderBy("z.zeile")
     .execute();
@@ -529,6 +543,8 @@ export async function buchungLesen(trx: Trx, k: Kontext, id: string): Promise<Bu
       mwstCodeId: z.mwst_code_id,
       mwstBetrag: z.mwst_betrag,
       text: z.text,
+      kostenstelleId: z.kostenstelle_id,
+      geschaeftspartnerId: z.geschaeftspartner_id,
     })),
   };
 }
@@ -557,7 +573,7 @@ export async function buchungenListe(
   const zeilen = await trx
     .selectFrom("rebell.buchungszeile as z")
     .innerJoin("rebell.konto as kt", "kt.id", "z.konto_id")
-    .select(["z.buchung_id", "z.zeile", "z.konto_id", "kt.nummer", "z.seite", "z.betrag", "z.mwst_code_id", "z.mwst_betrag", "z.text"])
+    .select(["z.buchung_id", "z.zeile", "z.konto_id", "kt.nummer", "z.seite", "z.betrag", "z.mwst_code_id", "z.mwst_betrag", "z.text", "z.kostenstelle_id", "z.geschaeftspartner_id"])
     .where("z.buchung_id", "in", eintraege.map((e) => e.id))
     .orderBy("z.buchung_id")
     .orderBy("z.zeile")
@@ -567,7 +583,7 @@ export async function buchungenListe(
       ...e,
       zeilen: zeilen
         .filter((z) => z.buchung_id === e.id)
-        .map((z) => ({ zeile: z.zeile, kontoId: z.konto_id, kontoNummer: z.nummer, seite: z.seite, betrag: z.betrag, mwstCodeId: z.mwst_code_id, mwstBetrag: z.mwst_betrag, text: z.text })),
+        .map((z) => ({ zeile: z.zeile, kontoId: z.konto_id, kontoNummer: z.nummer, seite: z.seite, betrag: z.betrag, mwstCodeId: z.mwst_code_id, mwstBetrag: z.mwst_betrag, text: z.text, kostenstelleId: z.kostenstelle_id, geschaeftspartnerId: z.geschaeftspartner_id })),
     })),
     weiter,
   };
@@ -605,7 +621,7 @@ export async function kontenListe(trx: Trx, k: Kontext, unternehmenId: string) {
   darfLesen(k, unternehmenId);
   return trx
     .selectFrom("rebell.konto")
-    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "mwst_code_id"])
+    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "mwst_code_id", "kostenstelle_pflicht"])
     .where("unternehmen_id", "=", unternehmenId)
     .orderBy("nummer")
     .execute();

@@ -8,7 +8,7 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Rebell, geschaeftsjahrEroeffnen, kontenplanEinrichten, schluesselHash } from "@rebell/db";
+import { Rebell, geschaeftsjahrEroeffnen, kontenplanEinrichten, kontoEinstellen, kostenstelleAnlegen, schluesselHash } from "@rebell/db";
 import { testDatenbank } from "@rebell/db/test";
 import { bauen, authErstellen, authPool, sitzungAus, mcpAnbinden, seitenAnbinden } from "@rebell/api";
 
@@ -26,6 +26,9 @@ await rebell.als({ typ: "benutzer", benutzerId: m.benutzer_id }, "api", async (t
   await trx.updateTable("rebell.unternehmen").set({ mwst_methode: "effektiv" }).where("id", "=", m.unternehmen_id).execute();
   await kontenplanEinrichten(trx, k, m.unternehmen_id, "gmbh", "schlank", "effektiv");
   await geschaeftsjahrEroeffnen(trx, k, m.unternehmen_id, "2026-01-01");
+  // F7: Kostenstelle und Pflicht-Kostenstelle auf dem Mietaufwand
+  await kostenstelleAnlegen(trx, k, m.unternehmen_id, { nummer: "100", bezeichnung: "Verwaltung" });
+  await kontoEinstellen(trx, k, m.unternehmen_id, "6000", { kostenstellePflicht: true });
   const s = await trx
     .insertInto("rebell.api_schluessel")
     .values({ mandant_id: k.mandantId, bezeichnung: "Claude", praefix: CLAUDE.slice(0, 8), hash: schluesselHash(CLAUDE), agent_name: "Claude" })

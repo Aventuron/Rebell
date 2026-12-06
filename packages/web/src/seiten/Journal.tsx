@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { api, type Journalzeile, type Status } from "../api.js";
 import { betragAnzeigen, betragLesen, datumAnzeigen, datumLesen, heute, summe } from "../eingabe.js";
-import { KontoListe, useKonten } from "./konten.js";
+import { KontoListe, KostenstellenListe, useKonten, useKostenstellen } from "./konten.js";
 
 const STATUS: Record<Status, string> = { entwurf: "Entwurf", gebucht: "gebucht", storniert: "storniert" };
 
@@ -113,6 +113,8 @@ function JournalZeile({ u, b }: { u: string; b: Journalzeile }) {
 function Erfassung({ u }: { u: string }) {
   const qc = useQueryClient();
   const konten = useKonten(u);
+  const kst = useKostenstellen(u);
+  const [kostenstelle, setKostenstelle] = useState("");
   const [bezug, setBezug] = useState(heute());
   const [datum, setDatum] = useState(datumAnzeigen(heute()));
   const [text, setText] = useState("");
@@ -129,6 +131,7 @@ function Erfassung({ u }: { u: string }) {
       setSoll("");
       setHaben("");
       setBetrag("");
+      setKostenstelle("");
       textFeld.current?.focus();
       return qc.invalidateQueries({ queryKey: ["journal", u] });
     },
@@ -147,14 +150,23 @@ function Erfassung({ u }: { u: string }) {
     if (s.gesperrt || h.gesperrt) return setFehler("Das Konto ist gesperrt");
     const bt = betragLesen(betrag);
     if (!bt) return setFehler("Betrag ungültig (z. B. 49.00)");
+    // Kostenstelle gilt für die Zeile, deren Konto eine verlangt (sonst für die Soll-Zeile)
+    let ksId: string | null = null;
+    if (kostenstelle.trim()) {
+      const ks = kst.nachNummer.get(kostenstelle.trim());
+      if (!ks) return setFehler(`Kostenstelle ${kostenstelle} gibt es nicht`);
+      ksId = ks.id;
+    }
+    const ksHaben = !!h.kostenstelle_pflicht && !s.kostenstelle_pflicht;
+    if ((s.kostenstelle_pflicht || h.kostenstelle_pflicht) && !ksId) return setFehler("Dieses Konto verlangt eine Kostenstelle");
     setBezug(d);
     setDatum(datumAnzeigen(d));
     erfassen.mutate({
       datum: d,
       text: text.trim(),
       zeilen: [
-        { kontoId: s.id, seite: "S", betrag: bt },
-        { kontoId: h.id, seite: "H", betrag: bt },
+        { kontoId: s.id, seite: "S", betrag: bt, kostenstelleId: ksHaben ? null : ksId },
+        { kontoId: h.id, seite: "H", betrag: bt, kostenstelleId: ksHaben ? ksId : null },
       ],
     });
   }
@@ -186,8 +198,16 @@ function Erfassung({ u }: { u: string }) {
         <input value={betrag} onChange={(e) => setBetrag(e.target.value)} size={10} inputMode="decimal" className="zahl" />
         <small />
       </label>
+      {kst.liste.length > 0 && (
+        <label>
+          Kostenstelle
+          <input value={kostenstelle} onChange={(e) => setKostenstelle(e.target.value)} list="kostenstellen" size={6} />
+          <small>{kst.nachNummer.get(kostenstelle.trim())?.bezeichnung ?? ""}</small>
+        </label>
+      )}
       <button disabled={erfassen.isPending}>Erfassen (Enter)</button>
       <KontoListe konten={konten.liste} />
+      <KostenstellenListe liste={kst.liste} />
       <p className="fehler" role="alert">
         {fehler}
       </p>

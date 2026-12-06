@@ -64,7 +64,10 @@ describe("F5 MCP-Server", () => {
   it("bietet die Werkzeuge an", async () => {
     const c = await verbinden(ENTWURF);
     const { tools } = await c.listTools();
-    expect(tools.map((x) => x.name).sort()).toEqual(["buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "konto_abfragen", "unternehmen_auflisten"]);
+    expect(tools.map((x) => x.name).sort()).toEqual([
+      "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
+      "konto_abfragen", "kostenstelle_anlegen", "kostenstellen_auflisten", "unternehmen_auflisten",
+    ]);
     await c.close();
   });
 
@@ -114,5 +117,33 @@ describe("F5 MCP-Server", () => {
     expect(r.isError).toBe(true);
     expect(inhalt(r)).toContain("keine_berechtigung");
     await c.close();
+  });
+
+  it("F7 AK3: Geschäftspartner und Kostenstellen über MCP; IBAN nur durch Menschen", async () => {
+    const c = await verbinden(ENTWURF);
+    const p = await c.callTool({
+      name: "geschaeftspartner_anlegen",
+      arguments: { unternehmenId: u1, name: "Druckerei Muster AG", lieferant: true, ort: "Thun", uid: "CHE-116.281.710", idempotenzSchluessel: "mcp-partner-0001" },
+    });
+    expect(p.isError).toBeFalsy();
+    expect(JSON.parse(inhalt(p).split("\n\n").slice(1).join("\n\n"))).toMatchObject({ name: "Druckerei Muster AG", uid: "CHE-116.281.710", lieferant: true });
+    const falsch = await c.callTool({
+      name: "geschaeftspartner_anlegen",
+      arguments: { unternehmenId: u1, name: "Falsch AG", kunde: true, uid: "CHE-116.281.711", idempotenzSchluessel: "mcp-partner-0002" },
+    });
+    expect(falsch.isError).toBe(true);
+    expect(inhalt(falsch)).toContain("uid_ungueltig");
+    const gefunden = JSON.parse(inhalt(await c.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1, suche: "Druckerei" } })));
+    expect(gefunden).toHaveLength(1);
+    const ks = await c.callTool({ name: "kostenstelle_anlegen", arguments: { unternehmenId: u1, nummer: "100", bezeichnung: "Verwaltung", idempotenzSchluessel: "mcp-ks-0001" } });
+    expect(ks.isError).toBeFalsy();
+    const liste = JSON.parse(inhalt(await c.callTool({ name: "kostenstellen_auflisten", arguments: { unternehmenId: u1 } })));
+    expect(liste.map((x: { nummer: string }) => x.nummer)).toEqual(["100"]);
+    // fremder Zugang sieht nichts
+    const f = await verbinden(FREMD);
+    const fremd = await f.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1 } });
+    expect(fremd.isError).toBe(true);
+    await c.close();
+    await f.close();
   });
 });

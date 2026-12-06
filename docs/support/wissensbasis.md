@@ -23,6 +23,13 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | keine_berechtigung | 403 | Rolle reicht nicht oder fremdes Unternehmen | Rolle beim Inhaber prüfen lassen; Lese-Zugänge können nicht schreiben; API-Schlüssel buchen standardmässig nur Entwürfe. |
 | nicht_angemeldet | 401 | Kein oder ungültiger Zugang | Neu anmelden bzw. Konnektor neu verbinden; API-Schlüssel prüfen. |
 | fremde_herkunft | 403 | Schreibender Aufruf mit Sitzung von einer fremden Seite | Nur über die Rebell-Oberfläche oder mit API-Schlüssel schreiben. |
+| kostenstelle_fehlt | 422 | Das Konto verlangt eine Kostenstelle | Kostenstelle in der Zeile angeben (Oberfläche: Feld «Kostenstelle»). |
+| kostenstelle_inaktiv | 422 | Kostenstelle deaktiviert | Aktive Kostenstelle wählen oder sie wieder aktivieren. |
+| bezug_fremd | 422 | Kostenstelle oder Partner gehört zu einem anderen Unternehmen | Kostenstelle bzw. Partner des richtigen Unternehmens wählen. |
+| uid_ungueltig | 422 | UID falsch geschrieben oder Prüfziffer falsch | Format CHE-123.456.789; im UID-Register (uid.admin.ch) nachschlagen. |
+| iban_ungueltig | 422 | IBAN falsch (Prüfziffer, Länge) | IBAN von der Rechnung oder dem Einzahlungsschein abschreiben; CH-IBAN hat 21 Zeichen. |
+| nur_mensch | 403 | IBAN ändern dürfen nur Menschen | In der Oberfläche oder per API mit eigener Anmeldung erfassen, nicht über einen Agenten, API-Schlüssel oder Claude. |
+| doppelt | 409 | Nummer gibt es schon | Andere Nummer wählen. |
 | nicht_gefunden | 404 | Datensatz unbekannt oder nicht sichtbar | ID prüfen. Hinweis: aus Datenschutzgründen ist «fremd» und «gibt es nicht» bewusst nicht unterscheidbar. |
 | ungueltige_eingabe | 400 | Formatfehler | Feld laut OpenAPI-Beschreibung prüfen. |
 

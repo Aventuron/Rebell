@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { betrag, mwstProBelegUndSatz, pruefeAusgeglichen, stornoZeilen, summe, FachFehler, type ZeileEingabe } from "./index.js";
+import { betrag, mwstProBelegUndSatz, pruefeAusgeglichen, stornoZeilen, summe, FachFehler, ibanNormalisieren, uidNormalisieren, uidPruefziffer, type ZeileEingabe } from "./index.js";
 
 const rappen = fc.bigInt({ min: 1n, max: 10_000_000_00n }).map((r) => betrag((Number(r) / 100).toFixed(2)));
 
@@ -83,4 +83,38 @@ describe("MWST-Rundung pro Beleg und Steuersatz (Entscheid Reto, 6.12.2026)", ()
       { satz: "2.6", basis: "100.00", steuer: "2.60" },
     ]);
   });
+});
+
+describe("F7 Stammdaten: UID und IBAN", () => {
+  it.each([
+    ["CHE-116.281.710", "CHE-116.281.710"],
+    ["che116281710", "CHE-116.281.710"],
+    ["CHE-101.654.423 MWST", "CHE-101.654.423"],
+  ])("UID %s → %s", (e, a) => expect(uidNormalisieren(e)).toBe(a));
+
+  it.each(["CHE-116.281.711", "CHE-116.281.71", "116.281.710", "CHE-ABC.281.710", ""])("UID %s ist ungültig", (e) =>
+    expect(() => uidNormalisieren(e)).toThrow(/uid_ungueltig/),
+  );
+
+  it("UID: Prüfziffer 10 gibt es nicht", () => {
+    // 8 Ziffern mit Rest 1 bei Modulo 11 ergeben Prüfziffer 10
+    let acht = "";
+    for (let i = 0; i < 100_000_000 && !acht; i += 7919) {
+      const s = String(i).padStart(8, "0");
+      if (uidPruefziffer(s) === null) acht = s;
+    }
+    expect(acht).not.toBe("");
+    expect(() => uidNormalisieren(`CHE${acht}0`)).toThrow(/uid_ungueltig/);
+  });
+
+  it.each([
+    ["CH93 0076 2011 6238 5295 7", "CH9300762011623852957"],
+    ["ch9300762011623852957", "CH9300762011623852957"],
+    ["DE89 3704 0044 0532 0130 00", "DE89370400440532013000"],
+    ["LI21 0881 0000 2324 013A A", "LI21088100002324013AA"],
+  ])("IBAN %s → %s", (e, a) => expect(ibanNormalisieren(e)).toBe(a));
+
+  it.each(["CH93 0076 2011 6238 5295 8", "CH93 0076 2011 6238 5295", "XX00", "DE89 3704 0044 0532 0130 01"])("IBAN %s ist ungültig", (e) =>
+    expect(() => ibanNormalisieren(e)).toThrow(/iban_ungueltig/),
+  );
 });

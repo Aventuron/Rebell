@@ -9,6 +9,9 @@ export interface ZeileEingabe {
   betrag: Betrag;
   mwstCodeId?: string | null;
   text?: string | null;
+  /** F7: Kostenstelle und Geschäftspartner der Zeile (optional; Pflicht-Kostenstelle prüft die Datenbank beim Buchen) */
+  kostenstelleId?: string | null;
+  geschaeftspartnerId?: string | null;
 }
 
 /** Prüft eine Buchung vor dem Buchen. Die Datenbank prüft dasselbe noch einmal. */

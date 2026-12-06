@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { AlertDialog, Dialog } from "radix-ui";
 import { api, type Buchung, type Seite } from "../api.js";
 import { betragAnzeigen, betragLesen, datumAnzeigen, datumLesen, heute, summe } from "../eingabe.js";
-import { KontoListe, useKonten } from "./konten.js";
+import { KontoListe, KostenstellenListe, useKonten, useKostenstellen } from "./konten.js";
 
 const WEG: Record<string, string> = { api: "API", mcp: "Claude (MCP)", system: "System" };
 
@@ -114,6 +114,7 @@ function Ansicht({ x, konten }: { x: Buchung; konten: Konten }) {
 
 interface ZeileEingabe {
   konto: string;
+  kst: string;
   soll: string;
   haben: string;
   text: string;
@@ -121,6 +122,7 @@ interface ZeileEingabe {
 
 function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Konten }) {
   const qc = useQueryClient();
+  const kst = useKostenstellen(u);
   const navigate = useNavigate();
   const [datum, setDatum] = useState(datumAnzeigen(x.datum));
   const [text, setText] = useState(x.text);
@@ -132,6 +134,7 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
     setZeilen(
       x.zeilen.map((z) => ({
         konto: z.kontoNummer ?? "",
+        kst: z.kostenstelleId ? (kst.nachId.get(z.kostenstelleId)?.nummer ?? "") : "",
         soll: z.seite === "S" ? z.betrag : "",
         haben: z.seite === "H" ? z.betrag : "",
         text: z.text ?? "",
@@ -140,7 +143,7 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
     setDatum(datumAnzeigen(x.datum));
     setText(x.text);
     setGeaendert(false);
-  }, [x]);
+  }, [x, kst.nachId]);
 
   const neuLaden = () =>
     Promise.all([
@@ -181,7 +184,14 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
         const h = z.haben.trim() ? betragLesen(z.haben) : null;
         if ((s === null) === (h === null)) throw new Error(`Zeile ${i + 1}: genau einen Betrag in Soll oder Haben`);
         const seite: Seite = s ? "S" : "H";
-        return { kontoId: k.id, seite, betrag: (s ?? h)!, text: z.text.trim() || null };
+        const ks = z.kst.trim() ? kst.nachNummer.get(z.kst.trim()) : undefined;
+        if (z.kst.trim() && !ks) throw new Error(`Zeile ${i + 1}: Kostenstelle ${z.kst} gibt es nicht`);
+        // Partner der Zeile bleibt erhalten (Erfassung über API oder Claude)
+        const vorher = x.zeilen[i];
+        return {
+          kontoId: k.id, seite, betrag: (s ?? h)!, text: z.text.trim() || null, kostenstelleId: ks?.id ?? null,
+          geschaeftspartnerId: vorher && vorher.kontoId === k.id ? (vorher.geschaeftspartnerId ?? null) : null,
+        };
       });
     return { datum: d, text: text.trim(), zeilen: ausgabe };
   }
@@ -215,6 +225,7 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
             <th>Konto</th>
             <th className="zahl">Soll</th>
             <th className="zahl">Haben</th>
+            <th>Kostenstelle</th>
             <th>Text</th>
             <th />
           </tr>
@@ -233,6 +244,9 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
                 <input aria-label={`Haben Zeile ${i + 1}`} className="zahl" value={z.haben} onChange={(e) => aendere(i, "haben", e.target.value)} size={10} />
               </td>
               <td>
+                <input aria-label={`Kostenstelle Zeile ${i + 1}`} value={z.kst} onChange={(e) => aendere(i, "kst", e.target.value)} list="kostenstellen" size={6} />
+              </td>
+              <td>
                 <input aria-label={`Text Zeile ${i + 1}`} value={z.text} onChange={(e) => aendere(i, "text", e.target.value)} />
               </td>
               <td>
@@ -246,17 +260,18 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
         <tfoot>
           <tr>
             <td>
-              <button type="button" className="zweit" onClick={() => setZeilen((zs) => [...zs, { konto: "", soll: "", haben: "", text: "" }])}>
+              <button type="button" className="zweit" onClick={() => setZeilen((zs) => [...zs, { konto: "", kst: "", soll: "", haben: "", text: "" }])}>
                 Zeile hinzufügen
               </button>
             </td>
             <td className="zahl">{betragAnzeigen(sollSumme)}</td>
             <td className="zahl">{betragAnzeigen(habenSumme)}</td>
-            <td colSpan={2}>{sollSumme === habenSumme ? "ausgeglichen" : <span className="fehler">Soll und Haben sind nicht gleich</span>}</td>
+            <td colSpan={3}>{sollSumme === habenSumme ? "ausgeglichen" : <span className="fehler">Soll und Haben sind nicht gleich</span>}</td>
           </tr>
         </tfoot>
       </table>
       <KontoListe konten={konten.liste} />
+      <KostenstellenListe liste={kst.liste} />
       <div className="aktionen">
         <button disabled={!geaendert || speichern.isPending}>Änderungen speichern</button>
         <button type="button" onClick={() => freigeben.mutate()} disabled={geaendert || freigeben.isPending} title={geaendert ? "Zuerst speichern" : undefined}>
