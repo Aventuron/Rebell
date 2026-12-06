@@ -25,9 +25,12 @@ import {
   type Weg,
 } from "@rebell/db";
 import { ALLE, Datum, Uuid } from "./schemas.js";
+import type { Auth } from "./auth.js";
 
 export interface AppOptionen {
   rebell: Rebell;
+  /** Better Auth; ohne Angabe nur API-Schlüssel (und die Test-Sitzung) */
+  auth?: Auth;
   /** Ermittelt den angemeldeten Benutzer aus der Sitzung (Better Auth); null, wenn keine Sitzung besteht. */
   sitzung?: (req: FastifyRequest) => Promise<string | null>;
   logger?: boolean;
@@ -89,7 +92,13 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
 
   // Anmeldung: API-Schlüssel (Bearer) oder Sitzung
   app.addHook("onRequest", async (req, reply) => {
-    if (!req.url.startsWith("/v1/") || req.url.startsWith("/v1/openapi.json") || req.url.startsWith("/v1/gesundheit")) return;
+    if (
+      !req.url.startsWith("/v1/") ||
+      req.url.startsWith("/v1/openapi.json") ||
+      req.url.startsWith("/v1/gesundheit") ||
+      req.url.startsWith("/v1/auth/")
+    )
+      return;
     const auth = req.headers.authorization;
     if (auth?.startsWith("Bearer ")) {
       req.absender = { typ: "api_schluessel", schluessel: auth.slice(7).trim() };
@@ -129,6 +138,31 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     if (b.unternehmenId !== unternehmenId) throw new FachFehler("nicht_gefunden", "Buchung");
     return b;
   };
+
+  // Anmeldung (Better Auth): Passwort, Zwei-Faktor, Sitzungen, OAuth 2.1
+  if (opt.auth) {
+    const auth = opt.auth;
+    app.route({
+      method: ["GET", "POST"],
+      url: "/v1/auth/*",
+      schema: { hide: true },
+      handler: async (req, reply) => {
+        const url = new URL(req.url, `${req.protocol}://${req.headers.host}`);
+        const headers = new Headers();
+        for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.append(k, Array.isArray(v) ? v.join(", ") : String(v));
+        const antwort = await auth.handler(
+          new Request(url, { method: req.method, headers, ...(req.body !== undefined && req.method !== "GET" ? { body: JSON.stringify(req.body) } : {}) }),
+        );
+        reply.status(antwort.status);
+        antwort.headers.forEach((wert, name) => {
+          if (name !== "set-cookie") reply.header(name, wert);
+        });
+        const cookies = antwort.headers.getSetCookie();
+        if (cookies.length) reply.header("set-cookie", cookies);
+        return reply.send(antwort.body ? Buffer.from(await antwort.arrayBuffer()) : null);
+      },
+    });
+  }
 
   app.get("/v1/gesundheit", { schema: { hide: true } }, async () => ({ status: "ok" }));
   app.get("/v1/openapi.json", { schema: { hide: true } }, async () => app.swagger());

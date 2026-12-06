@@ -68,7 +68,7 @@ Modell und Version der Anweisungen werden pro Handlung protokolliert. Jeder Mode
 ## Offene Punkte bis G2
 
 - PDF/A-Umwandlung eingehender Belege ohne AGPL (Spike Sprint 1 oder Entscheid jetzt)
-- Better Auth gegen die Anforderungen prüfen (Zwei-Faktor, Rollen pro Unternehmen, API-Schlüssel, OAuth für MCP)
+- ~~Better Auth gegen die Anforderungen prüfen~~ Geprüft im Sprint 1 (6.12.2026): Better Auth 1.7 (MIT) deckt Passwort, Zwei-Faktor (TOTP, Passkeys als Plugin), Sitzungen und OAuth 2.1 mit dynamischer Client-Registrierung für MCP ab; Telemetrie ausgeschaltet. Rollen pro Unternehmen und API-Schlüssel bleiben bewusst in der eigenen Datenbank (Row-Level Security), Better Auth verwaltet nur die Identität. Konten nur für eingeladene Benutzer. Keycloak ist nicht nötig.
 - Bedrock EU: verfügbare Modelle
 - Anbieter Zahlungen, E-Mail, Zeitstempel (in 06-Abklaerungen.md)
 
