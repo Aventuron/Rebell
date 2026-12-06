@@ -21,6 +21,7 @@ const r = (await a.query("select * from rebell.mandant_eroeffnen($1, $2, $3, $4,
 await a.end();
 const rebell = new Rebell(new pg.Pool({ connectionString: api, max: 2 }));
 await rebell.als({ typ: "benutzer", benutzerId: r.benutzer_id }, "api", async (trx, k) => {
+  await trx.updateTable("rebell.unternehmen").set({ mwst_methode: "effektiv" }).where("id", "=", r.unternehmen_id).execute();
   await kontenplanEinrichten(trx, k, r.unternehmen_id, rechtsform as never, "schlank", "effektiv");
   await geschaeftsjahrEroeffnen(trx, k, r.unternehmen_id, beginn);
 });
