@@ -177,6 +177,17 @@ describe("F3 Buchen über die API", () => {
     const r2 = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/buchungen?anzahl=2&nach=${r.json().weiter}`, headers: kopf(SCHLUESSEL_DIREKT) });
     expect(r2.json().eintraege[0].id > r.json().eintraege[1].id).toBe(true);
   });
+
+  it("F6: Journal mit Zeilen (mitZeilen=true) in einem Aufruf", async () => {
+    const r = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/buchungen?anzahl=5&mitZeilen=true`, headers: kopf(SCHLUESSEL_DIREKT) });
+    expect(r.statusCode).toBe(200);
+    for (const e of r.json().eintraege) {
+      expect(e.zeilen.length).toBeGreaterThanOrEqual(2);
+      expect(e.zeilen[0]).toMatchObject({ kontoNummer: expect.any(String), seite: expect.stringMatching(/^[SH]$/), betrag: expect.stringMatching(/^\d+\.\d{2}$/) });
+    }
+    const ohne = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/buchungen?anzahl=1`, headers: kopf(SCHLUESSEL_DIREKT) });
+    expect(ohne.json().eintraege[0].zeilen).toBeUndefined();
+  });
 });
 
 describe("F2 über die API", () => {

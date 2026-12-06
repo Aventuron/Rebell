@@ -1,0 +1,48 @@
+/* Schlicht, ohne eigenes Design-System (F6 Grenzen): Systemschrift, Raster, Radix für Dialoge */
+:root { font-family: system-ui, sans-serif; color: #1c1917; background: #f5f5f4; font-size: 15px; }
+body { margin: 0; }
+header { display: flex; gap: 1rem; align-items: center; padding: .6rem 1.5rem; background: #fff; border-bottom: 1px solid #e7e5e4; }
+header nav { display: flex; gap: 1rem; flex: 1; }
+header .wer { color: #57534e; }
+main { padding: 1rem 1.5rem; max-width: 80rem; }
+main.anmelden { max-width: 24rem; margin: 10vh auto; background: #fff; padding: 2rem; border-radius: 12px; box-shadow: 0 1px 3px rgb(0 0 0 / .1); }
+main.anmelden label, main.anmelden input { display: block; width: 100%; box-sizing: border-box; }
+h1 { font-size: 1.4rem; margin: .5rem 0 1rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+label { font-size: .85rem; color: #44403c; }
+input, select { font: inherit; padding: .35rem .5rem; border: 1px solid #d6d3d1; border-radius: 6px; background: #fff; }
+input:focus, select:focus, button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+button { font: inherit; padding: .4rem .9rem; border: 0; border-radius: 6px; background: #1c1917; color: #fff; cursor: pointer; }
+button.zweit { background: #e7e5e4; color: #1c1917; }
+button:disabled { opacity: .5; cursor: default; }
+a { color: #1d4ed8; }
+.zahl { text-align: right; font-variant-numeric: tabular-nums; }
+.fehler { color: #b91c1c; min-height: 1.2em; }
+.ok { color: #15803d; }
+.hinweis { color: #57534e; }
+.unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.marke { margin-left: .5rem; font-size: .75rem; padding: .05rem .4rem; border-radius: 999px; background: #ede9fe; color: #5b21b6; }
+.erfassung { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-start; background: #fff; padding: .75rem; border-radius: 8px; border: 1px solid #e7e5e4; }
+.erfassung label { display: flex; flex-direction: column; gap: .2rem; }
+.erfassung label.breit { flex: 1; min-width: 14rem; }
+.erfassung small { color: #78716c; min-height: 1.2em; display: block; font-size: .75rem; }
+.erfassung > button { margin-top: 1.1rem; }
+.erfassung .fehler { flex-basis: 100%; margin: 0; }
+.werkzeuge { display: flex; gap: 1rem; align-items: center; margin: 1rem 0 .5rem; }
+table.raster { width: 100%; border-collapse: collapse; background: #fff; }
+table.raster th, table.raster td { padding: .35rem .6rem; border-bottom: 1px solid #e7e5e4; text-align: left; }
+table.raster th.zahl, table.raster td.zahl { text-align: right; }
+table.raster tr.entwurf td { background: #fffbeb; }
+table.raster tr.storniert td { color: #a8a29e; text-decoration: line-through; }
+.status { font-size: .8rem; padding: .1rem .5rem; border-radius: 999px; background: #e7e5e4; vertical-align: middle; }
+.status.entwurf { background: #fef3c7; }
+.status.gebucht { background: #dcfce7; }
+.kopfzeile { display: flex; gap: 1rem; margin-bottom: .75rem; }
+.kopfzeile .breit { flex: 1; } .kopfzeile .breit input { width: 100%; box-sizing: border-box; }
+dl.kopf { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
+dl.kopf dt { color: #57534e; } dl.kopf dd { margin: 0; }
+.aktionen { display: flex; gap: .5rem; margin-top: 1rem; }
+.liste li { margin: .4rem 0; }
+.ersatzcodes { columns: 2; max-width: 20rem; }
+.overlay { position: fixed; inset: 0; background: rgb(0 0 0 / .3); }
+.dialog { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); background: #fff; padding: 1.5rem; border-radius: 10px; width: min(28rem, 90vw); box-shadow: 0 10px 30px rgb(0 0 0 / .2); }

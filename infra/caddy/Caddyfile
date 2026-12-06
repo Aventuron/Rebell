@@ -13,7 +13,14 @@
 test.{$DOMAIN} {
 	import sicherheit
 	# API, Anmeldung (/v1/auth, /anmelden, /zustimmen), MCP (/mcp) und OAuth-Metadaten (/.well-known)
-	reverse_proxy api-test:3000
+	@api path /v1/* /mcp /mcp/* /.well-known/* /anmelden /zustimmen
+	handle @api {
+		reverse_proxy api-test:3000
+	}
+	# alles andere: Web-Oberfläche (F6), dieselbe Herkunft wie die API
+	handle {
+		reverse_proxy web-test:80
+	}
 }
 
 beta.{$DOMAIN} {

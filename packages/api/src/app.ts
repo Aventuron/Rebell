@@ -91,6 +91,8 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     return reply.status(500).type("application/problem+json").send({ type: "about:blank", title: "Interner Fehler", status: 500, code: "intern" });
   });
 
+  const herkunft = opt.auth?.options.baseURL ? new URL(opt.auth.options.baseURL).origin : null;
+
   // Anmeldung: API-Schlüssel (Bearer) oder Sitzung
   app.addHook("onRequest", async (req, reply) => {
     if (
@@ -113,6 +115,8 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     }
     const benutzerId = opt.sitzung ? await opt.sitzung(req) : null;
     if (benutzerId) {
+      // Schutz vor fremden Seiten (CSRF): Schreiben mit Sitzungs-Cookie nur von der eigenen Herkunft
+      if (req.method !== "GET" && req.method !== "HEAD" && herkunft && req.headers.origin !== herkunft) return problem(reply, "fremde_herkunft");
       req.absender = { typ: "benutzer", benutzerId };
       return;
     }
@@ -300,7 +304,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
   );
 
   // ---------------- Buchungen ----------------
-  app.get<U & { Querystring: { status?: "entwurf" | "gebucht" | "storniert"; von?: string; bis?: string; nach?: string; anzahl?: number } }>(
+  app.get<U & { Querystring: { status?: "entwurf" | "gebucht" | "storniert"; von?: string; bis?: string; nach?: string; anzahl?: number; mitZeilen?: boolean } }>(
     "/v1/unternehmen/:unternehmenId/buchungen",
     {
       schema: {
@@ -315,6 +319,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
             bis: Datum,
             nach: Uuid,
             anzahl: { type: "integer", minimum: 1, maximum: 200 },
+            mitZeilen: { type: "boolean", description: "true liefert die Buchungszeilen jeder Buchung mit (Journal)" },
           },
         },
         response: fehler(401, 403),

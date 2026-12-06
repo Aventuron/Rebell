@@ -1,0 +1,138 @@
+/**
+ * Einziger Zugang der Oberfläche zum Server (F6 AK3): nur die öffentliche API unter /v1
+ * (REST wie in /v1/openapi.json beschrieben, Anmeldung unter /v1/auth). Keine anderen Aufrufe.
+ * Die Sitzung läuft über das Cookie von Better Auth, dieselbe Anmeldung wie für MCP.
+ */
+
+export type Status = "entwurf" | "gebucht" | "storniert";
+export type Seite = "S" | "H";
+
+export interface Unternehmen {
+  id: string;
+  name: string;
+  rechtsform: string;
+  mwst_methode: string;
+  waehrung: string;
+}
+
+export interface Konto {
+  id: string;
+  nummer: string;
+  bezeichnung: string | { de?: string };
+  art: string;
+  gruppe: string | null;
+  gesperrt: boolean;
+  sammelkonto: boolean;
+}
+
+export interface Zeile {
+  zeile?: number;
+  kontoId: string;
+  kontoNummer?: string;
+  seite: Seite;
+  betrag: string;
+  mwstCodeId?: string | null;
+  mwstBetrag?: string | null;
+  text?: string | null;
+}
+
+export interface Buchung {
+  id: string;
+  unternehmenId: string;
+  datum: string;
+  belegnummer: string | null;
+  text: string;
+  status: Status;
+  stornoVon: string | null;
+  storniertDurch: string | null;
+  quelle: string;
+  erfasstAm: string;
+  gebuchtAm: string | null;
+  zeilen: Zeile[];
+}
+
+export interface Journalzeile {
+  id: string;
+  datum: string;
+  belegnummer: string | null;
+  text: string;
+  status: Status;
+  quelle: string;
+  erfasst_am: string;
+  zeilen: Zeile[];
+}
+
+export interface Protokolleintrag {
+  id: string;
+  tabelle: string;
+  aktion: string;
+  absender: { typ: string; id: string | null; name: string | null };
+  weg: string;
+  zeitpunkt: string;
+}
+
+export interface Sitzung {
+  user: { id: string; name: string; email: string; twoFactorEnabled?: boolean | null };
+}
+
+/** Fehler der API (Problem Details, RFC 9457) mit fachlichem Code */
+export class ApiFehler extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function aufruf<T>(methode: string, pfad: string, body?: unknown, idempotent = false): Promise<T> {
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (body !== undefined) headers["content-type"] = "application/json";
+  if (idempotent) headers["idempotency-key"] = crypto.randomUUID();
+  const r = await fetch(pfad, { method: methode, headers, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body) });
+  if (r.status === 204) return undefined as T;
+  const j = await r.json().catch(() => null);
+  if (!r.ok) {
+    const code = j?.code ?? "fehler";
+    const text = [j?.title ?? j?.message ?? `Fehler ${r.status}`, j?.detail].filter(Boolean).join(": ");
+    throw new ApiFehler(r.status, code, text);
+  }
+  return j as T;
+}
+
+const u = (id: string) => `/v1/unternehmen/${encodeURIComponent(id)}`;
+
+export const api = {
+  // Anmeldung (Better Auth unter /v1/auth)
+  sitzung: () => aufruf<Sitzung | null>("GET", "/v1/auth/get-session"),
+  anmelden: (email: string, password: string) =>
+    aufruf<{ twoFactorRedirect?: boolean }>("POST", "/v1/auth/sign-in/email", { email, password }),
+  codeBestaetigen: (code: string) => aufruf<unknown>("POST", "/v1/auth/two-factor/verify-totp", { code }),
+  abmelden: () => aufruf<unknown>("POST", "/v1/auth/sign-out", {}),
+  zweiFaktorEinschalten: (password: string) =>
+    aufruf<{ totpURI: string; backupCodes: string[] }>("POST", "/v1/auth/two-factor/enable", { password }),
+  zweiFaktorAusschalten: (password: string) => aufruf<unknown>("POST", "/v1/auth/two-factor/disable", { password }),
+
+  // REST /v1
+  unternehmen: () => aufruf<Unternehmen[]>("GET", "/v1/unternehmen"),
+  konten: (uid: string) => aufruf<Konto[]>("GET", `${u(uid)}/konten`),
+  journal: (uid: string, f: { status?: Status; nach?: string } = {}) => {
+    const q = new URLSearchParams({ anzahl: "200", mitZeilen: "true" });
+    if (f.status) q.set("status", f.status);
+    if (f.nach) q.set("nach", f.nach);
+    return aufruf<{ eintraege: Journalzeile[]; weiter: string | null }>("GET", `${u(uid)}/buchungen?${q}`);
+  },
+  buchung: (uid: string, id: string) => aufruf<Buchung>("GET", `${u(uid)}/buchungen/${encodeURIComponent(id)}`),
+  protokoll: (uid: string, id: string) => aufruf<Protokolleintrag[]>("GET", `${u(uid)}/buchungen/${encodeURIComponent(id)}/protokoll`),
+  erfassen: (uid: string, b: { datum: string; text: string; zeilen: Zeile[] }) => aufruf<Buchung>("POST", `${u(uid)}/buchungen`, b, true),
+  aendern: (uid: string, id: string, b: { datum?: string; text?: string; zeilen?: Zeile[] }) =>
+    aufruf<Buchung>("PATCH", `${u(uid)}/buchungen/${encodeURIComponent(id)}`, b, true),
+  loeschen: (uid: string, id: string) => aufruf<void>("DELETE", `${u(uid)}/buchungen/${encodeURIComponent(id)}`),
+  freigeben: (uid: string, id: string) => aufruf<Buchung>("POST", `${u(uid)}/buchungen/${encodeURIComponent(id)}/buchen`, undefined, true),
+  stornieren: (uid: string, id: string, b: { datum?: string; text?: string }) =>
+    aufruf<Buchung>("POST", `${u(uid)}/buchungen/${encodeURIComponent(id)}/stornieren`, b, true),
+};
+
+/** Kontobezeichnung ist mehrsprachig gespeichert; die Oberfläche zeigt Deutsch. */
+export const kontoText = (k: Konto) => (typeof k.bezeichnung === "string" ? k.bezeichnung : (k.bezeichnung.de ?? ""));

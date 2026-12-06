@@ -20,6 +20,7 @@ export const FEHLER = {
   idempotenz_konflikt: { status: 409, titel: "Idempotenz-Schlüssel wurde mit anderem Inhalt verwendet" },
   keine_berechtigung: { status: 403, titel: "Keine Berechtigung für dieses Unternehmen oder diese Handlung" },
   nicht_angemeldet: { status: 401, titel: "Nicht angemeldet" },
+  fremde_herkunft: { status: 403, titel: "Schreibender Aufruf mit Sitzung nur von der eigenen Oberfläche" },
   nicht_gefunden: { status: 404, titel: "Nicht gefunden" },
   ungueltige_eingabe: { status: 400, titel: "Ungültige Eingabe" },
   idempotenz_schluessel_fehlt: { status: 400, titel: "Kopf Idempotency-Key fehlt" },

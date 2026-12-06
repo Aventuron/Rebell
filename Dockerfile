@@ -1,4 +1,4 @@
-# Rebell API (REST /v1, Anmeldung, MCP). Gebaut auf dem Server aus dem Repository.
+# Rebell API (REST /v1, Anmeldung, MCP) und Web-Oberfläche (Ziel "web"). Gebaut auf dem Server aus dem Repository.
 FROM node:26-slim AS bau
 ENV CI=true
 RUN npm install -g pnpm@10.28.0
@@ -10,6 +10,13 @@ RUN pnpm build
 RUN pnpm --filter @rebell/api deploy --prod --legacy /app \
  && rm -rf /app/node_modules/@rebell/db/node_modules/.bin
 
+# Web-Oberfläche (F6): nur statische Dateien, ausgeliefert von Caddy; spricht ausschliesslich mit der API unter /v1
+FROM caddy:2 AS web
+COPY infra/web/Caddyfile /etc/caddy/Caddyfile
+COPY --from=bau /src/packages/web/dist /srv
+EXPOSE 80
+
+# API (Standardziel)
 FROM node:26-slim
 ENV NODE_ENV=production PORT=3000
 WORKDIR /app

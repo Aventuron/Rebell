@@ -1,0 +1,181 @@
+/**
+ * Prüffälle F6 (Web-Oberfläche und Journal) im Browser, gegen die echte API.
+ * AK1 Tastatur-Erfassung unter 20 s, AK2 Entwurf aus Claude mit einem Klick freigeben,
+ * AK3 nur öffentliche API (jeder Aufruf der Oberfläche wird mitgeschrieben und geprüft), AK4 Zwei-Faktor einschalten.
+ */
+import { createHmac } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+
+const EMAIL = "reto@muster.test";
+const PASSWORT = "ein-langes-Passwort-2026";
+const HERKUNFT = "http://localhost:4310";
+
+/** TOTP nach RFC 6238 (SHA-1, 6 Stellen, 30 s) */
+function totp(base32: string, versatz = 0): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const c of base32.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => Number.parseInt(b, 2)));
+  const zaehler = Buffer.alloc(8);
+  zaehler.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + versatz));
+  const h = createHmac("sha1", key).update(zaehler).digest();
+  const o = h[h.length - 1]! & 0xf;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+const aufrufe: { methode: string; url: string }[] = [];
+let page: Page;
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  page.on("request", (r) => aufrufe.push({ methode: r.method(), url: r.url() }));
+});
+
+test.afterAll(async () => {
+  await page.close();
+});
+
+async function anmelden(code?: () => string) {
+  await page.goto("/");
+  await page.getByLabel("E-Mail").fill(EMAIL);
+  await page.getByLabel("Passwort").fill(PASSWORT);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  if (code) {
+    await page.getByLabel("Code aus der Authenticator-App").fill(code());
+    await page.getByRole("button", { name: "Bestätigen" }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Journal" })).toBeVisible();
+}
+
+const zeile = (text: string) => page.getByRole("table", { name: "Buchungen" }).getByRole("row").filter({ hasText: text });
+
+test("Anmeldung mit derselben Anmeldung wie für MCP, Unternehmenswahl führt ins Journal der Muster GmbH", async () => {
+  await anmelden();
+  await expect(page.getByLabel("Unternehmen")).toHaveValue(/.+/);
+  await expect(page.getByLabel("Unternehmen").locator("option:checked")).toHaveText("Muster GmbH");
+});
+
+test("AK2: Entwurf aus Claude mit einem Klick freigeben; danach hat er eine Belegnummer", async () => {
+  const z = zeile("Software-Abo Dezember");
+  await expect(z).toContainText("aus Claude");
+  await expect(z).toContainText("Entwurf");
+  await expect(z.getByRole("cell").nth(1)).toHaveText("–");
+  await z.getByRole("button", { name: /Freigeben/ }).click(); // ein Klick
+  await expect(z).toContainText("gebucht");
+  await expect(z.getByRole("cell").nth(1)).not.toHaveText("–");
+  await expect(z.getByRole("cell").nth(1)).toHaveText(/\S+/);
+});
+
+test("AK1: Buchung mit zwei Zeilen nur mit der Tastatur in unter 20 Sekunden", async () => {
+  await page.reload();
+  await expect(page.getByLabel("Datum")).toBeFocused(); // Fokus steht beim Öffnen im Datum
+  const start = Date.now();
+  const tippen = (s: string) => page.keyboard.type(s, { delay: 120 }); // gemächliches Tippen, etwa 8 Zeichen pro Sekunde
+  await page.keyboard.press("ControlOrMeta+A");
+  await tippen("3.12.");
+  await page.keyboard.press("Tab");
+  await tippen("Büromaterial Papeterie");
+  await page.keyboard.press("Tab");
+  await tippen("6500");
+  await page.keyboard.press("Tab");
+  await tippen("1020");
+  await page.keyboard.press("Tab");
+  await tippen("120.5");
+  await page.keyboard.press("Enter");
+  const z = zeile("Büromaterial Papeterie");
+  await expect(z).toBeVisible();
+  const dauer = (Date.now() - start) / 1000;
+  console.log(`AK1: Erfassung mit der Tastatur in ${dauer.toFixed(1)} s`);
+  expect(dauer).toBeLessThan(20);
+  await expect(z).toContainText("03.12.2026");
+  await expect(z).toContainText("6500");
+  await expect(z).toContainText("1020");
+  await expect(z).toContainText("120.50");
+  // danach steht der Fokus wieder im Text, das Datum bleibt für die nächste Buchung
+  await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Datum")).toHaveValue("03.12.2026");
+  // über die API geprüft: ein Entwurf mit genau zwei Zeilen, Soll = Haben
+  const u = new URL(page.url()).pathname.split("/")[2];
+  const liste = await (await page.request.get(`/v1/unternehmen/${u}/buchungen?status=entwurf&mitZeilen=true`)).json();
+  const b = liste.eintraege.find((x: { text: string }) => x.text === "Büromaterial Papeterie");
+  expect(b.zeilen).toHaveLength(2);
+  expect(b.zeilen.map((x: { seite: string; betrag: string }) => `${x.seite} ${x.betrag}`).sort()).toEqual(["H 120.50", "S 120.50"]);
+});
+
+test("Ungültige Eingaben werden in der Zeile gemeldet, nichts wird gespeichert", async () => {
+  await page.getByLabel("Text", { exact: true }).fill("Falsches Konto");
+  await page.getByLabel("Soll").fill("9999");
+  await page.getByLabel("Haben").fill("1020");
+  await page.getByLabel("Betrag").fill("10");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("form.erfassung .fehler")).toHaveText(/Soll-Konto 9999 gibt es nicht/);
+  await expect(zeile("Falsches Konto")).toHaveCount(0);
+});
+
+test("Entwurf prüfen, ändern und freigeben; Gebuchtes nur stornieren (Gegenbuchung)", async () => {
+  await zeile("Büromaterial Papeterie").getByRole("link").click();
+  await expect(page.getByRole("heading", { name: /Entwurf/ })).toBeVisible();
+  // Sammelbuchung: dritte Zeile mit Vorsteuer
+  await page.getByLabel("Soll Zeile 1").fill("111.55");
+  await page.getByRole("button", { name: "Zeile hinzufügen" }).click();
+  await page.getByLabel("Konto Zeile 3").fill("1170");
+  await page.getByLabel("Soll Zeile 3").fill("8.95");
+  await expect(page.getByText("ausgeglichen")).toBeVisible();
+  await page.getByRole("button", { name: "Änderungen speichern" }).click();
+  await expect(page.getByRole("button", { name: "Freigeben" })).toBeEnabled();
+  await page.getByRole("button", { name: "Freigeben" }).click();
+  await expect(page.getByRole("heading", { name: /Beleg/ })).toContainText("gebucht");
+  await expect(page.getByLabel("Soll Zeile 1")).toHaveCount(0); // Gebuchtes ist nicht mehr bearbeitbar
+  // Protokoll: Reto über die API (die Oberfläche hat keinen eigenen Weg)
+  await expect(page.getByRole("table", { name: "Änderungsprotokoll" })).toContainText("Reto Test");
+  await expect(page.getByRole("table", { name: "Änderungsprotokoll" })).toContainText("API");
+
+  await page.getByRole("button", { name: "Stornieren" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Datum des Stornos").fill("4.12.2026");
+  await dialog.getByRole("button", { name: "Stornieren" }).click();
+  await expect(page.getByText("Storno von")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Beleg/ })).toContainText("gebucht");
+});
+
+test("AK4: Zwei-Faktor in der Oberfläche einschalten; danach verlangt die Anmeldung den Code", async () => {
+  await page.getByRole("link", { name: "Sicherheit" }).click();
+  await page.getByLabel("Passwort zur Bestätigung").fill(PASSWORT);
+  await page.getByRole("button", { name: "Zwei-Faktor einschalten" }).click();
+  await expect(page.getByAltText("QR-Code für die Authenticator-App")).toBeVisible();
+  const geheimnis = (await page.getByTestId("geheimnis").textContent())!;
+  await page.getByLabel("Code aus der App").fill(totp(geheimnis));
+  await page.getByRole("button", { name: "Bestätigen und einschalten" }).click();
+  await expect(page.getByRole("status")).toContainText("Zwei-Faktor ist eingeschaltet");
+
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await expect(page.getByRole("heading", { name: "Bei Rebell anmelden" })).toBeVisible();
+  await anmelden(() => totp(geheimnis));
+});
+
+test("AK3: die Oberfläche nutzt ausschliesslich die öffentliche API", async ({ request }) => {
+  const doc = await (await request.get("/v1/openapi.json")).json();
+  const muster = Object.entries(doc.paths as Record<string, Record<string, unknown>>).flatMap(([pfad, ops]) =>
+    Object.keys(ops).map((m) => ({ methode: m.toUpperCase(), re: new RegExp(`^${pfad.replace(/\{[^}]+\}/g, "[^/]+")}$`) })),
+  );
+  const fremd: string[] = [];
+  let api = 0;
+  for (const a of aufrufe) {
+    const url = new URL(a.url);
+    if (url.origin !== HERKUNFT) {
+      if (url.protocol !== "data:") fremd.push(`${a.methode} ${a.url} (fremde Herkunft)`);
+      continue;
+    }
+    if (!url.pathname.startsWith("/v1/")) {
+      if (a.methode !== "GET") fremd.push(`${a.methode} ${url.pathname}`);
+      continue; // Dateien der Oberfläche
+    }
+    api++;
+    if (url.pathname.startsWith("/v1/auth/")) continue; // Anmeldung (Better Auth), dieselbe wie für MCP
+    if (!muster.some((x) => x.methode === a.methode && x.re.test(url.pathname))) fremd.push(`${a.methode} ${url.pathname}`);
+  }
+  expect(api).toBeGreaterThan(10);
+  expect(fremd).toEqual([]);
+});

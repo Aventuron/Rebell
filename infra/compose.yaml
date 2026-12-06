@@ -81,8 +81,8 @@ services:
       - pg-beta-data:/var/lib/postgresql
     networks: [beta, monitoring]
 
-  # ---------- App Test: REST-API, Anmeldung und MCP (ein Container) ----------
-  # web und admin folgen; beta erst mit Beta 2.
+  # ---------- App Test: REST-API, Anmeldung und MCP (api-test) und Web-Oberfläche (web-test) ----------
+  # admin folgt; beta erst mit Beta 2.
   api-test:
     build: ..
     image: rebell/api:test
@@ -95,6 +95,12 @@ services:
       DATABASE_URL: postgres://rebell_api:${PG_TEST_API_PASSWORD}@pg-test:5432/rebell
       BASIS_URL: https://test.${DOMAIN}
       AUTH_SECRET: ${AUTH_SECRET_TEST}
+    networks: [test]
+
+  web-test:
+    build: { context: .., target: web }
+    image: rebell/web:test
+    restart: unless-stopped
     networks: [test]
 
   # ---------- Monitoring ----------

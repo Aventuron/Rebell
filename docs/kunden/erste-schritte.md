@@ -1,6 +1,6 @@
 # Rebell: Erste Schritte
 
-Stand Sprint 1 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du über Claude (oder andere KI-Assistenten), über die API oder später über die Web-Oberfläche bedienst. Diese Anleitung beschreibt, was heute schon geht.
+Stand Sprint 2 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du über Claude (oder andere KI-Assistenten), über die API oder über die Web-Oberfläche bedienst. Diese Anleitung beschreibt, was heute schon geht.
 
 ## 1. Konto anlegen
 
@@ -10,7 +10,7 @@ Ein Konto können nur eingeladene Personen anlegen. Die Einladung gilt für dein
 2. Klicke auf «Eingeladen, aber noch kein Konto? Konto anlegen».
 3. Gib Name, die eingeladene E-Mail-Adresse und ein Passwort mit mindestens 12 Zeichen ein.
 
-Eine Sitzung gilt 12 Stunden. Zwei-Faktor mit einer Authenticator-App ist vorbereitet; die Seite zum Einschalten folgt mit der Web-Oberfläche.
+Eine Sitzung gilt 12 Stunden. Zwei-Faktor mit einer Authenticator-App schaltest du in der Web-Oberfläche unter «Sicherheit» ein (Passwort bestätigen, QR-Code scannen, Code eingeben). Bewahre die Ersatzcodes sicher auf.
 
 ## 2. Claude mit Rebell verbinden
 
@@ -32,7 +32,16 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 | Buchung erfassen | Neue Buchung, immer als **Entwurf** |
 | Buchung stornieren | Gegenbuchung zu einer gebuchten Buchung (nur auf deinen ausdrücklichen Wunsch) |
 
-## 3. Entwurf, gebucht, storniert
+## 3. Web-Oberfläche
+
+Öffne die Adresse deiner Umgebung (z. B. `https://test.rebell.alpaca-consulting.ch`) und melde dich mit demselben Konto an wie in Claude.
+
+- **Journal erfassen nur mit der Tastatur**: Datum, Tab, Text, Tab, Soll-Konto, Tab, Haben-Konto, Tab, Betrag, Enter. Es entsteht ein Entwurf. Das Datum bleibt für die nächste Buchung stehen, der Cursor springt zurück in den Text. Datum kurz tippen geht auch: «3.12.» oder nur «3».
+- **Freigeben**: Entwürfe (auch die aus Claude, markiert mit «aus Claude») gibst du in der Liste mit einem Klick auf «Freigeben» frei. Danach haben sie eine Belegnummer.
+- **Ändern**: Klick auf den Text öffnet die Buchung. Entwürfe kannst du dort ändern, um Zeilen ergänzen (Sammelbuchung), freigeben oder löschen.
+- **Stornieren**: Gebuchtes öffnen, «Stornieren», Datum wählen. Es entsteht eine Gegenbuchung mit eigener Belegnummer.
+
+## 4. Entwurf, gebucht, storniert
 
 - **Entwurf**: darf geändert und gelöscht werden. Alles, was ein KI-Assistent erfasst, ist zuerst ein Entwurf.
 - **Gebucht**: erhält eine lückenlose Belegnummer und ist danach unveränderbar (OR Art. 957 ff.). Korrekturen nur per Storno.

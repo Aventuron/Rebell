@@ -537,12 +537,12 @@ export async function buchungenListe(
   trx: Trx,
   k: Kontext,
   unternehmenId: string,
-  f: { status?: "entwurf" | "gebucht" | "storniert"; von?: string; bis?: string; nach?: string; anzahl?: number } = {},
+  f: { status?: "entwurf" | "gebucht" | "storniert"; von?: string; bis?: string; nach?: string; anzahl?: number; mitZeilen?: boolean } = {},
 ) {
   darfLesen(k, unternehmenId);
   let q = trx
     .selectFrom("rebell.buchung")
-    .select(["id", "datum", "belegnummer", "text", "status", "erfasst_am"])
+    .select(["id", "datum", "belegnummer", "text", "status", "quelle", "erfasst_am"])
     .where("unternehmen_id", "=", unternehmenId);
   if (f.status) q = q.where("status", "=", f.status);
   if (f.von) q = q.where("datum", ">=", f.von);
@@ -550,7 +550,27 @@ export async function buchungenListe(
   if (f.nach) q = q.where("id", ">", f.nach);
   const anzahl = Math.min(f.anzahl ?? 50, 200);
   const rows = await q.orderBy("id").limit(anzahl + 1).execute();
-  return { eintraege: rows.slice(0, anzahl), weiter: rows.length > anzahl ? rows[anzahl - 1]!.id : null };
+  const eintraege = rows.slice(0, anzahl);
+  const weiter = rows.length > anzahl ? rows[anzahl - 1]!.id : null;
+  if (!f.mitZeilen || eintraege.length === 0) return { eintraege, weiter };
+  // Zeilen der ganzen Seite in einer Abfrage (für das Journal der Oberfläche)
+  const zeilen = await trx
+    .selectFrom("rebell.buchungszeile as z")
+    .innerJoin("rebell.konto as kt", "kt.id", "z.konto_id")
+    .select(["z.buchung_id", "z.zeile", "z.konto_id", "kt.nummer", "z.seite", "z.betrag", "z.mwst_code_id", "z.mwst_betrag", "z.text"])
+    .where("z.buchung_id", "in", eintraege.map((e) => e.id))
+    .orderBy("z.buchung_id")
+    .orderBy("z.zeile")
+    .execute();
+  return {
+    eintraege: eintraege.map((e) => ({
+      ...e,
+      zeilen: zeilen
+        .filter((z) => z.buchung_id === e.id)
+        .map((z) => ({ zeile: z.zeile, kontoId: z.konto_id, kontoNummer: z.nummer, seite: z.seite, betrag: z.betrag, mwstCodeId: z.mwst_code_id, mwstBetrag: z.mwst_betrag, text: z.text })),
+    })),
+    weiter,
+  };
 }
 
 // ---------------------------------------------------------------------------

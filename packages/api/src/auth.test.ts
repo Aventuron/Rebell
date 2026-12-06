@@ -78,6 +78,26 @@ describe("Anmeldung (Better Auth)", () => {
     expect(nochmal.statusCode).toBeGreaterThanOrEqual(400);
   });
 
+  it("F6: Schreiben mit Sitzung nur von der eigenen Herkunft (CSRF-Schutz)", async () => {
+    const body = { datum: "2026-03-01", zeilen: [] };
+    const fremd = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${unternehmenId}/buchungen`,
+      headers: { cookie, origin: "https://boese.example", "idempotency-key": "csrf-test-1" }, payload: body,
+    });
+    expect(fremd.statusCode).toBe(403);
+    expect(fremd.json().code).toBe("fremde_herkunft");
+    const ohne = await app.inject({ method: "POST", url: `/v1/unternehmen/${unternehmenId}/buchungen`, headers: { cookie, "idempotency-key": "csrf-test-2" }, payload: body });
+    expect(ohne.json().code).toBe("fremde_herkunft");
+    // eigene Herkunft: die Anfrage kommt bis zur Prüfung des Inhalts
+    const eigen = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${unternehmenId}/buchungen`,
+      headers: { cookie, origin: "http://localhost:3000", "idempotency-key": "csrf-test-3" }, payload: body,
+    });
+    expect(eigen.json().code).not.toBe("fremde_herkunft");
+    // Lesen bleibt ohne Herkunft möglich
+    expect((await app.inject({ method: "GET", url: "/v1/unternehmen", headers: { cookie } })).statusCode).toBe(200);
+  });
+
   it("zu kurzes Passwort wird abgelehnt", async () => {
     const r = await app.inject({ method: "POST", url: "/v1/auth/sign-in/email", payload: { email: EMAIL, password: "kurz" } });
     expect(r.statusCode).toBeGreaterThanOrEqual(400);

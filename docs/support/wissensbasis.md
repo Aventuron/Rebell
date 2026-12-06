@@ -22,6 +22,7 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | idempotenz_schluessel_fehlt | 400 | Kopf Idempotency-Key fehlt | Bei schreibenden Aufrufen immer mitschicken. |
 | keine_berechtigung | 403 | Rolle reicht nicht oder fremdes Unternehmen | Rolle beim Inhaber prüfen lassen; Lese-Zugänge können nicht schreiben; API-Schlüssel buchen standardmässig nur Entwürfe. |
 | nicht_angemeldet | 401 | Kein oder ungültiger Zugang | Neu anmelden bzw. Konnektor neu verbinden; API-Schlüssel prüfen. |
+| fremde_herkunft | 403 | Schreibender Aufruf mit Sitzung von einer fremden Seite | Nur über die Rebell-Oberfläche oder mit API-Schlüssel schreiben. |
 | nicht_gefunden | 404 | Datensatz unbekannt oder nicht sichtbar | ID prüfen. Hinweis: aus Datenschutzgründen ist «fremd» und «gibt es nicht» bewusst nicht unterscheidbar. |
 | ungueltige_eingabe | 400 | Formatfehler | Feld laut OpenAPI-Beschreibung prüfen. |
 
