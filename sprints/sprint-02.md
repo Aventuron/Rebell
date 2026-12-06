@@ -14,7 +14,7 @@ Stand 6.12.2026 · von Reto freigegeben (6.12.2026)
 | Retos Aufwand | rund 3 Stunden: Intents bestätigen (45 Min.), Kontenliste und MWST-Codes durchsehen (45 Min.), Fachfragen (30 Min.), zwei bis drei Banana-Exporte bereitstellen (30 Min.), Abnahme (30 Min.) |
 | Kosten | Anteil am Phasenbudget rund CHF 400 bis 900. Neue laufende Kosten nur, falls ein Zeitstempel-Anbieter gewählt wird (Offerte nötig, siehe Abklärungen). |
 
-## Intents (neu, von Reto zu bestätigen)
+## Intents (von Reto bestätigt, 6.12.2026)
 
 ### F6 Web-Oberfläche und Journal
 
@@ -61,7 +61,7 @@ Bestätigter Intent K8. In diesem Sprint: Kontenplan und Saldovorträge aus eine
 | Arbeit | Inhalt |
 | --- | --- |
 | Abklärung PDF/A ohne AGPL | Aus Sprint 1 übernommen; Vorschlag an Reto bis Mitte Sprint |
-| Zeitstempel | Offerte SwissSign (Abklärung D5) anfragen; ich bereite den Text vor, Reto schickt ihn |
+| Zeitstempel | Qualifizierter Zeitstempel (SwissSign) zurückgestellt (Entscheid Reto, 6.12.2026); Versiegelung vorerst intern, nötig spätestens vor Beta 2 |
 | Ausrollen | Testumgebung: Web-Oberfläche als Container hinter Caddy; Ausrollen automatisch bei jedem Stand auf dem Sprint-Zweig (heute braucht es jedes Mal dein Ja auf dem Laptop) |
 | Abnahme | Testbericht pro Intent, Review am 18.12. |
 

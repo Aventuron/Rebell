@@ -1,7 +1,7 @@
 # Intent F7: Geschäftspartner und Kostenstellen
 
 - Sprint 2 (Release R1)
-- Status: Entwurf (6.12.2026), von Reto zu bestätigen
+- Status: von Reto bestätigt (6.12.2026)
 - Quelle: feinkonzept/02-Roadmap.md (Sprint 2), sprints/sprint-02.md
 
 **Absicht.** Buchungen sollen Kunden, Lieferanten und Kostenstellen zugeordnet werden können, als Grundlage für offene Posten und Auswertungen.

@@ -1,7 +1,7 @@
 # Intent F9: Belegarchiv mit Prüfwert-Kette
 
 - Sprint 2 (Release R1)
-- Status: Entwurf (6.12.2026), von Reto zu bestätigen
+- Status: von Reto bestätigt (6.12.2026)
 - Quelle: feinkonzept/02-Roadmap.md (Sprint 2), sprints/sprint-02.md
 
 **Absicht.** Belege sollen zehn Jahre unverändert und nachweisbar aufbewahrt werden, ohne dass sich jemand darum kümmern muss.
