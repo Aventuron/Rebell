@@ -1,6 +1,6 @@
 # PostgreSQL 18 mit pgBackRest fuer fortlaufende Sicherung in den Object Storage.
 # Version vor dem Ausrollen pruefen und hier fixieren.
-FROM postgres:18-bookworm
+FROM postgres:19-bookworm
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends pgbackrest ca-certificates \
