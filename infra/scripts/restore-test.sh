@@ -30,22 +30,26 @@ sleep 90   # archive_timeout + asynchrones Hochladen abwarten
 START=$(date +%s)
 echo "== Wiederherstellen ${UMGEBUNG} in Wegwerf-Container (erwartet: ${ERWARTET})"
 docker volume create "$VOL" >/dev/null
-docker run --rm -u postgres -v "$VOL":/var/lib/postgresql \
-  -e PGBACKREST_STANZA="$UMGEBUNG" \
-  -e PGBACKREST_PG1_PATH=/var/lib/postgresql/18/docker \
-  -e PGBACKREST_REPO1_PATH="/rebell/${UMGEBUNG}" \
-  -e PGBACKREST_REPO1_S3_BUCKET="$S3_BUCKET" \
-  -e PGBACKREST_REPO1_S3_ENDPOINT="$S3_ENDPOINT" \
-  -e PGBACKREST_REPO1_S3_REGION="$S3_REGION" \
-  -e PGBACKREST_REPO1_S3_KEY="$S3_ACCESS_KEY" \
-  -e PGBACKREST_REPO1_S3_KEY_SECRET="$S3_SECRET_KEY" \
-  -e PGBACKREST_REPO1_CIPHER_PASS="${!CIPHER_VAR}" \
+# pgBackRest-Umgebung fuer Wiederherstellung und WAL-Abruf beim Hochfahren
+PGBR_ENV=(
+  -e PGBACKREST_STANZA="$UMGEBUNG"
+  -e PGBACKREST_PG1_PATH=/var/lib/postgresql/18/docker
+  -e PGBACKREST_REPO1_PATH="/rebell/${UMGEBUNG}"
+  -e PGBACKREST_REPO1_S3_BUCKET="$S3_BUCKET"
+  -e PGBACKREST_REPO1_S3_ENDPOINT="$S3_ENDPOINT"
+  -e PGBACKREST_REPO1_S3_REGION="$S3_REGION"
+  -e PGBACKREST_REPO1_S3_KEY="$S3_ACCESS_KEY"
+  -e PGBACKREST_REPO1_S3_KEY_SECRET="$S3_SECRET_KEY"
+  -e PGBACKREST_REPO1_CIPHER_PASS="${!CIPHER_VAR}"
+)
+docker run --rm -u postgres -v "$VOL":/var/lib/postgresql "${PGBR_ENV[@]}" \
   --entrypoint bash rebell/postgres:18 -c \
   "mkdir -p /var/lib/postgresql/18/docker && chmod 700 /var/lib/postgresql/18/docker && \
    pgbackrest restore --type=default --target-action=promote --archive-mode=off"
 
-# Wiederhergestellte Instanz ohne Archivierung starten (darf nicht ins Repository schreiben)
-docker run -d --name "$NAME" -v "$VOL":/var/lib/postgresql --network none \
+# Wiederhergestellte Instanz ohne Archivierung starten (darf nicht ins Repository schreiben).
+# Sie braucht Netz zum Object Storage, um die WAL-Segmente bis zum letzten Stand nachzuladen.
+docker run -d --name "$NAME" -v "$VOL":/var/lib/postgresql "${PGBR_ENV[@]}" \
   rebell/postgres:18 postgres -c archive_mode=off >/dev/null
 
 for _ in $(seq 1 60); do
