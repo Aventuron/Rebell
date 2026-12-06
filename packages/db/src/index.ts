@@ -3,3 +3,4 @@ export * from "./migrieren.js";
 export * from "./vorlagen.js";
 export * from "./rebell.js";
 export * from "./stammdaten.js";
+export * from "./berichte.js";

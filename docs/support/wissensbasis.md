@@ -45,6 +45,8 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 
 **«Wer hat das gebucht?»** Das Änderungsprotokoll jeder Buchung zeigt Absender (Benutzer, API-Schlüssel oder Agent), Weg (API, MCP) und Vorher/Nachher. Abrufbar über API, GraphQL und das Claude-Werkzeug «Protokoll einer Buchung».
 
+**«Die Bilanz zeigt nicht dieselben Zahlen wie das Journal.»** Berichte zählen nur gebuchte Buchungen (und Stornos samt Gegenbuchung), keine Entwürfe. Erst freigeben, dann erscheint die Buchung im Bericht. Erscheint ein Hinweis «Nicht zugeordnete Konten», liegt ein Konto ausserhalb der Nummernbereiche des KMU-Kontenrahmens: an das Entwicklungsteam melden.
+
 **MWST-Sätze.** Die Satztabelle enthält 7.7/2.5/3.7 % bis 31.12.2023 und 8.1/2.6/3.8 % ab 1.1.2024 (ESTV, geprüft 6.12.2026). Sätze werden nie überschrieben, nur ergänzt.
 
 ## Was der Support nicht kann

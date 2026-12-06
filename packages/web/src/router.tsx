@@ -5,6 +5,7 @@ import { Journal } from "./seiten/Journal.js";
 import { BuchungSeite } from "./seiten/Buchung.js";
 import { Sicherheit } from "./seiten/Sicherheit.js";
 import { Einstellungen } from "./seiten/Einstellungen.js";
+import { Berichte } from "./seiten/Berichte.js";
 
 const wurzel = createRootRoute({ component: Rahmen });
 
@@ -12,9 +13,10 @@ const start = createRoute({ getParentRoute: () => wurzel, path: "/", component: 
 const journal = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/journal", component: Journal });
 const buchung = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/buchungen/$b", component: BuchungSeite });
 const einstellungen = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/einstellungen", component: Einstellungen });
+const berichte = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/berichte", component: Berichte });
 const sicherheit = createRoute({ getParentRoute: () => wurzel, path: "/sicherheit", component: Sicherheit });
 
-export const router = createRouter({ routeTree: wurzel.addChildren([start, journal, buchung, einstellungen, sicherheit]) });
+export const router = createRouter({ routeTree: wurzel.addChildren([start, journal, buchung, berichte, einstellungen, sicherheit]) });
 
 declare module "@tanstack/react-router" {
   interface Register {

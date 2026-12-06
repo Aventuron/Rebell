@@ -168,6 +168,33 @@ test("Einstellungen: UID mit Prüfziffer, MWST-Methode (nur Inhaber)", async () 
   await expect(page.getByLabel("MWST-Methode")).toHaveValue("effektiv");
 });
 
+test("F8: Bilanz und Erfolgsrechnung nach OR, Detail nach Kontengruppen umschaltbar, Export als PDF und CSV", async () => {
+  await page.getByRole("link", { name: "Berichte" }).click();
+  await expect(page.getByRole("heading", { name: "Berichte" })).toBeVisible();
+  await page.getByLabel("Stichtag").fill("2026-12-31");
+  await expect(page.locator("span.ok", { hasText: "ausgeglichen" })).toBeVisible();
+  const aktiven = page.getByRole("table", { name: "Aktiven" });
+  await expect(aktiven.getByRole("row", { name: /Umlaufvermögen/ })).toBeVisible();
+  await expect(aktiven.getByRole("row", { name: /^1020/ })).toHaveCount(0);
+  await page.getByLabel("Detail nach Kontengruppen").check();
+  await expect(aktiven.getByRole("row", { name: /1020/ })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Erfolgsrechnung" }).click();
+  await page.getByLabel("von").fill("2026-01-01");
+  await page.getByLabel("bis").fill("2026-12-31");
+  const er = page.getByRole("table", { name: "Erfolgsrechnung" });
+  await expect(er.getByRole("row", { name: /6570.*-49\.00/ })).toBeVisible();
+  await expect(er.getByRole("row", { name: /Jahres(gewinn|verlust)/ })).toBeVisible();
+
+  const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "PDF" }).click()]);
+  expect(pdf.suggestedFilename()).toBe("erfolgsrechnung-2026-01-01-2026-12-31.pdf");
+  const [csv] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "CSV" }).click()]);
+  expect(csv.suggestedFilename()).toMatch(/\.csv$/);
+
+  await page.getByRole("tab", { name: "Saldenliste" }).click();
+  await expect(page.getByRole("table", { name: "Saldenliste" }).getByRole("row", { name: /^Total/ })).toContainText("0.00");
+});
+
 test("AK4: Zwei-Faktor in der Oberfläche einschalten; danach verlangt die Anmeldung den Code", async () => {
   await page.getByRole("link", { name: "Sicherheit" }).click();
   await page.getByLabel("Passwort zur Bestätigung").fill(PASSWORT);

@@ -273,6 +273,31 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     },
   );
 
+  // ---------------- Berichte (F8) ----------------
+  server.registerTool(
+    "bericht_abrufen",
+    {
+      title: "Bericht abrufen",
+      description:
+        "Saldenliste, Bilanz (per Stichtag) oder Erfolgsrechnung (Zeitraum) eines Unternehmens, gegliedert nach OR Art. 959a/959b mit Kontengruppen und Konten. " +
+        "Nur gebuchte Buchungen, keine Entwürfe. Erfolgsrechnung: Ertrag positiv, Aufwand negativ. " +
+        "Bilanz: stichtag nötig. Erfolgsrechnung: von und bis nötig. Saldenliste: bis nötig, von freiwillig.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        bericht: z.enum(["saldenliste", "bilanz", "erfolgsrechnung"]),
+        stichtag: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        von: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        bis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, bericht, ...f }) => {
+      const q = new URLSearchParams(Object.entries(f).filter(([, w]) => w !== undefined) as [string, string][]).toString();
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/berichte/${bericht}${q ? `?${q}` : ""}`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
   return server;
 }
 

@@ -334,3 +334,90 @@ describe("Unternehmen ändern (Inhaber): MWST-Methode nachträglich", () => {
   });
 });
 
+
+describe("F8 Berichte über REST, GraphQL und Export", () => {
+  const pfad = (b: string, q: string) => `/v1/unternehmen/${u1}/berichte/${b}?${q}`;
+  const holen = (b: string, q: string, s = SCHLUESSEL_ENTWURF) => app.inject({ method: "GET", url: pfad(b, q), headers: kopf(s) });
+
+  it("AK1: Bilanz ausgeglichen, Gewinn in der Bilanz = Ergebnis der Erfolgsrechnung, Saldenliste geht auf", async () => {
+    const g = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { ...buchung("1200.00", "2026-06-15"), buchen: true } });
+    expect(g.statusCode).toBe(201);
+    const b = await holen("bilanz", "stichtag=2026-12-31");
+    expect(b.statusCode, b.body).toBe(200);
+    const bilanz = b.json();
+    expect(bilanz.summeAktiven).toBe(bilanz.summePassiven);
+    const konten = bilanz.aktiven.flatMap((a: any) => a.positionen.flatMap((p: any) => p.gruppen.flatMap((g: any) => g.konten)));
+    expect(Number(konten.find((k: { nummer: string }) => k.nummer === "1000").betrag)).toBeGreaterThanOrEqual(1200);
+    expect(bilanz.aktiven[0].abschnitt).toBe("Umlaufvermögen");
+    expect(bilanz.nichtZugeordnet).toEqual([]);
+    const e = (await holen("erfolgsrechnung", "von=2026-01-01&bis=2026-12-31")).json();
+    expect(e.ergebnis).toBe(bilanz.gewinnLaufend);
+    expect(e.positionen[0].position).toMatch(/Nettoerlöse/);
+    const s = (await holen("saldenliste", "bis=2026-12-31")).json();
+    expect(s.summeSaldo).toBe("0.00");
+    expect(s.summeSoll).toBe(s.summeHaben);
+  });
+
+  it("AK2: Entwürfe zählen nicht", async () => {
+    const vorher = (await holen("saldenliste", "bis=2026-12-31")).json();
+    const entwurf = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_ENTWURF, neuerSchluessel()), payload: buchung("99999.00", "2026-07-01") });
+    expect(entwurf.json().status).toBe("entwurf");
+    const nachher = (await holen("saldenliste", "bis=2026-12-31")).json();
+    expect(nachher.summeSoll).toBe(vorher.summeSoll);
+  });
+
+  it("AK3: CSV (Semikolon, BOM) und PDF; Detail nach Gruppen umschaltbar", async () => {
+    const csv = await holen("bilanz", "stichtag=2026-12-31&format=csv");
+    expect(csv.statusCode).toBe(200);
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    expect(csv.headers["content-disposition"]).toContain('filename="bilanz-2026-12-31.csv"');
+    expect([...csv.rawPayload.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(csv.body).toContain("Ebene;Konto;Bezeichnung;Betrag CHF");
+    expect(csv.body).toContain("Total;;Total Aktiven;");
+    expect(csv.body).not.toContain("Konto;1000;");
+    const detail = await holen("bilanz", "stichtag=2026-12-31&format=csv&detail=true");
+    expect(detail.body).toContain("Konto;1000;");
+    const sl = await holen("saldenliste", "bis=2026-12-31&format=csv");
+    expect(sl.body).toContain("Konto;Bezeichnung;Soll;Haben;Saldo");
+    for (const [b, q] of [["bilanz", "stichtag=2026-12-31"], ["erfolgsrechnung", "von=2026-01-01&bis=2026-12-31"], ["saldenliste", "bis=2026-12-31"]]) {
+      const pdf = await holen(b!, `${q}&format=pdf&detail=true`);
+      expect(pdf.statusCode).toBe(200);
+      expect(pdf.headers["content-type"]).toBe("application/pdf");
+      expect(pdf.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
+    }
+  });
+
+  it("Rechte: fremder Zugang 403, ungültige Eingaben 400", async () => {
+    expect((await holen("bilanz", "stichtag=2026-12-31", SCHLUESSEL_FREMD)).statusCode).toBe(403);
+    expect((await holen("bilanz", "")).statusCode).toBe(400);
+    expect((await holen("erfolgsrechnung", "von=2026-12-31&bis=2026-01-01")).statusCode).toBe(400);
+    expect((await holen("bilanz", "stichtag=2026-12-31&format=xls")).statusCode).toBe(400);
+  });
+
+  it("über GraphQL lesbar, mit denselben Zahlen", async () => {
+    const r = await app.inject({
+      method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_ENTWURF),
+      payload: {
+        query: `query($u: ID!) {
+          bilanz(unternehmenId: $u, stichtag: "2026-12-31") { summeAktiven summePassiven aktiven { abschnitt positionen { position gruppen { gruppe konten { nummer betrag } } } } }
+          erfolgsrechnung(unternehmenId: $u, von: "2026-01-01", bis: "2026-12-31") { ergebnis }
+          saldenliste(unternehmenId: $u, bis: "2026-12-31") { summeSaldo zeilen { nummer saldo } }
+        }`,
+        variables: { u: u1 },
+      },
+    });
+    expect(r.json().errors).toBeUndefined();
+    const d = r.json().data;
+    const rest = (await holen("bilanz", "stichtag=2026-12-31")).json();
+    expect(d.bilanz.summeAktiven).toBe(rest.summeAktiven);
+    expect(d.bilanz.summeAktiven).toBe(d.bilanz.summePassiven);
+    expect(d.saldenliste.summeSaldo).toBe("0.00");
+  });
+});
+
+describe("F8 PDF-Export", () => {
+  it("ein kurzer Bericht hat genau eine Seite", async () => {
+    const pdf = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/berichte/bilanz?stichtag=2026-12-31&format=pdf`, headers: kopf(SCHLUESSEL_ENTWURF) });
+    expect(pdf.rawPayload.toString("latin1").match(/\/Type \/Page\b/g)).toHaveLength(1);
+  });
+});

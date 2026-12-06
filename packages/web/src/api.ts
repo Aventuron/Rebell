@@ -88,6 +88,35 @@ export interface Sitzung {
 }
 
 /** Fehler der API (Problem Details, RFC 9457) mit fachlichem Code */
+// F8 Berichte
+export interface BerichtKonto { nummer: string; bezeichnung: string; betrag: string }
+export interface BerichtGruppe { gruppe: string; betrag: string; konten: BerichtKonto[] }
+export interface BerichtPosition { position: string; betrag: string; gruppen: BerichtGruppe[] }
+export interface BerichtAbschnitt { abschnitt: string; betrag: string; positionen: BerichtPosition[] }
+export interface Bilanz {
+  unternehmen: string;
+  stichtag: string;
+  geschaeftsjahrBeginn: string;
+  aktiven: BerichtAbschnitt[];
+  passiven: BerichtAbschnitt[];
+  summeAktiven: string;
+  summePassiven: string;
+  gewinnLaufend: string;
+  gewinnVorjahre: string;
+  nichtZugeordnet: BerichtKonto[];
+}
+export interface Erfolgsrechnung { unternehmen: string; von: string; bis: string; positionen: BerichtPosition[]; ergebnis: string; nichtZugeordnet: BerichtKonto[] }
+export interface Saldenliste {
+  unternehmen: string;
+  von: string | null;
+  bis: string;
+  zeilen: { nummer: string; bezeichnung: string; art: string; soll: string; haben: string; saldo: string }[];
+  summeSoll: string;
+  summeHaben: string;
+  summeSaldo: string;
+}
+export type BerichtArt = "bilanz" | "erfolgsrechnung" | "saldenliste";
+
 export class ApiFehler extends Error {
   constructor(
     readonly status: number,
@@ -112,6 +141,8 @@ async function aufruf<T>(methode: string, pfad: string, body?: unknown, idempote
   }
   return j as T;
 }
+
+const berichtPfad = (uid: string, art: BerichtArt, f: Record<string, string>) => `${u(uid)}/berichte/${art}?${new URLSearchParams(f)}`;
 
 const u = (id: string) => `/v1/unternehmen/${encodeURIComponent(id)}`;
 
@@ -147,6 +178,13 @@ export const api = {
   freigeben: (uid: string, id: string) => aufruf<Buchung>("POST", `${u(uid)}/buchungen/${encodeURIComponent(id)}/buchen`, undefined, true),
   stornieren: (uid: string, id: string, b: { datum?: string; text?: string }) =>
     aufruf<Buchung>("POST", `${u(uid)}/buchungen/${encodeURIComponent(id)}/stornieren`, b, true),
+
+  // F8 Berichte; Export als Link (gleiche Anmeldung über das Sitzungs-Cookie)
+  bilanz: (uid: string, stichtag: string) => aufruf<Bilanz>("GET", berichtPfad(uid, "bilanz", { stichtag })),
+  erfolgsrechnung: (uid: string, von: string, bis: string) => aufruf<Erfolgsrechnung>("GET", berichtPfad(uid, "erfolgsrechnung", { von, bis })),
+  saldenliste: (uid: string, bis: string, von?: string) => aufruf<Saldenliste>("GET", berichtPfad(uid, "saldenliste", { bis, ...(von ? { von } : {}) })),
+  exportLink: (uid: string, art: BerichtArt, f: Record<string, string>, format: "csv" | "pdf", detail: boolean) =>
+    berichtPfad(uid, art, { ...f, format, detail: String(detail) }),
 };
 
 /** Kontobezeichnung ist mehrsprachig gespeichert; die Oberfläche zeigt Deutsch. */

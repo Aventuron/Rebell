@@ -30,6 +30,9 @@ import {
   partnerAnlegen,
   partnerLesen,
   partnerListe,
+  bilanz,
+  erfolgsrechnung,
+  saldenliste,
   type Absender,
   type Kontext,
   type Trx,
@@ -38,6 +41,7 @@ import {
 import { ALLE, Datum, Uuid } from "./schemas.js";
 import type { Auth } from "./auth.js";
 import { graphqlAnbinden } from "./graphql.js";
+import { alsCsv, alsPdf, bilanzZeilen, erZeilen, saldenlisteZeilen, type Bericht } from "./bericht-export.js";
 
 export interface AppOptionen {
   rebell: Rebell;
@@ -628,6 +632,79 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         await pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId);
         return protokollBuchung(trx, k, req.params.buchungId);
       }),
+  );
+
+  // ---------------- Berichte (F8) ----------------
+  const berichtFormat = {
+    format: { type: "string", enum: ["json", "csv", "pdf"], default: "json", description: "json (vollständig gegliedert), csv oder pdf" },
+    detail: { type: "boolean", default: false, description: "csv/pdf: Detail nach Kontengruppen und Konten statt Mindestgliederung nach OR" },
+  };
+  type BF = { format?: "json" | "csv" | "pdf"; detail?: boolean };
+  const berichtAntwort = async (reply: FastifyReply, format: BF["format"], json: unknown, bericht: () => Bericht, datei: string) => {
+    if (!format || format === "json") return json;
+    const b = bericht();
+    const erstellt = new Date().toLocaleString("de-CH", { timeZone: "Europe/Zurich" });
+    const inhalt = format === "csv" ? alsCsv(b) : await alsPdf(b, erstellt);
+    return reply
+      .type(format === "csv" ? "text/csv; charset=utf-8" : "application/pdf")
+      .header("content-disposition", `attachment; filename="${datei}.${format}"`)
+      .send(inhalt);
+  };
+  const berichtAntworten = {
+    200: { description: "JSON, CSV (text/csv) oder PDF (application/pdf) je nach format", type: "object", additionalProperties: true },
+    ...fehler(400, 401, 403),
+  };
+
+  app.get<U & { Querystring: BF & { von?: string; bis: string } }>(
+    "/v1/unternehmen/:unternehmenId/berichte/saldenliste",
+    {
+      schema: {
+        tags: ["Berichte"],
+        summary: "Saldenliste (Soll, Haben, Saldo je Konto; nur gebuchte Buchungen)",
+        params: UP,
+        querystring: { type: "object", required: ["bis"], properties: { von: Datum, bis: Datum, ...berichtFormat } },
+        response: berichtAntworten,
+      },
+    },
+    async (req, reply) => {
+      const s = await als(req, (trx, k) => saldenliste(trx, k, req.params.unternehmenId, { bis: req.query.bis, ...(req.query.von ? { von: req.query.von } : {}) }));
+      return berichtAntwort(reply, req.query.format, s, () => saldenlisteZeilen(s), `saldenliste-${s.bis}`);
+    },
+  );
+
+  app.get<U & { Querystring: BF & { stichtag: string } }>(
+    "/v1/unternehmen/:unternehmenId/berichte/bilanz",
+    {
+      schema: {
+        tags: ["Berichte"],
+        summary: "Bilanz per Stichtag, gegliedert nach OR Art. 959a, mit Kontengruppen und Konten",
+        params: UP,
+        querystring: { type: "object", required: ["stichtag"], properties: { stichtag: Datum, ...berichtFormat } },
+        response: berichtAntworten,
+      },
+    },
+    async (req, reply) => {
+      const b = await als(req, (trx, k) => bilanz(trx, k, req.params.unternehmenId, req.query.stichtag));
+      return berichtAntwort(reply, req.query.format, b, () => bilanzZeilen(b, req.query.detail ?? false), `bilanz-${b.stichtag}`);
+    },
+  );
+
+  app.get<U & { Querystring: BF & { von: string; bis: string } }>(
+    "/v1/unternehmen/:unternehmenId/berichte/erfolgsrechnung",
+    {
+      schema: {
+        tags: ["Berichte"],
+        summary: "Erfolgsrechnung für einen Zeitraum, gegliedert nach OR Art. 959b Abs. 2, mit Kontengruppen und Konten",
+        params: UP,
+        querystring: { type: "object", required: ["von", "bis"], properties: { von: Datum, bis: Datum, ...berichtFormat } },
+        response: berichtAntworten,
+      },
+    },
+    async (req, reply) => {
+      if (req.query.von > req.query.bis) throw new FachFehler("ungueltige_eingabe", "von liegt nach bis");
+      const e = await als(req, (trx, k) => erfolgsrechnung(trx, k, req.params.unternehmenId, req.query.von, req.query.bis));
+      return berichtAntwort(reply, req.query.format, e, () => erZeilen(e, req.query.detail ?? false), `erfolgsrechnung-${e.von}-${e.bis}`);
+    },
   );
 
   // GraphQL nur lesend (F5), unter /v1 mit derselben Anmeldung

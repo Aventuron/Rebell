@@ -65,7 +65,7 @@ describe("F5 MCP-Server", () => {
     const c = await verbinden(ENTWURF);
     const { tools } = await c.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
-      "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
+      "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
       "konto_abfragen", "kostenstelle_anlegen", "kostenstellen_auflisten", "unternehmen_auflisten",
     ]);
     await c.close();
@@ -142,6 +142,21 @@ describe("F5 MCP-Server", () => {
     // fremder Zugang sieht nichts
     const f = await verbinden(FREMD);
     const fremd = await f.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1 } });
+    expect(fremd.isError).toBe(true);
+    await c.close();
+    await f.close();
+  });
+
+  it("F8: Bericht über MCP abrufen; fremder Zugang sieht nichts", async () => {
+    const c = await verbinden(ENTWURF);
+    const b = await c.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "bilanz", stichtag: "2026-12-31" } });
+    expect(b.isError).toBeFalsy();
+    const bilanz = JSON.parse(inhalt(b));
+    expect(bilanz.summeAktiven).toBe(bilanz.summePassiven);
+    const s = await c.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "saldenliste", bis: "2026-12-31" } });
+    expect(JSON.parse(inhalt(s)).summeSaldo).toBe("0.00");
+    const f = await verbinden(FREMD);
+    const fremd = await f.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "erfolgsrechnung", von: "2026-01-01", bis: "2026-12-31" } });
     expect(fremd.isError).toBe(true);
     await c.close();
     await f.close();

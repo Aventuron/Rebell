@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import mercurius from "mercurius";
 import { FachFehler } from "@rebell/domain";
-import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, kostenstellenListe, partnerListe, protokollBuchung, type Rebell } from "@rebell/db";
+import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, kostenstellenListe, partnerListe, protokollBuchung, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
 
 /**
  * GraphQL, nur lesend (F5): dieselben Rechte wie REST und MCP, weil jede Abfrage im Kontext
@@ -46,6 +46,21 @@ const schema = /* GraphQL */ `
   type Absender { typ: String! id: ID name: String }
   type Protokolleintrag { id: ID! tabelle: String! aktion: String! vorher: JSON nachher: JSON absender: Absender! weg: String! zeitpunkt: String! }
 
+  "F8 Berichte: nur gebuchte (und stornierte samt Gegenbuchung) Buchungen, keine Entwürfe"
+  type BerichtKonto { nummer: String! bezeichnung: String! betrag: Betrag! }
+  type BerichtGruppe { gruppe: String! betrag: Betrag! konten: [BerichtKonto!]! }
+  type BerichtPosition { position: String! betrag: Betrag! gruppen: [BerichtGruppe!]! }
+  type BerichtAbschnitt { abschnitt: String! betrag: Betrag! positionen: [BerichtPosition!]! }
+  type Bilanz {
+    unternehmen: String! stichtag: Datum! geschaeftsjahrBeginn: Datum!
+    aktiven: [BerichtAbschnitt!]! passiven: [BerichtAbschnitt!]! summeAktiven: Betrag! summePassiven: Betrag!
+    gewinnLaufend: Betrag! gewinnVorjahre: Betrag! nichtZugeordnet: [BerichtKonto!]!
+  }
+  "Beträge als Erfolgswirkung: Ertrag positiv, Aufwand negativ"
+  type Erfolgsrechnung { unternehmen: String! von: Datum! bis: Datum! positionen: [BerichtPosition!]! ergebnis: Betrag! nichtZugeordnet: [BerichtKonto!]! }
+  type SaldenlisteZeile { nummer: String! bezeichnung: String! art: String! gruppe: String soll: Betrag! haben: Betrag! saldo: Betrag! }
+  type Saldenliste { unternehmen: String! von: Datum bis: Datum! zeilen: [SaldenlisteZeile!]! summeSoll: Betrag! summeHaben: Betrag! summeSaldo: Betrag! }
+
   type Query {
     "Unternehmen, für die der Zugang eine Rolle hat"
     unternehmen: [Unternehmen!]!
@@ -55,6 +70,9 @@ const schema = /* GraphQL */ `
     buchung(id: ID!): Buchung!
     kostenstellen(unternehmenId: ID!): [Kostenstelle!]!
     geschaeftspartner(unternehmenId: ID!, suche: String, rolle: PartnerRolle): [Geschaeftspartner!]!
+    saldenliste(unternehmenId: ID!, von: Datum, bis: Datum!): Saldenliste!
+    bilanz(unternehmenId: ID!, stichtag: Datum!): Bilanz!
+    erfolgsrechnung(unternehmenId: ID!, von: Datum!, bis: Datum!): Erfolgsrechnung!
   }
   enum PartnerRolle { kunde lieferant }
 `;
@@ -78,7 +96,7 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
     schema,
     path: "/v1/graphql",
     graphiql: false,
-    queryDepth: 6,
+    queryDepth: 7,
     context: (req) => ({ req }),
     resolvers: {
       Query: {
@@ -103,6 +121,11 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
         buchungen: (_: unknown, a: { unternehmenId: string; status?: "entwurf" | "gebucht" | "storniert"; von?: string; bis?: string; nach?: string; anzahl?: number }, { req }: Ctx) =>
           ausfuehren(req, (trx, k) => buchungenListe(trx, k, a.unternehmenId, a)),
         buchung: (_: unknown, a: { id: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => buchungLesen(trx, k, a.id)),
+        saldenliste: (_: unknown, a: { unternehmenId: string; von?: string; bis: string }, { req }: Ctx) =>
+          ausfuehren(req, (trx, k) => saldenliste(trx, k, a.unternehmenId, { bis: a.bis, ...(a.von ? { von: a.von } : {}) })),
+        bilanz: (_: unknown, a: { unternehmenId: string; stichtag: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => bilanz(trx, k, a.unternehmenId, a.stichtag)),
+        erfolgsrechnung: (_: unknown, a: { unternehmenId: string; von: string; bis: string }, { req }: Ctx) =>
+          ausfuehren(req, (trx, k) => erfolgsrechnung(trx, k, a.unternehmenId, a.von, a.bis)),
       },
       Buchung: {
         protokoll: (b: { id: string }, _: unknown, { req }: Ctx) => ausfuehren(req, (trx, k) => protokollBuchung(trx, k, b.id)),
