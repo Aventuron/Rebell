@@ -1,0 +1,99 @@
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import mercurius from "mercurius";
+import { FachFehler } from "@rebell/domain";
+import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, protokollBuchung, type Rebell } from "@rebell/db";
+
+/**
+ * GraphQL, nur lesend (F5): dieselben Rechte wie REST und MCP, weil jede Abfrage im Kontext
+ * des angemeldeten Absenders (Benutzer oder API-Schlüssel) unter Row-Level Security läuft.
+ * Schreiben geht ausschliesslich über REST /v1 und MCP.
+ */
+declare module "mercurius" {
+  interface MercuriusContext {
+    req: FastifyRequest;
+  }
+}
+
+const schema = /* GraphQL */ `
+  "Betrag in CHF als Zeichenkette mit zwei Nachkommastellen, z. B. \\"120.50\\""
+  scalar Betrag
+  "Datum JJJJ-MM-TT"
+  scalar Datum
+  scalar JSON
+
+  enum Status { entwurf gebucht storniert }
+  enum Seite { S H }
+
+  type Unternehmen { id: ID! name: String! rechtsform: String! mwstMethode: String! waehrung: String! }
+  type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: Boolean! }
+  type KontoKurz { id: ID! nummer: String! bezeichnung: String! art: String! }
+  type Saldo { konto: KontoKurz! soll: Betrag! haben: Betrag! saldo: Betrag! }
+  type Buchungszeile { zeile: Int! kontoId: ID! kontoNummer: String! seite: Seite! betrag: Betrag! mwstBetrag: Betrag text: String }
+  type Buchung {
+    id: ID! unternehmenId: ID! datum: Datum! belegnummer: String text: String! status: Status!
+    stornoVon: ID storniertDurch: ID quelle: String! erfasstAm: String! gebuchtAm: String
+    zeilen: [Buchungszeile!]!
+    "Änderungsprotokoll (F4)"
+    protokoll: [Protokolleintrag!]!
+  }
+  type Buchungskopf { id: ID! datum: Datum! belegnummer: String text: String! status: Status! }
+  type Buchungsseite { eintraege: [Buchungskopf!]! "Cursor für die nächste Seite" weiter: ID }
+  type Absender { typ: String! id: ID name: String }
+  type Protokolleintrag { id: ID! tabelle: String! aktion: String! vorher: JSON nachher: JSON absender: Absender! weg: String! zeitpunkt: String! }
+
+  type Query {
+    "Unternehmen, für die der Zugang eine Rolle hat"
+    unternehmen: [Unternehmen!]!
+    konten(unternehmenId: ID!): [Konto!]!
+    saldo(unternehmenId: ID!, kontonummer: String!, bis: Datum): Saldo!
+    buchungen(unternehmenId: ID!, status: Status, von: Datum, bis: Datum, nach: ID, anzahl: Int): Buchungsseite!
+    buchung(id: ID!): Buchung!
+  }
+`;
+
+const text = (b: unknown) => (typeof b === "object" && b !== null && "de" in b ? String((b as { de: unknown }).de) : String(b ?? ""));
+
+export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Promise<void> {
+  const als = <T>(req: FastifyRequest, fn: Parameters<Rebell["als"]>[2]) => rebell.als(req.absender!, "api", fn) as Promise<T>;
+  const ausfuehren = async <T>(req: FastifyRequest, fn: Parameters<Rebell["als"]>[2]): Promise<T> => {
+    try {
+      return await als<T>(req, fn);
+    } catch (e) {
+      const f = alsFachFehler(e);
+      if (f instanceof FachFehler) throw new mercurius.ErrorWithProps(f.code, { code: f.code, ...(f.detail ? { detail: f.detail } : {}) });
+      throw e;
+    }
+  };
+  type Ctx = { req: FastifyRequest };
+
+  await app.register(mercurius, {
+    schema,
+    path: "/v1/graphql",
+    graphiql: false,
+    queryDepth: 6,
+    context: (req) => ({ req }),
+    resolvers: {
+      Query: {
+        unternehmen: (_: unknown, __: unknown, { req }: Ctx) =>
+          ausfuehren(req, async (trx) =>
+            (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "mwst_methode", "waehrung"]).orderBy("name").execute()).map(
+              (u) => ({ ...u, mwstMethode: u.mwst_methode }),
+            ),
+          ),
+        konten: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) =>
+          ausfuehren(req, async (trx, k) => (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung) }))),
+        saldo: (_: unknown, a: { unternehmenId: string; kontonummer: string; bis?: string }, { req }: Ctx) =>
+          ausfuehren(req, async (trx, k) => {
+            const s = await kontoSaldo(trx, k, a.unternehmenId, a.kontonummer, a.bis);
+            return { ...s, konto: { ...s.konto, bezeichnung: text(s.konto.bezeichnung) } };
+          }),
+        buchungen: (_: unknown, a: { unternehmenId: string; status?: "entwurf" | "gebucht" | "storniert"; von?: string; bis?: string; nach?: string; anzahl?: number }, { req }: Ctx) =>
+          ausfuehren(req, (trx, k) => buchungenListe(trx, k, a.unternehmenId, a)),
+        buchung: (_: unknown, a: { id: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => buchungLesen(trx, k, a.id)),
+      },
+      Buchung: {
+        protokoll: (b: { id: string }, _: unknown, { req }: Ctx) => ausfuehren(req, (trx, k) => protokollBuchung(trx, k, b.id)),
+      },
+    },
+  });
+}

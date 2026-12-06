@@ -26,6 +26,7 @@ import {
 } from "@rebell/db";
 import { ALLE, Datum, Uuid } from "./schemas.js";
 import type { Auth } from "./auth.js";
+import { graphqlAnbinden } from "./graphql.js";
 
 export interface AppOptionen {
   rebell: Rebell;
@@ -443,6 +444,9 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         return protokollBuchung(trx, k, req.params.buchungId);
       }),
   );
+
+  // GraphQL nur lesend (F5), unter /v1 mit derselben Anmeldung
+  await graphqlAnbinden(app, opt.rebell);
 
   return app;
 }

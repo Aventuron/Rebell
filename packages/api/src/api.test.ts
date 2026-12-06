@@ -197,3 +197,49 @@ describe("OpenAPI", () => {
     expect(Object.keys(doc.paths)).toContain("/v1/unternehmen/{unternehmenId}/buchungen");
   });
 });
+
+describe("GraphQL (nur lesend, F5)", () => {
+  const gql = (s: string, query: string, variables?: object) =>
+    app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(s), payload: { query, ...(variables ? { variables } : {}) } });
+
+  it("ohne Anmeldung: 401", async () => {
+    const r = await app.inject({ method: "POST", url: "/v1/graphql", payload: { query: "{ unternehmen { id } }" } });
+    expect(r.statusCode).toBe(401);
+  });
+
+  it("F1 AK1: ein Zugang sieht über GraphQL nur seine Unternehmen", async () => {
+    const eigen = await gql(SCHLUESSEL_DIREKT, "{ unternehmen { id name } }");
+    expect(eigen.json().data.unternehmen.map((u: { id: string }) => u.id)).toEqual([u1]);
+    const fremd = await gql(SCHLUESSEL_FREMD, "{ unternehmen { id } }");
+    expect(fremd.json().data.unternehmen.map((u: { id: string }) => u.id)).toEqual([fremdU]);
+    const versuch = await gql(SCHLUESSEL_FREMD, "query($u: ID!) { konten(unternehmenId: $u) { nummer } }", { u: u1 });
+    expect(versuch.json().errors[0].extensions.code).toBe("keine_berechtigung");
+  });
+
+  it("liest Buchung mit Zeilen und Protokoll, Saldo und Liste", async () => {
+    const b = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { ...buchung("80.00"), buchen: true } });
+    expect(b.statusCode).toBe(201);
+    const id = b.json().id;
+    const r = await gql(
+      SCHLUESSEL_ENTWURF,
+      `query($id: ID!, $u: ID!) {
+        buchung(id: $id) { status belegnummer zeilen { kontoNummer seite betrag } protokoll { aktion weg absender { typ name } } }
+        saldo(unternehmenId: $u, kontonummer: "1000") { konto { nummer bezeichnung } saldo }
+        buchungen(unternehmenId: $u, status: gebucht) { eintraege { id } }
+      }`,
+      { id, u: u1 },
+    );
+    const d = r.json().data;
+    expect(r.json().errors).toBeUndefined();
+    expect(d.buchung.status).toBe("gebucht");
+    expect(d.buchung.zeilen).toHaveLength(2);
+    expect(d.buchung.protokoll.length).toBeGreaterThan(0);
+    expect(d.saldo.konto.nummer).toBe("1000");
+    expect(d.buchungen.eintraege.map((e: { id: string }) => e.id)).toContain(id);
+  });
+
+  it("Mutationen gibt es nicht", async () => {
+    const r = await gql(SCHLUESSEL_DIREKT, "mutation { x }");
+    expect(r.json().errors?.length).toBeGreaterThan(0);
+  });
+});
