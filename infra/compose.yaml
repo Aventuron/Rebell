@@ -103,7 +103,8 @@ services:
       ARCHIV_S3_GEHEIMNIS: ${S3_SECRET_KEY}
       ARCHIV_SPERRE_TAGE: ${ARCHIV_SPERRE_TAGE_TEST:-}
       ARCHIV_SIEGEL_SCHLUESSEL: ${ARCHIV_SIEGEL_SCHLUESSEL_TEST:-}
-    networks: [test]
+    # test ist abgeschottet (internal); fuer den Belegspeicher (S3) und die Anthropic-API braucht die App einen Ausgang
+    networks: [test, ausgang]
 
   web-test:
     build: { context: .., target: web }
@@ -205,6 +206,8 @@ networks:
   test: { internal: true }
   beta: { internal: true }
   monitoring: {}
+  # Nur ausgehende Verbindungen der App (Objektspeicher, Anthropic); keine Ports veroeffentlicht
+  ausgang: {}
 
 volumes:
   caddy-data: {}
