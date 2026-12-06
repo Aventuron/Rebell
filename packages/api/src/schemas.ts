@@ -1,0 +1,137 @@
+/**
+ * JSON-Schemas der REST-API v1. Sie sind die Quelle der OpenAPI-Beschreibung (/v1/openapi.json)
+ * und prüfen jede Eingabe. Beträge sind Zeichenketten mit zwei Nachkommastellen, nie Gleitkommazahlen.
+ */
+export const Uuid = { type: "string", format: "uuid" } as const;
+export const Datum = { type: "string", format: "date", description: "JJJJ-MM-TT" } as const;
+export const Betrag = {
+  type: "string",
+  pattern: "^\\d{1,17}\\.\\d{2}$",
+  description: "Betrag mit genau zwei Nachkommastellen, als Zeichenkette (z. B. \"1234.50\")",
+  examples: ["1234.50"],
+} as const;
+
+export const Problem = {
+  $id: "Problem",
+  type: "object",
+  description: "Fehler nach RFC 9457 (Problem Details) mit fachlichem Code",
+  properties: {
+    type: { type: "string" },
+    title: { type: "string" },
+    status: { type: "integer" },
+    code: { type: "string", examples: ["soll_ungleich_haben", "periode_abgeschlossen"] },
+    detail: { type: "string" },
+  },
+  required: ["type", "title", "status", "code"],
+} as const;
+
+export const Zeile = {
+  $id: "Buchungszeile",
+  type: "object",
+  additionalProperties: false,
+  required: ["kontoId", "seite", "betrag"],
+  properties: {
+    kontoId: Uuid,
+    seite: { type: "string", enum: ["S", "H"], description: "S = Soll, H = Haben" },
+    betrag: Betrag,
+    mwstCodeId: { ...Uuid, nullable: true },
+    mwstBetrag: { ...Betrag, nullable: true },
+    text: { type: "string", maxLength: 500, nullable: true },
+  },
+} as const;
+
+export const BuchungEingabe = {
+  $id: "BuchungEingabe",
+  type: "object",
+  additionalProperties: false,
+  required: ["datum", "zeilen"],
+  properties: {
+    datum: Datum,
+    text: { type: "string", maxLength: 500 },
+    zeilen: { type: "array", minItems: 1, maxItems: 500, items: { $ref: "Buchungszeile#" } },
+    buchen: {
+      type: "boolean",
+      default: false,
+      description: "true bucht sofort (nur wenn der Zugang direkt buchen darf); sonst entsteht ein Entwurf",
+    },
+  },
+} as const;
+
+export const EntwurfAenderung = {
+  $id: "EntwurfAenderung",
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    datum: Datum,
+    text: { type: "string", maxLength: 500 },
+    zeilen: { type: "array", minItems: 1, maxItems: 500, items: { $ref: "Buchungszeile#" } },
+  },
+} as const;
+
+export const Buchung = {
+  $id: "Buchung",
+  type: "object",
+  properties: {
+    id: Uuid,
+    unternehmenId: Uuid,
+    datum: Datum,
+    belegnummer: { type: "string", nullable: true, description: "Lückenlos pro Unternehmen, vergeben beim Buchen" },
+    text: { type: "string" },
+    status: { type: "string", enum: ["entwurf", "gebucht", "storniert"] },
+    stornoVon: { ...Uuid, nullable: true },
+    storniertDurch: { ...Uuid, nullable: true },
+    quelle: { type: "string" },
+    erfasstVon: { type: "string" },
+    erfasstAm: { type: "string", format: "date-time" },
+    gebuchtVon: { type: "string", nullable: true },
+    gebuchtAm: { type: "string", format: "date-time", nullable: true },
+    zeilen: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          zeile: { type: "integer" },
+          kontoId: Uuid,
+          kontoNummer: { type: "string" },
+          seite: { type: "string", enum: ["S", "H"] },
+          betrag: Betrag,
+          mwstCodeId: { ...Uuid, nullable: true },
+          mwstBetrag: { ...Betrag, nullable: true },
+          text: { type: "string", nullable: true },
+        },
+      },
+    },
+  },
+} as const;
+
+export const Storno = {
+  $id: "StornoEingabe",
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    datum: { ...Datum, description: "Standard: Datum der Originalbuchung. Ist deren Periode abgeschlossen, ein Datum in einer offenen Periode." },
+    text: { type: "string", maxLength: 500 },
+  },
+} as const;
+
+export const UnternehmenEingabe = {
+  $id: "UnternehmenEingabe",
+  type: "object",
+  additionalProperties: false,
+  required: ["name", "rechtsform", "kontenplan"],
+  properties: {
+    name: { type: "string", minLength: 1, maxLength: 200 },
+    rechtsform: { type: "string", enum: ["einzelfirma", "gmbh", "ag"] },
+    kontenplan: {
+      type: "string",
+      enum: ["vollstaendig", "schlank"],
+      description: "Vorlage aus dem KMU-Kontenrahmen; danach frei anpassbar",
+    },
+    mwstMethode: { type: "string", enum: ["keine", "effektiv", "saldo"], default: "keine" },
+    uid: { type: "string", pattern: "^CHE-\\d{3}\\.\\d{3}\\.\\d{3}$" },
+    mwstNummer: { type: "string" },
+    gjBeginnMonat: { type: "integer", minimum: 1, maximum: 12 },
+  },
+} as const;
+
+export const ALLE = [Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe];
