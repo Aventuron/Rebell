@@ -3,4 +3,4 @@
 creation_rules:
   - path_regex: secrets/.*\.sops$
     age: >-
-      AGE_PUBLIC_KEY_SERVER
+      age15g3shdt59pa38f40mzmf3exgj4z0pefsqd0hp0vp2gflle4zjpxqzg3g6n
