@@ -150,6 +150,23 @@ describe("F5 OAuth für MCP-Clients", () => {
     expect(JSON.parse(text).map((u: { id: string }) => u.id)).toEqual([unternehmenId]);
   });
 
+  it("Eingeladene Benutzerin legt das Konto direkt im OAuth-Ablauf an und kommt zur Zustimmung", async () => {
+    await t.admin.query("select * from rebell.mandant_eroeffnen('Neu', 'Neu GmbH', 'gmbh', 'Neu', 'neu@oauth.test')");
+    const reg = await app.inject({ method: "POST", url: "/v1/auth/oauth2/register", payload: { client_name: "Claude", redirect_uris: [REDIRECT], token_endpoint_auth_method: "none" } });
+    const verifier = b64url(randomBytes(32));
+    const q = new URLSearchParams({
+      response_type: "code", client_id: reg.json().client_id, redirect_uri: REDIRECT, scope: "openid rebell:lesen", state: "s",
+      code_challenge: b64url(createHash("sha256").update(verifier).digest()), code_challenge_method: "S256", resource: `${BASIS}/mcp`,
+    });
+    const auth = await app.inject({ method: "GET", url: `/v1/auth/oauth2/authorize?${q}` });
+    const oauthQuery = new URL(auth.headers.location as string, BASIS).search.slice(1);
+    const fremd = await app.inject({ method: "POST", url: "/v1/auth/sign-up/email", headers: { accept: "application/json" }, payload: { name: "X", email: "fremd2@oauth.test", password: PASSWORT, oauth_query: oauthQuery } });
+    expect(fremd.statusCode).toBeGreaterThanOrEqual(400);
+    const neu = await app.inject({ method: "POST", url: "/v1/auth/sign-up/email", headers: { accept: "application/json" }, payload: { name: "Neu", email: "neu@oauth.test", password: PASSWORT, oauth_query: oauthQuery } });
+    expect(neu.statusCode, neu.body).toBe(200);
+    expect(new URL(neu.json().url, BASIS).pathname).toBe("/zustimmen");
+  });
+
   it("ein ungültiges Token wird abgewiesen", async () => {
     const r = await app.inject({ method: "POST", url: "/mcp", headers: { authorization: "Bearer erfunden.token.wert", "content-type": "application/json" }, payload: {} });
     expect(r.statusCode).toBe(401);
