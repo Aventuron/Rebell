@@ -18,7 +18,9 @@ export async function testDatenbank(): Promise<TestDb> {
   const server = new pg.Client({ connectionString: ADMIN_URL });
   await server.connect();
   await server.query(`create database ${name}`);
+  // Advisory-Lock: mehrere Testpakete laufen parallel und legen die Rollen sonst gleichzeitig an
   await server.query(`do $$ begin
+      perform pg_advisory_xact_lock(4711);
       if not exists (select 1 from pg_roles where rolname = 'rebell_app') then create role rebell_app nologin nobypassrls; end if;
       if not exists (select 1 from pg_roles where rolname = 'rebell_api') then
         create role rebell_api login nobypassrls password '${API_PASSWORT}' in role rebell_app; end if;
