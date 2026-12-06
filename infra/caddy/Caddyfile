@@ -12,8 +12,8 @@
 
 test.{$DOMAIN} {
 	import sicherheit
-	# Bis Sprint 1 nur ein Platzhalter; danach reverse_proxy api-test:3000 usw.
-	respond "Rebell Test: Umgebung bereit" 200
+	# API, Anmeldung (/v1/auth, /anmelden, /zustimmen), MCP (/mcp) und OAuth-Metadaten (/.well-known)
+	reverse_proxy api-test:3000
 }
 
 beta.{$DOMAIN} {

@@ -80,8 +80,21 @@ services:
       - pg-beta-data:/var/lib/postgresql
     networks: [beta, monitoring]
 
-  # Die App-Container (api, web, admin, mcp) kommen ab Sprint 1 hinzu,
-  # je einer pro Umgebung im Netz test bzw. beta.
+  # ---------- App Test: REST-API, Anmeldung und MCP (ein Container) ----------
+  # web und admin folgen; beta erst mit Beta 2.
+  api-test:
+    build: ..
+    image: rebell/api:test
+    restart: unless-stopped
+    depends_on:
+      pg-test: { condition: service_healthy }
+    environment:
+      DATABASE_ADMIN_URL: postgres://rebell:${PG_TEST_PASSWORD}@pg-test:5432/rebell
+      REBELL_API_PASSWORT: ${PG_TEST_API_PASSWORD}
+      DATABASE_URL: postgres://rebell_api:${PG_TEST_API_PASSWORD}@pg-test:5432/rebell
+      BASIS_URL: https://test.${DOMAIN}
+      AUTH_SECRET: ${AUTH_SECRET_TEST}
+    networks: [test]
 
   # ---------- Monitoring ----------
   prometheus:
