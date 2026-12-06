@@ -16,7 +16,8 @@ else
   echo "Hinweis: SMTP noch nicht gesetzt, Alertmanager laeuft vorerst ohne Versand"
   printf 'route:\n  receiver: betrieb\nreceivers:\n  - name: betrieb\n' > monitoring/alertmanager/alertmanager.generated.yml
 fi
-chmod 600 monitoring/alertmanager/alertmanager.generated.yml
+# Lesbar fuer den Alertmanager-Container (Benutzer nobody); auf dem Server gibt es nur den Betriebsbenutzer
+chmod 644 monitoring/alertmanager/alertmanager.generated.yml
 
 echo "== Container bauen und starten"
 docker compose build --pull
