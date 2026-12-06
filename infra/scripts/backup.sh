@@ -12,7 +12,7 @@ METRIKEN=/var/lib/rebell/metrics
 
 # Kennzeichen schreiben, damit der Wiederherstellungstest den Stand pruefen kann
 TOKEN="$(date -u +%Y%m%dT%H%M%SZ)-$RANDOM"
-docker compose exec -T -u postgres "$SVC" psql -v ON_ERROR_STOP=1 -d rebell \
+docker compose exec -T -u postgres "$SVC" psql -v ON_ERROR_STOP=1 -U rebell -d rebell \
   -c "INSERT INTO ops.restore_marker(token) VALUES ('${TOKEN}')"
 
 docker compose exec -T -u postgres "$SVC" pgbackrest backup --type="$TYP"

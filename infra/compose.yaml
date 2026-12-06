@@ -44,6 +44,8 @@ services:
       MONITORING_PASSWORD: ${PG_MONITORING_PASSWORD}
       PGBACKREST_STANZA: test
       PGBACKREST_PG1_PATH: /var/lib/postgresql/18/docker
+      PGBACKREST_PG1_USER: rebell
+      PGBACKREST_PG1_DATABASE: rebell
       PGBACKREST_REPO1_PATH: /rebell/test
       PGBACKREST_REPO1_S3_BUCKET: ${S3_BUCKET}
       PGBACKREST_REPO1_S3_ENDPOINT: ${S3_ENDPOINT}
@@ -65,6 +67,8 @@ services:
       MONITORING_PASSWORD: ${PG_MONITORING_PASSWORD}
       PGBACKREST_STANZA: beta
       PGBACKREST_PG1_PATH: /var/lib/postgresql/18/docker
+      PGBACKREST_PG1_USER: rebell
+      PGBACKREST_PG1_DATABASE: rebell
       PGBACKREST_REPO1_PATH: /rebell/beta
       PGBACKREST_REPO1_S3_BUCKET: ${S3_BUCKET}
       PGBACKREST_REPO1_S3_ENDPOINT: ${S3_ENDPOINT}
@@ -106,7 +110,7 @@ services:
     networks: [monitoring]
 
   grafana:
-    image: grafana/grafana-oss:12
+    image: grafana/grafana:12.4.0
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}

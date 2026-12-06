@@ -22,9 +22,9 @@ aufraeumen
 # Erwartetes Kennzeichen: juengste Zeile in der laufenden Datenbank, die vor
 # der letzten Sicherung geschrieben wurde. Wir erzwingen dazu ein WAL-Switch,
 # damit auch Zeilen nach der letzten Sicherung archiviert sind.
-ERWARTET="$(docker compose exec -T -u postgres "$SVC" psql -At -d rebell \
+ERWARTET="$(docker compose exec -T -u postgres "$SVC" psql -At -U rebell -d rebell \
   -c "SELECT token FROM ops.restore_marker ORDER BY id DESC LIMIT 1")"
-docker compose exec -T -u postgres "$SVC" psql -At -d rebell -c "SELECT pg_switch_wal()" >/dev/null
+docker compose exec -T -u postgres "$SVC" psql -At -U rebell -d rebell -c "SELECT pg_switch_wal()" >/dev/null
 sleep 90   # archive_timeout + asynchrones Hochladen abwarten
 
 START=$(date +%s)
@@ -50,13 +50,13 @@ docker run -d --name "$NAME" -v "$VOL":/var/lib/postgresql --network none \
 
 for _ in $(seq 1 60); do
   docker exec "$NAME" pg_isready -U rebell -d rebell >/dev/null 2>&1 && \
-  [ "$(docker exec -u postgres "$NAME" psql -At -d rebell -c 'SELECT pg_is_in_recovery()')" = f ] && break
+  [ "$(docker exec -u postgres "$NAME" psql -At -U rebell -d rebell -c 'SELECT pg_is_in_recovery()')" = f ] && break
   sleep 2
 done
 
-GEFUNDEN="$(docker exec -u postgres "$NAME" psql -At -d rebell \
+GEFUNDEN="$(docker exec -u postgres "$NAME" psql -At -U rebell -d rebell \
   -c "SELECT count(*) FROM ops.restore_marker WHERE token = '${ERWARTET}'")"
-TABELLEN="$(docker exec -u postgres "$NAME" psql -At -d rebell \
+TABELLEN="$(docker exec -u postgres "$NAME" psql -At -U rebell -d rebell \
   -c "SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema')")"
 DAUER=$(( $(date +%s) - START ))
 
