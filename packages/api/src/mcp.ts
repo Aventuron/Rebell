@@ -4,6 +4,7 @@ import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { verifyBearerToken } from "better-auth/oauth2";
+import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
 import { INTERN } from "./app.js";
 import type { Auth } from "./auth.js";
 
@@ -165,6 +166,22 @@ export async function mcpAnbinden(app: FastifyInstance, opt: McpOptionen): Promi
     scopes_supported: ["rebell:lesen", "rebell:schreiben", "offline_access"],
     bearer_methods_supported: ["header"],
   }));
+
+  // Metadaten des Anmeldeservers (RFC 8414) am Wurzelpfad, weil Better Auth unter /v1/auth liegt
+  if (opt.auth) {
+    const weiter = async (antwort: Response, reply: import("fastify").FastifyReply) => {
+      reply.status(antwort.status);
+      antwort.headers.forEach((w, n) => reply.header(n, w));
+      return reply.send(Buffer.from(await antwort.arrayBuffer()));
+    };
+    const as = oauthProviderAuthServerMetadata(opt.auth);
+    const oidc = oauthProviderOpenIdConfigMetadata(opt.auth);
+    const anfrage = (url: string) => new Request(`${opt.basisUrl}${url}`);
+    for (const pfad of ["/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/v1/auth"])
+      app.get(pfad, { schema: { hide: true } }, async (req, reply) => weiter(await as(anfrage(req.url)), reply));
+    for (const pfad of ["/.well-known/openid-configuration", "/.well-known/openid-configuration/v1/auth", "/v1/auth/.well-known/openid-configuration"])
+      app.get(pfad, { schema: { hide: true } }, async (req, reply) => weiter(await oidc(anfrage(req.url)), reply));
+  }
 
   app.route({
     method: ["POST", "GET", "DELETE"],

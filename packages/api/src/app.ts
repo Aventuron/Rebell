@@ -148,6 +148,8 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
   // Anmeldung (Better Auth): Passwort, Zwei-Faktor, Sitzungen, OAuth 2.1
   if (opt.auth) {
     const auth = opt.auth;
+    // OAuth-Token-Endpunkt erwartet application/x-www-form-urlencoded: unverändert weiterreichen
+    app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_req, body, done) => done(null, body));
     app.route({
       method: ["GET", "POST"],
       url: "/v1/auth/*",
@@ -157,7 +159,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         const headers = new Headers();
         for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.append(k, Array.isArray(v) ? v.join(", ") : String(v));
         const antwort = await auth.handler(
-          new Request(url, { method: req.method, headers, ...(req.body !== undefined && req.method !== "GET" ? { body: JSON.stringify(req.body) } : {}) }),
+          new Request(url, { method: req.method, headers, ...(req.body !== undefined && req.method !== "GET" ? { body: typeof req.body === "string" ? req.body : JSON.stringify(req.body) } : {}) }),
         );
         reply.status(antwort.status);
         antwort.headers.forEach((wert, name) => {

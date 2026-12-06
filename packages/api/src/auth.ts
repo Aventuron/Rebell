@@ -38,7 +38,9 @@ export function authOptionen(e: AuthEinstellungen) {
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         scopes: ["openid", "profile", "email", "offline_access", "rebell:lesen", "rebell:schreiben"],
-        validAudiences: [e.basisUrl, `${e.basisUrl}/mcp`],
+        // geschützte Ressource (RFC 8707): der MCP-Server; Tokens dafür sind JWT mit aud = .../mcp
+        resources: [`${e.basisUrl}/mcp`],
+        clientRegistrationDefaultResources: [`${e.basisUrl}/mcp`],
       }),
     ],
     databaseHooks: {
