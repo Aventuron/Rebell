@@ -99,6 +99,12 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       req.url.startsWith("/v1/auth/")
     )
       return;
+    const intern = req.headers["x-rebell-intern"] === INTERN;
+    const intBenutzer = req.headers["x-rebell-benutzer"];
+    if (intern && typeof intBenutzer === "string") {
+      req.absender = { typ: "benutzer", benutzerId: intBenutzer };
+      return;
+    }
     const auth = req.headers.authorization;
     if (auth?.startsWith("Bearer ")) {
       req.absender = { typ: "api_schluessel", schluessel: auth.slice(7).trim() };

@@ -1,0 +1,193 @@
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type pg from "pg";
+import { z } from "zod";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { verifyBearerToken } from "better-auth/oauth2";
+import { INTERN } from "./app.js";
+import type { Auth } from "./auth.js";
+
+/**
+ * MCP-Server (F5): gleiche Rechte wie die API, weil jedes Werkzeug die REST-API mit dem Zugang
+ * des Aufrufers aufruft. Schreibende Werkzeuge erzeugen standardmässig Entwürfe.
+ * Anmeldung: API-Schlüssel (rbl_…) oder OAuth-2.1-Zugangstoken aus Better Auth.
+ */
+export interface McpOptionen {
+  basisUrl: string;
+  auth?: Auth;
+  pool?: pg.Pool;
+}
+
+type Zugang = { kopf: Record<string, string>; schreiben: boolean };
+
+async function zugangAus(req: FastifyRequest, opt: McpOptionen): Promise<Zugang | null> {
+  const h = req.headers.authorization;
+  if (!h?.startsWith("Bearer ")) return null;
+  const token = h.slice(7).trim();
+  if (token.startsWith("rbl_")) return { kopf: { authorization: `Bearer ${token}` }, schreiben: true };
+  if (!opt.auth || !opt.pool) return null;
+  try {
+    const auth = opt.auth;
+    const payload = await verifyBearerToken(token, {
+      verifyOptions: { issuer: `${opt.basisUrl}/v1/auth`, audience: [`${opt.basisUrl}/mcp`, opt.basisUrl] },
+      jwksFetch: async () => (await auth.api.getJwks()) as never,
+    });
+    const r = await opt.pool.query<{ id: string | null }>("select rebell.benutzer_zu_auth($1) as id", [payload.sub]);
+    const benutzerId = r.rows[0]?.id;
+    if (!benutzerId) return null;
+    const scopes = String(payload.scope ?? "").split(" ");
+    return { kopf: { "x-rebell-benutzer": benutzerId }, schreiben: scopes.includes("rebell:schreiben") };
+  } catch {
+    return null;
+  }
+}
+
+function text(daten: unknown, hinweis?: string) {
+  return { content: [{ type: "text" as const, text: (hinweis ? `${hinweis}\n\n` : "") + JSON.stringify(daten, null, 2) }] };
+}
+
+function fehler(daten: { code?: string; title?: string; detail?: string }) {
+  return { isError: true, content: [{ type: "text" as const, text: `${daten.code ?? "fehler"}: ${daten.title ?? ""}${daten.detail ? ` (${daten.detail})` : ""}` }] };
+}
+
+function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
+  const server = new McpServer({ name: "rebell", version: "0.1.0" });
+  const aufruf = async (method: "GET" | "POST", url: string, payload?: unknown, idem?: string) => {
+    const r = await app.inject({
+      method,
+      url,
+      headers: { ...zugang.kopf, "x-rebell-intern": INTERN, "x-rebell-weg": "mcp", ...(idem ? { "idempotency-key": idem } : {}) },
+      ...(payload !== undefined ? { payload: payload as object } : {}),
+    });
+    return { ok: r.statusCode < 400, daten: r.json() };
+  };
+
+  server.registerTool(
+    "unternehmen_auflisten",
+    {
+      title: "Unternehmen auflisten",
+      description: "Listet die Unternehmen, auf die du Zugriff hast, mit ihrer ID. Die ID brauchen alle anderen Werkzeuge.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const r = await aufruf("GET", "/v1/unternehmen");
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "konto_abfragen",
+    {
+      title: "Konto abfragen",
+      description:
+        "Saldo eines Kontos (Summe Soll, Summe Haben, Saldo in CHF) aus gebuchten Buchungen, optional bis zu einem Datum. " +
+        "Ohne Kontonummer: der ganze Kontenplan.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        kontonummer: z.string().regex(/^\d{3,6}$/).optional().describe("z. B. 1020 für die Bank"),
+        bis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Stichtag JJJJ-MM-TT"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, kontonummer, bis }) => {
+      const r = kontonummer
+        ? await aufruf("GET", `/v1/unternehmen/${unternehmenId}/konten/${kontonummer}/saldo${bis ? `?bis=${bis}` : ""}`)
+        : await aufruf("GET", `/v1/unternehmen/${unternehmenId}/konten`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "buchung_erfassen",
+    {
+      title: "Buchung erfassen",
+      description:
+        "Erfasst eine Buchung als ENTWURF; gebucht wird erst, wenn ein Mensch den Entwurf freigibt (oder der Zugang ausdrücklich direkt buchen darf und buchen=true gesetzt ist). " +
+        "Jede Zeile hat Konto-ID, Seite S (Soll) oder H (Haben) und einen Betrag als Zeichenkette mit zwei Nachkommastellen, z. B. \"120.50\". " +
+        "Summe Soll muss Summe Haben ergeben. Gib einen eindeutigen idempotenzSchluessel mit; derselbe Schlüssel erzeugt nie eine zweite Buchung.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        text: z.string().max(500),
+        zeilen: z
+          .array(
+            z.object({
+              kontoId: z.string().uuid(),
+              seite: z.enum(["S", "H"]),
+              betrag: z.string().regex(/^\d{1,17}\.\d{2}$/),
+            }),
+          )
+          .min(2),
+        idempotenzSchluessel: z.string().min(8).max(200),
+        buchen: z.boolean().optional().describe("Nur wenn der Benutzer es ausdrücklich verlangt und der Zugang es erlaubt"),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/buchungen`, rest, idempotenzSchluessel);
+      return r.ok
+        ? text(r.daten, r.daten.status === "entwurf" ? "Entwurf erfasst. Ein Mensch muss ihn in Rebell freigeben." : "Gebucht.")
+        : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "buchung_stornieren",
+    {
+      title: "Buchung stornieren",
+      description:
+        "Storniert eine gebuchte Buchung durch eine Gegenbuchung. Standarddatum ist das Datum der Originalbuchung; " +
+        "ist diese Periode abgeschlossen, muss ein Datum in einer offenen Periode angegeben werden. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        buchungId: z.string().uuid(),
+        datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ unternehmenId, buchungId, datum, idempotenzSchluessel }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/buchungen/${buchungId}/stornieren`, datum ? { datum } : {}, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Storniert.") : fehler(r.daten);
+    },
+  );
+
+  return server;
+}
+
+export async function mcpAnbinden(app: FastifyInstance, opt: McpOptionen): Promise<void> {
+  // Metadaten für OAuth (RFC 9728): wo sich MCP-Clients anmelden
+  app.get("/.well-known/oauth-protected-resource", { schema: { hide: true } }, async () => ({
+    resource: `${opt.basisUrl}/mcp`,
+    authorization_servers: [`${opt.basisUrl}/v1/auth`],
+    scopes_supported: ["rebell:lesen", "rebell:schreiben", "offline_access"],
+    bearer_methods_supported: ["header"],
+  }));
+
+  app.route({
+    method: ["POST", "GET", "DELETE"],
+    url: "/mcp",
+    schema: { hide: true },
+    handler: async (req, reply) => {
+      const zugang = await zugangAus(req, opt);
+      if (!zugang) {
+        return reply
+          .status(401)
+          .header("www-authenticate", `Bearer resource_metadata="${opt.basisUrl}/.well-known/oauth-protected-resource"`)
+          .send({ fehler: "nicht_angemeldet" });
+      }
+      if (req.method !== "POST") return reply.status(405).header("allow", "POST").send();
+      const server = serverFuer(app, zugang);
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+      reply.hijack();
+      reply.raw.on("close", () => {
+        void transport.close();
+        void server.close();
+      });
+      await server.connect(transport);
+      await transport.handleRequest(req.raw, reply.raw, req.body);
+    },
+  });
+}
