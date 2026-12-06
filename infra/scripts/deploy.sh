@@ -37,6 +37,9 @@ docker compose exec -T -u postgres pg-beta pgbackrest stanza-create
 docker compose exec -T -u postgres pg-test pgbackrest check
 docker compose exec -T -u postgres pg-beta pgbackrest check
 
+echo "== Caddy-Konfiguration neu laden (ohne Unterbruch)"
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+
 echo "== Alertmanager-Konfiguration neu laden (Datei kann sich geaendert haben, Container nicht)"
 curl -fsS -X POST http://127.0.0.1:9093/-/reload
 

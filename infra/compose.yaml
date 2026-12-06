@@ -29,7 +29,8 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Ordner statt Einzeldatei: git ersetzt Dateien beim Auschecken, eine Einzeldatei-Einbindung sähe die alte weiter
+      - ./caddy:/etc/caddy:ro
       - caddy-data:/data
       - caddy-config:/config
     networks: [edge, test, beta]
