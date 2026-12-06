@@ -23,10 +23,16 @@ groups:
           summary: "WAL-Archivierung {{ $labels.umgebung }} schlaegt fehl: fortlaufende Sicherung unterbrochen"
 
       - alert: SicherungZuAlt
-        expr: time() - rebell_backup_last_success_timestamp_seconds > 26 * 3600
+        expr: time() - max by (stanza) (rebell_backup_last_success_timestamp_seconds) > 26 * 3600
         labels: { severity: kritisch }
         annotations:
           summary: "Letzte erfolgreiche Sicherung {{ $labels.stanza }} ist aelter als 26 Stunden"
+
+      - alert: VollsicherungZuAlt
+        expr: time() - max by (stanza) (rebell_backup_last_success_timestamp_seconds{type="full"}) > 8 * 86400
+        labels: { severity: kritisch }
+        annotations:
+          summary: "Letzte Vollsicherung {{ $labels.stanza }} ist aelter als 8 Tage"
 
       - alert: SicherungFehlt
         expr: absent(rebell_backup_last_success_timestamp_seconds)

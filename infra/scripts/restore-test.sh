@@ -45,7 +45,7 @@ PGBR_ENV=(
 docker run --rm -u postgres -v "$VOL":/var/lib/postgresql "${PGBR_ENV[@]}" \
   --entrypoint bash rebell/postgres:18 -c \
   "mkdir -p /var/lib/postgresql/18/docker && chmod 700 /var/lib/postgresql/18/docker && \
-   pgbackrest restore --type=default --target-action=promote --archive-mode=off"
+   pgbackrest restore --type=default --archive-mode=off"
 
 # Wiederhergestellte Instanz ohne Archivierung starten (darf nicht ins Repository schreiben).
 # Sie braucht Netz zum Object Storage, um die WAL-Segmente bis zum letzten Stand nachzuladen.

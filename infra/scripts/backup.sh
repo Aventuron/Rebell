@@ -26,5 +26,5 @@ cat >"$TMP" <<PROM
 rebell_backup_last_success_timestamp_seconds{stanza="${UMGEBUNG}",type="${TYP}"} $(date +%s)
 PROM
 chmod 644 "$TMP"
-mv "$TMP" "$METRIKEN/backup_${UMGEBUNG}.prom"
+mv "$TMP" "$METRIKEN/backup_${UMGEBUNG}_${TYP}.prom"
 echo "Sicherung ${UMGEBUNG} (${TYP}) erfolgreich, Kennzeichen ${TOKEN}"
