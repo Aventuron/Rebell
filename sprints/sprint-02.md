@@ -1,6 +1,6 @@
 # Sprint 2: Journal, Berichte, Archiv
 
-Stand 6.12.2026 · Entwurf, zur Freigabe durch Reto
+Stand 6.12.2026 · von Reto freigegeben (6.12.2026)
 
 ## Eckdaten
 
