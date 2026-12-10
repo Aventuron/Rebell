@@ -13,6 +13,8 @@ import {
   registrierungTokenErneuern,
   superAdminEmails,
   superAdminStand,
+  RECHTSFORMEN,
+  type Rechtsform,
 } from "@rebell/db";
 import { LAENDER } from "./laender.js";
 import type { Post } from "./post.js";
@@ -38,7 +40,7 @@ interface Eingabe {
   email: string;
   passwort: string;
   unternehmen: string;
-  rechtsform: "einzelfirma" | "gmbh" | "ag";
+  rechtsform: Rechtsform;
   strasse: string;
   strasseNr: string;
   plz: string;
@@ -58,7 +60,7 @@ const EINGABE = {
     email: EMAIL,
     passwort: { type: "string", minLength: 12, maxLength: 128 },
     unternehmen: text(200),
-    rechtsform: { type: "string", enum: ["einzelfirma", "gmbh", "ag"] },
+    rechtsform: { type: "string", enum: RECHTSFORMEN },
     strasse: text(200),
     strasseNr: text(20),
     plz: text(12),

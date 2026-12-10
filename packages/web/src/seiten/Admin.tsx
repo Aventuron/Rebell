@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { api, type RegistrierungOffen } from "../api.js";
+import { api, RECHTSFORMEN, type RegistrierungOffen } from "../api.js";
 
 const zeit = (iso: string) => new Date(iso).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" });
-const RECHTSFORM: Record<string, string> = { einzelfirma: "Einzelfirma", gmbh: "GmbH", ag: "AG" };
+const RECHTSFORM: Record<string, string> = Object.fromEntries(RECHTSFORMEN.map((r) => [r.wert, r.name]));
 const landName = (code: string) => new Intl.DisplayNames(["de-CH"], { type: "region" }).of(code) ?? code;
 
 /** Super-Admin-Seite (F11): Registrierungen genehmigen oder ablehnen. Nur für Super-Admins mit Zwei-Faktor. */

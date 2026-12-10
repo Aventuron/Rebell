@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { api, type Unternehmen } from "../api.js";
+import { api, RECHTSFORMEN, type Unternehmen } from "../api.js";
 
 /** Erstes Anmelden nach der Genehmigung (F11): Rechtsform (aus der Registrierung), Kontenplan, MWST und erstes Geschäftsjahr wählen */
 export function Einrichten({ unternehmen }: { unternehmen: Unternehmen }) {
@@ -43,9 +43,11 @@ export function Einrichten({ unternehmen }: { unternehmen: Unternehmen }) {
             <option value="" disabled>
               Bitte wählen …
             </option>
-            <option value="einzelfirma">Einzelfirma</option>
-            <option value="gmbh">GmbH</option>
-            <option value="ag">AG</option>
+            {RECHTSFORMEN.map((r) => (
+              <option key={r.wert} value={r.wert}>
+                {r.name}
+              </option>
+            ))}
           </select>
         </label>
         <label>

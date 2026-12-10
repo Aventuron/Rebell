@@ -24,6 +24,14 @@ export interface Unternehmen {
   land?: string | null;
 }
 
+/** Rechtsformen zur Auswahl; «Andere» behandelt Rebell wie eine GmbH */
+export const RECHTSFORMEN = [
+  { wert: "einzelfirma", name: "Einzelfirma" },
+  { wert: "gmbh", name: "GmbH" },
+  { wert: "ag", name: "AG" },
+  { wert: "andere", name: "Andere" },
+] as const;
+
 export interface RegistrierungEingabe {
   vorname: string;
   name: string;
@@ -235,6 +243,10 @@ export const api = {
   zweiFaktorEinschalten: (password: string) =>
     aufruf<{ totpURI: string; backupCodes: string[] }>("POST", "/v1/auth/two-factor/enable", { password }),
   zweiFaktorAusschalten: (password: string) => aufruf<unknown>("POST", "/v1/auth/two-factor/disable", { password }),
+
+  // Passwort vergessen (Better Auth): Link per E-Mail, dann neues Passwort mit dem Token aus dem Link
+  passwortVergessen: (email: string) => aufruf<unknown>("POST", "/v1/auth/request-password-reset", { email }),
+  passwortNeu: (token: string, newPassword: string) => aufruf<unknown>("POST", "/v1/auth/reset-password", { token, newPassword }),
 
   // Registrieren mit Genehmigung (F11)
   registrieren: (e: RegistrierungEingabe) => aufruf<unknown>("POST", "/v1/registrierungen", e),

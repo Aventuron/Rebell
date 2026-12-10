@@ -82,6 +82,8 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | zu_viele_anfragen (429) | Zu viele Versuche von derselben Adresse in 10 Minuten | Später nochmals versuchen. |
 | post_fehler (503) | Der E-Mail-Versand ist ausgefallen | Später die Bestätigungsmail neu anfordern; die Angaben sind gespeichert. |
 | nicht_eingerichtet (409) | Das Unternehmen hat noch keinen Kontenplan | In der Web-Oberfläche anmelden und das Unternehmen einrichten. |
+| Passwort vergessen, aber es kommt keine E-Mail | Zur Adresse gibt es kein Konto (z. B. Registrierung noch nicht genehmigt), oder die Mail liegt im Spam | Spam-Ordner prüfen; bei offener Registrierung die Genehmigung abwarten. Die Seite verrät absichtlich nicht, ob es ein Konto gibt. |
+| «Der Link ist ungültig, abgelaufen oder wurde schon verwendet» beim neuen Passwort | Link älter als eine Stunde oder schon benutzt | Unter «Passwort vergessen?» einen neuen Link anfordern. |
 | zwei_faktor_noetig (403) | Die Super-Admin-Seite verlangt Zwei-Faktor | Unter «Sicherheit» einschalten. |
 
 Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registriert ist, und kann Registrierungen weder genehmigen noch ablehnen.

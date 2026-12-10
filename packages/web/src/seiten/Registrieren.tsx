@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { api } from "../api.js";
+import { api, RECHTSFORMEN } from "../api.js";
 
 /** Länder nach ISO 3166-1; dieselbe Liste prüft die API. Die Namen kommen aus dem Browser (Deutsch, Schweiz). */
 const CODES =
@@ -108,9 +108,11 @@ export function Registrieren() {
             <option value="" disabled>
               Bitte wählen …
             </option>
-            <option value="einzelfirma">Einzelfirma</option>
-            <option value="gmbh">GmbH</option>
-            <option value="ag">AG</option>
+            {RECHTSFORMEN.map((r) => (
+              <option key={r.wert} value={r.wert}>
+                {r.name}
+              </option>
+            ))}
           </select>
           <div className="paar breit-schmal">
             <div>

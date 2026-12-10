@@ -11,7 +11,7 @@
 Reto will, dass sich neue Kunden selbst bei Rebell registrieren können. Solange Rebell im Aufbau ist, soll ein Super-Admin (vorerst Reto) jede Registrierung genehmigen, bevor das Konto benutzt werden kann.
 
 ## Ergebnis
-- Auf der Anmeldeseite gibt es neu «Registrieren». Die Person gibt ein: Vorname, Name, E-Mail-Adresse, Passwort, Unternehmen, Rechtsform (Einzelfirma, GmbH, AG), Strasse, Strasse Nr., PLZ, Ort, Land.
+- Auf der Anmeldeseite gibt es neu «Registrieren». Die Person gibt ein: Vorname, Name, E-Mail-Adresse, Passwort, Unternehmen, Rechtsform (Einzelfirma, GmbH, AG, Andere), Strasse, Strasse Nr., PLZ, Ort, Land.
 - Die Person bekommt eine E-Mail mit einem Link und bestätigt damit ihre E-Mail-Adresse.
 - Danach erscheint die Registrierung auf der neuen Super-Admin-Seite. Der Super-Admin genehmigt sie oder lehnt sie ab.
 - Mit der Genehmigung entstehen der Mandant und das Unternehmen mit der angegebenen Adresse. Die Person ist dort Inhaberin und kann sich anmelden.
@@ -31,7 +31,7 @@ Reto will, dass sich neue Kunden selbst bei Rebell registrieren können. Solange
 
 ## Grenzen
 - Die Super-Admin-Seite kann in diesem Sprint nur genehmigen und ablehnen. Mandantenliste, Sperren und Weiteres kommen in späteren Sprints.
-- Kein «Passwort vergessen», keine Passkeys, kein neues Aussehen der bestehenden Anmeldemaske.
+- Keine Passkeys, kein neues Aussehen der bestehenden Anmeldemaske.
 - Keine Prüfung des Unternehmens gegen das Handelsregister (UID).
 - Keine Abo-Wahl und keine Zahlung bei der Registrierung.
 - Super-Admins werden nicht über die Oberfläche ernannt, sondern direkt auf dem Server eingetragen.
@@ -46,6 +46,8 @@ Reto will, dass sich neue Kunden selbst bei Rebell registrieren können. Solange
 2. Mit der Genehmigung entsteht sofort ein eigener Mandant mit dem Unternehmen; der Kontenplan (vollständig oder schlank) wird beim ersten Anmelden gewählt.
 6. Ergänzung Reto 10.12.2026: Die Rechtsform wird schon bei der Registrierung abgefragt (Pflichtfeld) und steht auf der Super-Admin-Seite.
 7. Entscheid Reto 10.12.2026: Der Schritt «Einrichten» beim ersten Anmelden bleibt (Kontenplan, MWST, Geschäftsjahr). Die Frage erscheint auf jeder Seite ausser «Sicherheit», bis das Unternehmen eingerichtet ist.
+8. Ergänzung Reto 10.12.2026: «Passwort vergessen». Die Person gibt ihre E-Mail-Adresse an und erhält einen Link (eine Stunde gültig, einmal verwendbar), über den sie ein neues Passwort setzt. Die Seite verrät nicht, ob es zur Adresse ein Konto gibt. Bisherige Sitzungen enden, Zwei-Faktor bleibt eingeschaltet.
+9. Ergänzung Reto 10.12.2026: Rechtsform «Andere» zur Auswahl; sie wird überall wie eine GmbH behandelt (Migration 0011).
 3. Reto ist der erste Super-Admin, mit seinem bestehenden Konto. Er schaltet dafür Zwei-Faktor ein.
 4. Die Mails gehen über das bestehende Brevo-Konto, Absender z. B. noreply@alpaca-consulting.ch.
 5. Löschfrist 30 Tage für abgelehnte und unbestätigte Registrierungen.

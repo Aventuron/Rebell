@@ -9,7 +9,7 @@ export function Rahmen() {
   const sitzung = useQuery({ queryKey: ["sitzung"], queryFn: api.sitzung });
   // Registrieren und der Link aus der Bestätigungsmail brauchen keine Anmeldung (F11)
   const pfad = useLocation({ select: (l) => l.pathname });
-  if (pfad === "/registrieren" || pfad.startsWith("/registrieren/")) return <Outlet />;
+  if (pfad === "/registrieren" || pfad.startsWith("/registrieren/") || pfad === "/passwort-vergessen" || pfad === "/passwort-neu") return <Outlet />;
   if (sitzung.isPending) return <p className="hinweis">Laden …</p>;
   if (sitzung.isError) return <p className="fehler">{sitzung.error.message}</p>;
   if (!sitzung.data) return <Anmelden />;
@@ -160,6 +160,9 @@ function Anmelden() {
       )}
       <p className="fehler" role="alert">
         {fehler}
+      </p>
+      <p className="hinweis">
+        <Link to="/passwort-vergessen">Passwort vergessen?</Link>
       </p>
       <p className="hinweis">
         Noch kein Konto? <Link to="/registrieren">Registrieren</Link>

@@ -40,9 +40,9 @@ await rebell.als({ typ: "benutzer", benutzerId: m.benutzer_id }, "api", async (t
 
 const u = new URL(t.api.options.connectionString);
 const pool = authPool(u.toString());
-const auth = authErstellen({ pool, basisUrl: BASIS, geheimnis: "e2e-geheimnis-".repeat(4), ratenbegrenzung: false });
 // F11: E-Mails werden gesammelt statt versendet; die Tests lesen sie unter /_test/post
 const post = new TestPost();
+const auth = authErstellen({ pool, basisUrl: BASIS, geheimnis: "e2e-geheimnis-".repeat(4), ratenbegrenzung: false, post });
 const archiv = await mkdtemp(path.join(tmpdir(), "rebell-e2e-archiv-"));
 const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), speicher: new DateiSpeicher(archiv), post, registrierungGrenze: 1000 });
 app.get("/_test/post", { schema: { hide: true } }, async () => post.gesendet);

@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { alsFachFehler } from "./rebell.js";
+import type { Rechtsform } from "./vorlagen.js";
 
 /**
  * Registrieren mit Genehmigung (F11). Registrierungen gehören noch zu keinem Mandanten; die App-Rolle erreicht
@@ -11,7 +12,7 @@ export interface RegistrierungEingabe {
   email: string;
   passwortHash: string;
   unternehmen: string;
-  rechtsform: "einzelfirma" | "gmbh" | "ag";
+  rechtsform: Rechtsform;
   strasse: string;
   strasseNr: string;
   plz: string;

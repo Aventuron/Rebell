@@ -12,6 +12,10 @@ Stand Sprint 3 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du ü
 
 Abgelehnte und nie bestätigte Registrierungen löschen wir nach 30 Tagen.
 
+### Passwort vergessen
+
+Klicke auf der Anmeldeseite auf «Passwort vergessen?» und gib deine E-Mail-Adresse an. Du bekommst einen Link, der eine Stunde und nur einmal gilt. Dort setzt du ein neues Passwort mit mindestens 12 Zeichen. Danach bist du auf allen Geräten abgemeldet und meldest dich mit dem neuen Passwort an. Die Zwei-Faktor-Anmeldung bleibt eingeschaltet.
+
 Eine Sitzung gilt 12 Stunden. Zwei-Faktor mit einer Authenticator-App schaltest du in der Web-Oberfläche unter «Sicherheit» ein (Passwort bestätigen, QR-Code scannen, Code eingeben). Bewahre die Ersatzcodes sicher auf.
 
 ## 2. Claude mit Rebell verbinden

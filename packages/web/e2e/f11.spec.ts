@@ -174,3 +174,52 @@ test("AK5: Ablehnen mit Begründung; die Person erhält die Absage", async ({ re
   const danach: { an: string; betreff: string; text: string }[] = await (await request.get("/_test/post")).json();
   expect(danach.find((m) => m.an === "beat@abgelehnt.test" && m.betreff.includes("nicht freigeschaltet"))?.text).toContain("Testfall Ablehnung");
 });
+
+test("Passwort vergessen: Link per E-Mail, neues Passwort setzen, damit anmelden", async ({ request, browser }) => {
+  const NEUES = "ein-ganz-neues-Passwort-2027";
+  const seite = await neueSeite(browser);
+  await seite.goto("/");
+  await seite.getByRole("link", { name: "Passwort vergessen?" }).click();
+  await seite.getByLabel("E-Mail-Adresse").fill(NEU);
+  await seite.getByRole("button", { name: "Link senden" }).click();
+  await expect(seite.getByText("haben wir dir einen Link gesendet")).toBeVisible();
+  let link = "";
+  await expect
+    .poll(async () => {
+      const mails: { an: string; betreff: string; text: string }[] = await (await request.get("/_test/post")).json();
+      const m = mails.filter((x) => x.an === NEU && x.betreff.includes("Neues Passwort")).at(-1);
+      link = m ? /http:\/\/\S+\/passwort-neu#token=[\w-]+/.exec(m.text)![0] : "";
+      return link;
+    })
+    .not.toBe("");
+  await seite.goto(link);
+  await expect(seite.getByRole("heading", { name: "Neues Passwort setzen" })).toBeVisible();
+  expect(seite.url()).not.toContain("token");
+  await seite.getByLabel("Neues Passwort (mindestens 12 Zeichen)").fill(NEUES);
+  await seite.getByLabel("Neues Passwort wiederholen").fill(NEUES);
+  await seite.getByRole("button", { name: "Passwort speichern" }).click();
+  await expect(seite.getByRole("status")).toContainText("Dein neues Passwort ist gespeichert");
+  // der Link gilt nur einmal
+  await seite.goto("/");
+  await seite.goto(link);
+  await seite.getByLabel("Neues Passwort (mindestens 12 Zeichen)").fill("noch-ein-Passwort-2028");
+  await seite.getByLabel("Neues Passwort wiederholen").fill("noch-ein-Passwort-2028");
+  await seite.getByRole("button", { name: "Passwort speichern" }).click();
+  await expect(seite.getByRole("alert")).toContainText("ungültig, abgelaufen oder wurde schon verwendet");
+  // altes Passwort gilt nicht mehr, das neue schon
+  await anmeldenVersuch(seite, NEU);
+  await expect(seite.getByRole("alert")).toContainText("E-Mail-Adresse oder Passwort ist falsch");
+  await seite.getByLabel("Passwort").fill(NEUES);
+  await seite.getByRole("button", { name: "Anmelden" }).click();
+  await expect(seite.getByRole("heading", { name: "Journal" })).toBeVisible();
+  await seite.context().close();
+});
+
+test("Rechtsform «Andere» steht in der Registrierung zur Auswahl", async ({ browser }) => {
+  const seite = await neueSeite(browser);
+  await seite.goto("/registrieren");
+  await expect(seite.getByLabel("Rechtsform").locator("option")).toHaveText([
+    "Bitte wählen …", "Einzelfirma", "GmbH", "AG", "Andere",
+  ]);
+  await seite.context().close();
+});

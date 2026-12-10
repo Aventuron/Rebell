@@ -1,3 +1,4 @@
+import { RECHTSFORMEN } from "@rebell/db";
 /**
  * JSON-Schemas der REST-API v1. Sie sind die Quelle der OpenAPI-Beschreibung (/v1/openapi.json)
  * und prüfen jede Eingabe. Beträge sind Zeichenketten mit zwei Nachkommastellen, nie Gleitkommazahlen.
@@ -131,7 +132,7 @@ export const UnternehmenEingabe = {
   required: ["name", "rechtsform", "kontenplan"],
   properties: {
     name: { type: "string", minLength: 1, maxLength: 200 },
-    rechtsform: { type: "string", enum: ["einzelfirma", "gmbh", "ag"] },
+    rechtsform: { type: "string", enum: RECHTSFORMEN },
     kontenplan: {
       type: "string",
       enum: ["vollstaendig", "schlank"],

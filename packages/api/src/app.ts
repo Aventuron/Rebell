@@ -53,6 +53,8 @@ import {
   uebernahmeAusfuehren,
   uebernahmeVorschau,
   BELEG_HOECHSTENS,
+  RECHTSFORMEN,
+  type Rechtsform,
   type Absender,
   type Kontext,
   type Trx,
@@ -239,7 +241,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     ),
   );
 
-  app.post<U & { Body: { rechtsform: "einzelfirma" | "gmbh" | "ag"; kontenplan: "vollstaendig" | "schlank"; mwstMethode?: "keine" | "effektiv" | "saldo"; geschaeftsjahrBeginn: string } }>(
+  app.post<U & { Body: { rechtsform: Rechtsform; kontenplan: "vollstaendig" | "schlank"; mwstMethode?: "keine" | "effektiv" | "saldo"; geschaeftsjahrBeginn: string } }>(
     "/v1/unternehmen/:unternehmenId/einrichten",
     {
       schema: {
@@ -250,7 +252,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         body: {
           type: "object", additionalProperties: false, required: ["rechtsform", "kontenplan", "geschaeftsjahrBeginn"],
           properties: {
-            rechtsform: { type: "string", enum: ["einzelfirma", "gmbh", "ag"] },
+            rechtsform: { type: "string", enum: RECHTSFORMEN },
             kontenplan: { type: "string", enum: ["vollstaendig", "schlank"] },
             mwstMethode: { type: "string", enum: ["keine", "effektiv", "saldo"] },
             geschaeftsjahrBeginn: Datum,
@@ -266,7 +268,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     },
   );
 
-  app.post<{ Body: { name: string; rechtsform: "einzelfirma" | "gmbh" | "ag"; kontenplan: "vollstaendig" | "schlank"; mwstMethode?: "keine" | "effektiv" | "saldo"; uid?: string; mwstNummer?: string; gjBeginnMonat?: number } }>(
+  app.post<{ Body: { name: string; rechtsform: Rechtsform; kontenplan: "vollstaendig" | "schlank"; mwstMethode?: "keine" | "effektiv" | "saldo"; uid?: string; mwstNummer?: string; gjBeginnMonat?: number } }>(
     "/v1/unternehmen",
     {
       schema: {

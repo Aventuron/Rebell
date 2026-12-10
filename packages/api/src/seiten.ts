@@ -45,6 +45,7 @@ const ANMELDEN = seite(
     <label for="email">E-Mail</label><input id="email" type="email" autocomplete="username" required>
     <label for="pw">Passwort</label><input id="pw" type="password" autocomplete="current-password" required>
     <button>Anmelden</button>
+    <p><a href="/passwort-vergessen">Passwort vergessen?</a></p>
     <p><a href="/registrieren">Noch kein Konto? Registrieren</a></p>
   </form>
   <form id="code" hidden>

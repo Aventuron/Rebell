@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
-import { Rebell, registrierungenAufraeumen } from "@rebell/db";
+import { Rebell, kontenFuer, registrierungenAufraeumen } from "@rebell/db";
 import { testDatenbank, type TestDb } from "@rebell/db/test";
 import { bauen } from "./app.js";
 import { authErstellen, authPool } from "./auth.js";
@@ -311,6 +311,31 @@ describe("F11 Registrieren", () => {
     post.gesendet.length = 0;
     for (let i = 0; i < 5; i++) expect((await registrieren("flut@neu.test")).statusCode).toBe(202);
     expect(post.gesendet.filter((n) => n.an === "flut@neu.test")).toHaveLength(3);
+  });
+
+  it("Rechtsform «Andere» (Reto 10.12.2026): wählbar und überall wie eine GmbH behandelt", async () => {
+    const formen = ["andere"] as const;
+    for (const f of formen) {
+      expect(kontenFuer(f, "schlank")).toEqual(kontenFuer("gmbh", "schlank"));
+      expect(kontenFuer(f, "vollstaendig")).toEqual(kontenFuer("gmbh", "vollstaendig"));
+    }
+    expect(kontenFuer("einzelfirma", "vollstaendig")).not.toEqual(kontenFuer("gmbh", "vollstaendig"));
+    // Registrieren mit «Andere», genehmigen, einrichten: Kontenplan wie bei der GmbH
+    expect((await registrieren("verein@neu.test", { unternehmen: "Turnverein Muster", rechtsform: "andere" })).statusCode).toBe(202);
+    expect((await bestaetigen(tokenAus("verein@neu.test"))).statusCode).toBe(200);
+    const reg = (await offene()).find((r) => r.email === "verein@neu.test")!;
+    expect(reg).toMatchObject({ rechtsform: "andere" });
+    expect((await adminRuf("POST", `/v1/admin/registrierungen/${reg.id}/genehmigen`, adminCookie)).statusCode).toBe(200);
+    const cookie = cookieAus(await anmelden("verein@neu.test"));
+    const u = (await app.inject({ method: "GET", url: "/v1/unternehmen", headers: { cookie } })).json()[0];
+    expect(u).toMatchObject({ rechtsform: "andere", eingerichtet: false });
+    const ein = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u.id}/einrichten`, headers: { cookie, origin: BASIS, "idempotency-key": "einrichten-verein-1" },
+      payload: { rechtsform: "andere", kontenplan: "schlank", geschaeftsjahrBeginn: "2026-01-01" },
+    });
+    expect(ein.statusCode).toBe(204);
+    const konten = (await app.inject({ method: "GET", url: `/v1/unternehmen/${u.id}/konten`, headers: { cookie } })).json() as { nummer: string }[];
+    expect(konten.map((k) => k.nummer).sort()).toEqual(kontenFuer("gmbh", "schlank").map((k) => k.nummer).sort());
   });
 
   it("AK10: Genehmigen nur für Super-Admins mit Sitzung: nicht mit API-Schlüssel, nicht über MCP", async () => {
