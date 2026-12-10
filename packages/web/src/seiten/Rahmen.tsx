@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { api, ApiFehler } from "../api.js";
+import { Einrichten } from "./Einrichten.js";
 
 /** Rahmen: Anmeldung prüfen, Unternehmenswahl und Navigation */
 export function Rahmen() {
@@ -12,12 +13,18 @@ export function Rahmen() {
   if (sitzung.isPending) return <p className="hinweis">Laden …</p>;
   if (sitzung.isError) return <p className="fehler">{sitzung.error.message}</p>;
   if (!sitzung.data) return <Anmelden />;
+  return <Angemeldet name={sitzung.data.user.name} pfad={pfad} />;
+}
+
+function Angemeldet({ name, pfad }: { name: string; pfad: string }) {
+  // Nach der Registrierung zuerst das Unternehmen einrichten (F11), egal auf welcher Seite die Person gerade steht;
+  // nur «Sicherheit» bleibt erreichbar.
+  const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
+  const neu = pfad === "/sicherheit" ? undefined : unternehmen.data?.find((x) => x.eingerichtet === false);
   return (
     <>
-      <Kopf name={sitzung.data.user.name} />
-      <main>
-        <Outlet />
-      </main>
+      <Kopf name={name} />
+      <main>{neu ? <Einrichten unternehmen={neu} /> : <Outlet />}</main>
     </>
   );
 }
@@ -33,6 +40,8 @@ function Kopf({ name }: { name: string }) {
     onSuccess: () => {
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "sitzung" });
       qc.setQueryData(["sitzung"], null);
+      // zurück auf die Startseite, damit die nächste Anmeldung nicht auf der Seite der vorherigen Person landet
+      void navigate({ to: "/" });
     },
   });
   return (
@@ -154,9 +163,6 @@ function Anmelden() {
       </p>
       <p className="hinweis">
         Noch kein Konto? <Link to="/registrieren">Registrieren</Link>
-      </p>
-      <p className="hinweis">
-        Eingeladen, aber noch kein Konto? <a href="/anmelden">Konto anlegen</a>
       </p>
     </main>
   );

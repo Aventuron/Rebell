@@ -46,15 +46,7 @@ const ANMELDEN = seite(
     <label for="pw">Passwort</label><input id="pw" type="password" autocomplete="current-password" required>
     <button>Anmelden</button>
     <p><a href="/registrieren">Noch kein Konto? Registrieren</a></p>
-    <p><a href="#" id="neu">Eingeladen, aber noch kein Konto? Konto anlegen</a></p>
   </form>
-  <form id="konto" hidden>
-    <label for="k-name">Name</label><input id="k-name" autocomplete="name" required>
-    <label for="k-email">E-Mail (wie in der Einladung)</label><input id="k-email" type="email" autocomplete="username" required>
-    <label for="k-pw">Passwort (mindestens 12 Zeichen)</label><input id="k-pw" type="password" autocomplete="new-password" minlength="12" required>
-    <button>Konto anlegen</button>
-  </form>
-  <p id="fertig" hidden>Konto angelegt. Du kannst dieses Fenster schliessen oder dich in deiner Anwendung neu verbinden.</p>
   <form id="code" hidden>
     <label for="totp">Code aus der Authenticator-App</label><input id="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required>
     <button>Bestätigen</button>
@@ -67,17 +59,6 @@ document.getElementById("passwort").addEventListener("submit", async (e) => {
     if (j.twoFactorRedirect) { document.getElementById("passwort").hidden = true; document.getElementById("code").hidden = false; document.getElementById("totp").focus(); return; }
     weiter(j);
   } catch (err) { fehler(err.message); }
-});
-document.getElementById("neu").addEventListener("click", (e) => {
-  e.preventDefault(); document.getElementById("passwort").hidden = true; document.getElementById("konto").hidden = false; document.getElementById("k-name").focus();
-});
-document.getElementById("konto").addEventListener("submit", async (e) => {
-  e.preventDefault(); fehler("");
-  try {
-    const j = await senden("/sign-up/email", { name: document.getElementById("k-name").value, email: document.getElementById("k-email").value, password: document.getElementById("k-pw").value });
-    if (j.url) return weiter(j);
-    document.getElementById("konto").hidden = true; document.getElementById("fertig").hidden = false;
-  } catch (err) { fehler(err.message === "Anmeldung fehlgeschlagen" ? "Konto konnte nicht angelegt werden. Nur eingeladene E-Mail-Adressen sind möglich." : err.message); }
 });
 document.getElementById("code").addEventListener("submit", async (e) => {
   e.preventDefault(); fehler("");

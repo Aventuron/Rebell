@@ -12,21 +12,13 @@ Stand Sprint 3 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du ü
 
 Abgelehnte und nie bestätigte Registrierungen löschen wir nach 30 Tagen.
 
-### Eingeladen in ein bestehendes Unternehmen
-
-Wurdest du in ein bestehendes Unternehmen eingeladen, legst du dein Konto ohne Registrierung an. Die Einladung gilt für deine E-Mail-Adresse.
-
-1. Öffne die Anmeldeseite deiner Umgebung, z. B. `https://test.rebell.alpaca-consulting.ch/anmelden`.
-2. Klicke auf «Eingeladen, aber noch kein Konto? Konto anlegen».
-3. Gib Name, die eingeladene E-Mail-Adresse und ein Passwort mit mindestens 12 Zeichen ein.
-
 Eine Sitzung gilt 12 Stunden. Zwei-Faktor mit einer Authenticator-App schaltest du in der Web-Oberfläche unter «Sicherheit» ein (Passwort bestätigen, QR-Code scannen, Code eingeben). Bewahre die Ersatzcodes sicher auf.
 
 ## 2. Claude mit Rebell verbinden
 
 1. In Claude unter Einstellungen → Konnektoren → «Benutzerdefinierten Konnektor hinzufügen».
 2. Name z. B. «Rebell», URL `https://<deine Umgebung>/mcp`. Anmeldemethode OAuth; Client-ID und Secret leer lassen.
-3. Claude öffnet die Rebell-Anmeldung. Melde dich an (oder lege dort dein Konto an) und erlaube den Zugriff.
+3. Claude öffnet die Rebell-Anmeldung. Melde dich an und erlaube den Zugriff.
 4. In einem Chat den Konnektor einschalten und loslegen, z. B. «Zeig mir den Saldo der Bank» oder «Erfasse eine Buchung: Software-Abo 49 CHF, bezahlt über die Bank».
 
 Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die du eine Rolle hast, und kann nur, was deine Rolle erlaubt. Erlaubst du nur «lesen», kann Claude nichts erfassen.

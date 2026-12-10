@@ -123,7 +123,12 @@ test("AK4/AK5/AK6: Super-Admin sieht die Registrierung mit allen Angaben und gen
 });
 
 test("AK5: nach der Genehmigung anmelden, Unternehmen einrichten und im Journal landen", async () => {
-  await anmeldenVersuch(kundin, NEU);
+  // Die Anmeldung geschieht absichtlich nicht auf der Startseite (z. B. nachdem sich vorher jemand anderes abgemeldet hat):
+  // die Frage nach Kontenplan und Geschäftsjahr muss trotzdem kommen.
+  await kundin.goto("/admin");
+  await kundin.getByLabel("E-Mail").fill(NEU);
+  await kundin.getByLabel("Passwort").fill(PASSWORT);
+  await kundin.getByRole("button", { name: "Anmelden" }).click();
   await expect(kundin.getByRole("heading", { name: "Neukundin Treuhand GmbH einrichten" })).toBeVisible();
   await expect(kundin.getByLabel("Rechtsform")).toHaveValue("gmbh");
   await kundin.getByLabel("Kontenplan (KMU)").selectOption("schlank");
