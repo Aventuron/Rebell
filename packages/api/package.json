@@ -29,12 +29,14 @@
     "fastify": "5.12.8",
     "graphql": "17.1.0",
     "mercurius": "16.13.0",
+    "nodemailer": "10.6.6",
     "pdfkit": "0.21.0",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "@types/nodemailer": "8.0.2",
     "@types/pdfkit": "0.17.7",
     "@types/pg": "8.23.1",
     "typescript": "7.0.2",

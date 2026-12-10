@@ -210,6 +210,28 @@ export async function unternehmenAnlegen(trx: Trx, k: Kontext, e: UnternehmenEin
 }
 
 /**
+ * Richtet ein Unternehmen ein, das mit der Genehmigung einer Registrierung entstanden ist (F11):
+ * Rechtsform, Kontenplan (vollständig oder schlank), MWST-Methode und das erste Geschäftsjahr. Nur einmal, nur Inhaber.
+ */
+export async function unternehmenEinrichten(
+  trx: Trx,
+  k: Kontext,
+  unternehmenId: string,
+  e: { rechtsform: Rechtsform; kontenplan: KontenplanVorlage; mwstMethode?: "keine" | "effektiv" | "saldo"; geschaeftsjahrBeginn: string },
+): Promise<void> {
+  istInhaber(k, unternehmenId);
+  const u = await trx.selectFrom("rebell.unternehmen").select("rechtsform").where("id", "=", unternehmenId).forUpdate().executeTakeFirst();
+  if (!u) throw new FachFehler("nicht_gefunden", "Unternehmen");
+  if (u.rechtsform) throw new FachFehler("bereits_eingerichtet");
+  const mwst = e.mwstMethode ?? "keine";
+  const m = /^\d{4}-(\d{2})-01$/.exec(e.geschaeftsjahrBeginn);
+  if (!m) throw new FachFehler("ungueltige_eingabe", "Geschäftsjahr beginnt am Ersten eines Monats");
+  await trx.updateTable("rebell.unternehmen").set({ rechtsform: e.rechtsform, mwst_methode: mwst, gj_beginn_monat: Number(m[1]) }).where("id", "=", unternehmenId).execute();
+  await kontenplanEinrichten(trx, k, unternehmenId, e.rechtsform, e.kontenplan, mwst);
+  await geschaeftsjahrEroeffnen(trx, k, unternehmenId, e.geschaeftsjahrBeginn);
+}
+
+/**
  * Ändert Angaben des Unternehmens (nur Inhaber). Die MWST-Methode lässt sich nur wechseln, solange keine gebuchte
  * Zeile einen MWST-Code trägt; fehlende MWST-Codes der neuen Methode werden ergänzt.
  */
@@ -326,6 +348,7 @@ export async function kontenErgaenzen(trx: Trx, k: Kontext, unternehmenId: strin
   darfSchreiben(k, unternehmenId);
   const u = await trx.selectFrom("rebell.unternehmen").select("rechtsform").where("id", "=", unternehmenId).executeTakeFirst();
   if (!u) throw new FachFehler("nicht_gefunden", "Unternehmen");
+  if (!u.rechtsform) throw new FachFehler("nicht_eingerichtet");
   const vorhanden = new Set(
     (await trx.selectFrom("rebell.konto").select("nummer").where("unternehmen_id", "=", unternehmenId).execute()).map((r) => r.nummer),
   );

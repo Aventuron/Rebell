@@ -1,10 +1,20 @@
 # Rebell: Erste Schritte
 
-Stand Sprint 2 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du über Claude (oder andere KI-Assistenten), über die API oder über die Web-Oberfläche bedienst. Diese Anleitung beschreibt, was heute schon geht.
+Stand Sprint 3 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du über Claude (oder andere KI-Assistenten), über die API oder über die Web-Oberfläche bedienst. Diese Anleitung beschreibt, was heute schon geht.
 
-## 1. Konto anlegen
+## 1. Registrieren
 
-Ein Konto können nur eingeladene Personen anlegen. Die Einladung gilt für deine E-Mail-Adresse.
+1. Öffne die Web-Oberfläche deiner Umgebung, z. B. `https://test.rebell.alpaca-consulting.ch`, und klicke auf «Registrieren».
+2. Gib Vorname, Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen und dein Unternehmen mit Adresse ein.
+3. Du bekommst eine E-Mail mit einem Link. Öffne ihn innert 24 Stunden; damit ist deine E-Mail-Adresse bestätigt. Keine E-Mail erhalten? Schau im Spam-Ordner nach oder lass sie dir auf der Seite nochmals senden.
+4. Wir prüfen deine Registrierung. Sobald sie genehmigt ist, bekommst du eine E-Mail und kannst dich anmelden. Vorher sagt dir die Anmeldeseite, was noch fehlt («E-Mail noch nicht bestätigt» oder «Wartet auf Genehmigung»).
+5. Beim ersten Anmelden wählst du die Rechtsform, den Kontenplan (schlank oder vollständig), die Mehrwertsteuer-Methode und den Beginn des ersten Geschäftsjahrs.
+
+Abgelehnte und nie bestätigte Registrierungen löschen wir nach 30 Tagen.
+
+### Eingeladen in ein bestehendes Unternehmen
+
+Wurdest du in ein bestehendes Unternehmen eingeladen, legst du dein Konto ohne Registrierung an. Die Einladung gilt für deine E-Mail-Adresse.
 
 1. Öffne die Anmeldeseite deiner Umgebung, z. B. `https://test.rebell.alpaca-consulting.ch/anmelden`.
 2. Klicke auf «Eingeladen, aber noch kein Konto? Konto anlegen».

@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
-import { api } from "../api.js";
+import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
+import { api, ApiFehler } from "../api.js";
 
 /** Rahmen: Anmeldung prüfen, Unternehmenswahl und Navigation */
 export function Rahmen() {
   const sitzung = useQuery({ queryKey: ["sitzung"], queryFn: api.sitzung });
+  // Registrieren und der Link aus der Bestätigungsmail brauchen keine Anmeldung (F11)
+  const pfad = useLocation({ select: (l) => l.pathname });
+  if (pfad === "/registrieren" || pfad.startsWith("/registrieren/")) return <Outlet />;
   if (sitzung.isPending) return <p className="hinweis">Laden …</p>;
   if (sitzung.isError) return <p className="fehler">{sitzung.error.message}</p>;
   if (!sitzung.data) return <Anmelden />;
@@ -24,6 +27,7 @@ function Kopf({ name }: { name: string }) {
   const navigate = useNavigate();
   const params = useParams({ strict: false }) as { u?: string };
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
+  const admin = useQuery({ queryKey: ["admin", "ich"], queryFn: api.adminIch });
   const abmelden = useMutation({
     mutationFn: api.abmelden,
     onSuccess: () => {
@@ -41,7 +45,7 @@ function Kopf({ name }: { name: string }) {
           onChange={(e) => e.target.value && void navigate({ to: "/u/$u/journal", params: { u: e.target.value } })}
         >
           <option value="">Unternehmen wählen …</option>
-          {unternehmen.data?.map((x) => (
+          {unternehmen.data?.filter((x) => x.rechtsform).map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}
             </option>
@@ -75,6 +79,7 @@ function Kopf({ name }: { name: string }) {
           </Link>
         )}
         <Link to="/sicherheit">Sicherheit</Link>
+        {admin.data?.superAdmin && <Link to="/admin">Super-Admin</Link>}
       </nav>
       <span className="wer">{name}</span>
       <button type="button" className="zweit" onClick={() => abmelden.mutate()}>
@@ -97,12 +102,18 @@ function Anmelden() {
     const f = new FormData(e.currentTarget);
     setFehler("");
     setLaeuft(true);
+    const email = String(f.get("email"));
+    const pw = String(f.get("passwort"));
     try {
-      const r = await api.anmelden(String(f.get("email")), String(f.get("passwort")));
+      const r = await api.anmelden(email, pw);
       if (r.twoFactorRedirect) setSchritt("code");
       else await fertig();
     } catch (err) {
-      setFehler((err as Error).message);
+      // Registriert, aber noch nicht aktiv? Dann sagen, was fehlt (F11 AK3)
+      const stand = await api.registrierungStand(email, pw).catch(() => null);
+      if (stand?.status === "email_unbestaetigt") setFehler("E-Mail noch nicht bestätigt: Bitte öffne den Link in der E-Mail, die wir dir gesendet haben.");
+      else if (stand?.status === "wartet_auf_genehmigung") setFehler("Wartet auf Genehmigung: Deine Registrierung wird geprüft. Du bekommst eine E-Mail, sobald dein Konto freigeschaltet ist.");
+      else setFehler(err instanceof ApiFehler && err.status === 401 ? "E-Mail-Adresse oder Passwort ist falsch." : (err as Error).message);
     } finally {
       setLaeuft(false);
     }
@@ -140,6 +151,9 @@ function Anmelden() {
       )}
       <p className="fehler" role="alert">
         {fehler}
+      </p>
+      <p className="hinweis">
+        Noch kein Konto? <Link to="/registrieren">Registrieren</Link>
       </p>
       <p className="hinweis">
         Eingeladen, aber noch kein Konto? <a href="/anmelden">Konto anlegen</a>

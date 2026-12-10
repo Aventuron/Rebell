@@ -11,7 +11,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Rebell, geschaeftsjahrEroeffnen, kontenplanEinrichten, kontoEinstellen, kostenstelleAnlegen, schluesselHash } from "@rebell/db";
 import { testDatenbank } from "@rebell/db/test";
-import { bauen, authErstellen, authPool, sitzungAus, mcpAnbinden, seitenAnbinden, DateiSpeicher } from "@rebell/api";
+import { bauen, authErstellen, authPool, sitzungAus, mcpAnbinden, seitenAnbinden, DateiSpeicher, TestPost } from "@rebell/api";
 
 const PORT = Number(process.env.E2E_PORT ?? 4310);
 const BASIS = `http://localhost:${PORT}`;
@@ -40,9 +40,12 @@ await rebell.als({ typ: "benutzer", benutzerId: m.benutzer_id }, "api", async (t
 
 const u = new URL(t.api.options.connectionString);
 const pool = authPool(u.toString());
-const auth = authErstellen({ pool, basisUrl: BASIS, geheimnis: "e2e-geheimnis-".repeat(4) });
+const auth = authErstellen({ pool, basisUrl: BASIS, geheimnis: "e2e-geheimnis-".repeat(4), ratenbegrenzung: false });
+// F11: E-Mails werden gesammelt statt versendet; die Tests lesen sie unter /_test/post
+const post = new TestPost();
 const archiv = await mkdtemp(path.join(tmpdir(), "rebell-e2e-archiv-"));
-const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), speicher: new DateiSpeicher(archiv) });
+const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), speicher: new DateiSpeicher(archiv), post, registrierungGrenze: 1000 });
+app.get("/_test/post", { schema: { hide: true } }, async () => post.gesendet);
 await mcpAnbinden(app, { basisUrl: BASIS, auth, pool });
 seitenAnbinden(app);
 
@@ -65,6 +68,13 @@ app.setNotFoundHandler(async (req, reply) => {
 // Konto von Reto (wie nach der Einladung)
 const konto = await app.inject({ method: "POST", url: "/v1/auth/sign-up/email", payload: { email: EMAIL, password: PASSWORT, name: "Reto Test" } });
 if (konto.statusCode !== 200) throw new Error(`Konto: ${konto.body}`);
+
+// F11: Super-Admin (Betreiber) mit eigenem Mandanten; Zwei-Faktor schaltet der Test in der Oberfläche ein
+const ADMIN = "admin@betreiber.test";
+await t.admin.query("select * from rebell.mandant_eroeffnen('Betreiber', 'Betreiber GmbH', 'gmbh', 'Betreiber', $1)", [ADMIN]);
+const betreiber = await app.inject({ method: "POST", url: "/v1/auth/sign-up/email", payload: { email: ADMIN, password: PASSWORT, name: "Betreiber" } });
+if (betreiber.statusCode !== 200) throw new Error(`Betreiber: ${betreiber.body}`);
+await t.admin.query("select rebell.super_admin_eintragen($1)", [ADMIN]);
 
 await app.listen({ host: "127.0.0.1", port: PORT });
 

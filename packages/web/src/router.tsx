@@ -8,6 +8,8 @@ import { Einstellungen } from "./seiten/Einstellungen.js";
 import { Berichte } from "./seiten/Berichte.js";
 import { Archiv } from "./seiten/Belege.js";
 import { Uebernahme } from "./seiten/Uebernahme.js";
+import { EmailBestaetigen, Registrieren } from "./seiten/Registrieren.js";
+import { Admin } from "./seiten/Admin.js";
 
 const wurzel = createRootRoute({ component: Rahmen });
 
@@ -20,7 +22,11 @@ const archiv = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/archiv",
 const uebernahme = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/uebernahme", component: Uebernahme });
 const sicherheit = createRoute({ getParentRoute: () => wurzel, path: "/sicherheit", component: Sicherheit });
 
-export const router = createRouter({ routeTree: wurzel.addChildren([start, journal, buchung, berichte, archiv, uebernahme, einstellungen, sicherheit]) });
+const registrieren = createRoute({ getParentRoute: () => wurzel, path: "/registrieren", component: Registrieren });
+const emailBestaetigen = createRoute({ getParentRoute: () => wurzel, path: "/registrieren/bestaetigen", component: EmailBestaetigen });
+const admin = createRoute({ getParentRoute: () => wurzel, path: "/admin", component: Admin });
+
+export const router = createRouter({ routeTree: wurzel.addChildren([start, journal, buchung, berichte, archiv, uebernahme, einstellungen, sicherheit, registrieren, emailBestaetigen, admin]) });
 
 declare module "@tanstack/react-router" {
   interface Register {

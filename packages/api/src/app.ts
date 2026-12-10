@@ -20,6 +20,7 @@ import {
   protokollBuchung,
   unternehmenAnlegen,
   unternehmenAendern,
+  unternehmenEinrichten,
   bankverbindungen,
   bankverbindungHinzufuegen,
   kontoEinstellen,
@@ -61,6 +62,8 @@ import { ALLE, Datum, Uuid } from "./schemas.js";
 import type { Auth } from "./auth.js";
 import { graphqlAnbinden } from "./graphql.js";
 import type { Speicher } from "./speicher.js";
+import type { Post } from "./post.js";
+import { registrierungAnbinden } from "./registrierung.js";
 import { alsCsv, alsPdf, bilanzZeilen, erZeilen, saldenlisteZeilen, type Bericht } from "./bericht-export.js";
 
 export interface AppOptionen {
@@ -74,6 +77,10 @@ export interface AppOptionen {
   speicher?: Speicher;
   /** Testumgebung: Sperrfrist in Tagen statt 10 Jahre (Entscheid Reto) */
   archivSperreTage?: number;
+  /** E-Mail-Versand; mit Angabe (und Better Auth) sind Registrierung und Super-Admin-Endpunkte verfügbar (F11) */
+  post?: Post;
+  /** Öffentliche Aufrufe der Registrierung pro Absenderadresse in 10 Minuten */
+  registrierungGrenze?: number;
 }
 
 declare module "fastify" {
@@ -138,7 +145,8 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       !req.url.startsWith("/v1/") ||
       req.url.startsWith("/v1/openapi.json") ||
       req.url.startsWith("/v1/gesundheit") ||
-      req.url.startsWith("/v1/auth/")
+      req.url.startsWith("/v1/auth/") ||
+      /^\/v1\/registrierungen(\/|\?|$)/.test(req.url)
     )
       return;
     const intern = req.headers["x-rebell-intern"] === INTERN;
@@ -216,14 +224,46 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     });
   }
 
+  // Registrieren mit Genehmigung (F11)
+  if (opt.auth && opt.post && herkunft) {
+    registrierungAnbinden(app, { pool: opt.rebell.pool, post: opt.post, basisUrl: herkunft, ...(opt.registrierungGrenze ? { grenze: opt.registrierungGrenze } : {}) }, problem);
+  }
+
   app.get("/v1/gesundheit", { schema: { hide: true } }, async () => ({ status: "ok" }));
   app.get("/v1/openapi.json", { schema: { hide: true } }, async () => app.swagger());
 
   // ---------------- Unternehmen ----------------
   app.get("/v1/unternehmen", { schema: { tags: ["Zugang"], summary: "Unternehmen, für die der Zugang eine Rolle hat", response: fehler(401) } }, (req) =>
     als(req, (trx) =>
-      trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung"]).orderBy("name").execute(),
+      trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land"]).orderBy("name").execute(),
     ),
+  );
+
+  app.post<U & { Body: { rechtsform: "einzelfirma" | "gmbh" | "ag"; kontenplan: "vollstaendig" | "schlank"; mwstMethode?: "keine" | "effektiv" | "saldo"; geschaeftsjahrBeginn: string } }>(
+    "/v1/unternehmen/:unternehmenId/einrichten",
+    {
+      schema: {
+        tags: ["Zugang"],
+        summary: "Unternehmen nach der Registrierung einrichten (nur Inhaber, einmal): Rechtsform, Kontenplan, MWST-Methode, erstes Geschäftsjahr",
+        params: UP,
+        headers: idemKopf,
+        body: {
+          type: "object", additionalProperties: false, required: ["rechtsform", "kontenplan", "geschaeftsjahrBeginn"],
+          properties: {
+            rechtsform: { type: "string", enum: ["einzelfirma", "gmbh", "ag"] },
+            kontenplan: { type: "string", enum: ["vollstaendig", "schlank"] },
+            mwstMethode: { type: "string", enum: ["keine", "effektiv", "saldo"] },
+            geschaeftsjahrBeginn: Datum,
+          },
+        },
+        response: fehler(400, 401, 403, 404, 409),
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      await als(req, (trx, k) => unternehmenEinrichten(trx, k, req.params.unternehmenId, req.body));
+      return reply.status(204).send();
+    },
   );
 
   app.post<{ Body: { name: string; rechtsform: "einzelfirma" | "gmbh" | "ag"; kontenplan: "vollstaendig" | "schlank"; mwstMethode?: "keine" | "effektiv" | "saldo"; uid?: string; mwstNummer?: string; gjBeginnMonat?: number } }>(

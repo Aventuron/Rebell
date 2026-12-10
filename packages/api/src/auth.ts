@@ -15,6 +15,8 @@ export interface AuthEinstellungen {
   pool: pg.Pool;
   basisUrl: string;
   geheimnis: string;
+  /** Nur für Oberflächentests ausschalten: Better Auth bremst sonst die vielen Anmeldungen von derselben Adresse */
+  ratenbegrenzung?: boolean;
 }
 
 export function authOptionen(e: AuthEinstellungen) {
@@ -28,7 +30,7 @@ export function authOptionen(e: AuthEinstellungen) {
     emailAndPassword: { enabled: true, minPasswordLength: 12, autoSignIn: true },
     session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 60 },
     advanced: { database: { generateId: "uuid" }, useSecureCookies: e.basisUrl.startsWith("https://") },
-    rateLimit: { enabled: true, window: 60, max: 30 },
+    rateLimit: { enabled: e.ratenbegrenzung ?? true, window: 60, max: 30 },
     plugins: [
       twoFactor({ issuer: "Rebell" }),
       jwt(),

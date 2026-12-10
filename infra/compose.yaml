@@ -103,6 +103,11 @@ services:
       ARCHIV_S3_GEHEIMNIS: ${S3_SECRET_KEY}
       ARCHIV_SPERRE_TAGE: ${ARCHIV_SPERRE_TAGE_TEST:-}
       ARCHIV_SIEGEL_SCHLUESSEL: ${ARCHIV_SIEGEL_SCHLUESSEL_TEST:-}
+      # F11 Registrierung: E-Mail-Versand ueber dasselbe SMTP-Konto wie die Alarme; ohne Werte ist die Registrierung aus
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_ABSENDER: ${MAIL_ABSENDER_TEST:-${ALERT_FROM:-}}
     # test ist abgeschottet (internal); fuer den Belegspeicher (S3) und die Anthropic-API braucht die App einen Ausgang
     networks: [test, ausgang]
 

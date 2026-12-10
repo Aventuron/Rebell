@@ -18,7 +18,13 @@ export interface Unternehmen {
   id: Generated<string>;
   mandant_id: string;
   name: string;
-  rechtsform: "einzelfirma" | "gmbh" | "ag";
+  /** null, solange das Unternehmen nach der Registrierung noch nicht eingerichtet ist (F11) */
+  rechtsform: "einzelfirma" | "gmbh" | "ag" | null;
+  strasse: string | null;
+  strasse_nr: string | null;
+  plz: string | null;
+  ort: string | null;
+  land: string | null;
   uid: string | null;
   mwst_nummer: string | null;
   waehrung: Standard<string>;
