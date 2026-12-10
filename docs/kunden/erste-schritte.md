@@ -1,14 +1,20 @@
 # Rebell: Erste Schritte
 
-Stand Sprint 2 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du über Claude (oder andere KI-Assistenten), über die API oder über die Web-Oberfläche bedienst. Diese Anleitung beschreibt, was heute schon geht.
+Stand Sprint 3 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du über Claude (oder andere KI-Assistenten), über die API oder über die Web-Oberfläche bedienst. Diese Anleitung beschreibt, was heute schon geht.
 
-## 1. Konto anlegen
+## 1. Registrieren
 
-Ein Konto können nur eingeladene Personen anlegen. Die Einladung gilt für deine E-Mail-Adresse.
+1. Öffne die Web-Oberfläche deiner Umgebung, z. B. `https://test.rebell.alpaca-consulting.ch`, und klicke auf «Registrieren».
+2. Gib Vorname, Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen und dein Unternehmen mit Rechtsform und Adresse ein.
+3. Du bekommst eine E-Mail mit einem Link. Öffne ihn innert 24 Stunden; damit ist deine E-Mail-Adresse bestätigt. Keine E-Mail erhalten? Schau im Spam-Ordner nach oder lass sie dir auf der Seite nochmals senden.
+4. Wir prüfen deine Registrierung. Sobald sie genehmigt ist, bekommst du eine E-Mail und kannst dich anmelden. Vorher sagt dir die Anmeldeseite, was noch fehlt («E-Mail noch nicht bestätigt» oder «Wartet auf Genehmigung»).
+5. Beim ersten Anmelden wählst du den Kontenplan (schlank oder vollständig), die Mehrwertsteuer-Methode und den Beginn des ersten Geschäftsjahrs.
 
-1. Öffne die Anmeldeseite deiner Umgebung, z. B. `https://test.rebell.alpaca-consulting.ch/anmelden`.
-2. Klicke auf «Eingeladen, aber noch kein Konto? Konto anlegen».
-3. Gib Name, die eingeladene E-Mail-Adresse und ein Passwort mit mindestens 12 Zeichen ein.
+Abgelehnte und nie bestätigte Registrierungen löschen wir nach 30 Tagen.
+
+### Passwort vergessen
+
+Klicke auf der Anmeldeseite auf «Passwort vergessen?» und gib deine E-Mail-Adresse an. Du bekommst einen Link, der eine Stunde und nur einmal gilt. Dort setzt du ein neues Passwort mit mindestens 12 Zeichen. Danach bist du auf allen Geräten abgemeldet und meldest dich mit dem neuen Passwort an. Die Zwei-Faktor-Anmeldung bleibt eingeschaltet.
 
 Eine Sitzung gilt 12 Stunden. Zwei-Faktor mit einer Authenticator-App schaltest du in der Web-Oberfläche unter «Sicherheit» ein (Passwort bestätigen, QR-Code scannen, Code eingeben). Bewahre die Ersatzcodes sicher auf.
 
@@ -16,7 +22,7 @@ Eine Sitzung gilt 12 Stunden. Zwei-Faktor mit einer Authenticator-App schaltest 
 
 1. In Claude unter Einstellungen → Konnektoren → «Benutzerdefinierten Konnektor hinzufügen».
 2. Name z. B. «Rebell», URL `https://<deine Umgebung>/mcp`. Anmeldemethode OAuth; Client-ID und Secret leer lassen.
-3. Claude öffnet die Rebell-Anmeldung. Melde dich an (oder lege dort dein Konto an) und erlaube den Zugriff.
+3. Claude öffnet die Rebell-Anmeldung. Melde dich an und erlaube den Zugriff.
 4. In einem Chat den Konnektor einschalten und loslegen, z. B. «Zeig mir den Saldo der Bank» oder «Erfasse eine Buchung: Software-Abo 49 CHF, bezahlt über die Bank».
 
 Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die du eine Rolle hast, und kann nur, was deine Rolle erlaubt. Erlaubst du nur «lesen», kann Claude nichts erfassen.

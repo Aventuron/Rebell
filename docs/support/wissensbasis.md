@@ -70,3 +70,21 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 - Gebuchte Buchungen ändern oder löschen (auch technisch ausgeschlossen).
 - Daten eines Kunden einem anderen zeigen (Row-Level Security in der Datenbank).
 - Passwörter einsehen (nur als Hash gespeichert).
+
+## Registrierung und Anmeldung (F11)
+
+| Meldung oder Frage | Ursache | Lösung |
+| --- | --- | --- |
+| «E-Mail noch nicht bestätigt» bei der Anmeldung | Der Link aus der Bestätigungsmail wurde noch nicht geöffnet | Link öffnen. Mail nicht da: Spam-Ordner prüfen, sonst auf der Seite nach der Registrierung «E-Mail nochmals senden». |
+| «Wartet auf Genehmigung» bei der Anmeldung | E-Mail ist bestätigt, der Betreiber hat noch nicht entschieden | Abwarten; nach dem Entscheid kommt eine E-Mail. |
+| link_ungueltig (410) | Link älter als 24 Stunden, schon verwendet, oder es wurde ein neuerer Link angefordert | War der Link schon geöffnet, ist die Adresse bestätigt. Sonst neu registrieren oder die Mail neu anfordern. |
+| Nach der Registrierung kommt keine Bestätigungsmail, sondern «Für diese E-Mail-Adresse gibt es schon ein Konto» | Die Adresse hat bereits ein Konto oder eine wartende Registrierung | Mit dem bestehenden Konto anmelden. Die Seite selbst verrät das absichtlich nicht. |
+| zu_viele_anfragen (429) | Zu viele Versuche von derselben Adresse in 10 Minuten | Später nochmals versuchen. |
+| post_fehler (503) | Der E-Mail-Versand ist ausgefallen | Später die Bestätigungsmail neu anfordern; die Angaben sind gespeichert. |
+| nicht_eingerichtet (409) | Das Unternehmen hat noch keinen Kontenplan | In der Web-Oberfläche anmelden und das Unternehmen einrichten. |
+| Passwort vergessen, aber es kommt keine E-Mail | Zur Adresse gibt es kein Konto (z. B. Registrierung noch nicht genehmigt), oder die Mail liegt im Spam | Spam-Ordner prüfen; bei offener Registrierung die Genehmigung abwarten. Die Seite verrät absichtlich nicht, ob es ein Konto gibt. |
+| «Der Link ist ungültig, abgelaufen oder wurde schon verwendet» beim neuen Passwort | Link älter als eine Stunde oder schon benutzt | Unter «Passwort vergessen?» einen neuen Link anfordern. |
+| zwei_faktor_noetig (403) | Die Super-Admin-Seite verlangt Zwei-Faktor | Unter «Sicherheit» einschalten. |
+
+Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registriert ist, und kann Registrierungen weder genehmigen noch ablehnen.
+

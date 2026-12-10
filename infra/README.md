@@ -43,6 +43,14 @@ Interne Oberflächen öffnen: `ssh -L 3000:127.0.0.1:3000 -L 3001:127.0.0.1:3001
    ```
 7. Erste Vollsicherung und Wiederherstellungstest von Hand: `scripts/backup.sh beta full && scripts/restore-test.sh beta`.
 
+## Registrierung und Super-Admin (F11)
+
+- Die API versendet E-Mails über `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` (dieselben Werte wie für die Alarme). Absender ist `MAIL_ABSENDER_TEST`, sonst `ALERT_FROM`. Ohne diese Werte ist die Registrierung ausgeschaltet.
+- Super-Admin eintragen (nur hier auf dem Server, nie über die Oberfläche). Das Konto muss schon bestehen und braucht Zwei-Faktor:
+  ```
+  docker compose exec api-test node node_modules/@rebell/db/dist/superadmin-cli.js <email>
+  ```
+
 ## Gate G3
 
 Wiederherstellung aus Backup erfolgreich getestet (`restore-test.sh` für test und beta grün, Dauer protokolliert) und Monitoring meldet (Testalarm kommt per E-Mail an).

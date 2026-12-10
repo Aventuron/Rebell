@@ -1,4 +1,5 @@
 import type { ColumnType, Generated } from "kysely";
+import type { Rechtsform } from "./vorlagen.js";
 
 type Standard<T> = ColumnType<T, T | undefined, T>;
 type Zeitpunkt = ColumnType<Date, Date | string | undefined, Date | string>;
@@ -18,7 +19,15 @@ export interface Unternehmen {
   id: Generated<string>;
   mandant_id: string;
   name: string;
-  rechtsform: "einzelfirma" | "gmbh" | "ag";
+  /** false nach der Genehmigung einer Registrierung, bis Kontenplan und Geschäftsjahr gewählt sind (F11) */
+  eingerichtet: Standard<boolean>;
+  /** null nur bei Unternehmen aus Registrierungen ohne Rechtsform (vor Migration 0010) */
+  rechtsform: Rechtsform | null;
+  strasse: string | null;
+  strasse_nr: string | null;
+  plz: string | null;
+  ort: string | null;
+  land: string | null;
   uid: string | null;
   mwst_nummer: string | null;
   waehrung: Standard<string>;

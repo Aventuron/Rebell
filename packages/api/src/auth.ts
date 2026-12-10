@@ -3,6 +3,7 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { twoFactor, jwt } from "better-auth/plugins";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { APIError } from "better-auth/api";
+import type { Post } from "./post.js";
 
 /**
  * Anmeldung mit Better Auth (Abklärung Sprint 1, feinkonzept/01-Technologie-Stack.md):
@@ -15,6 +16,10 @@ export interface AuthEinstellungen {
   pool: pg.Pool;
   basisUrl: string;
   geheimnis: string;
+  /** Nur für Oberflächentests ausschalten: Better Auth bremst sonst die vielen Anmeldungen von derselben Adresse */
+  ratenbegrenzung?: boolean;
+  /** E-Mail-Versand; mit Angabe gibt es «Passwort vergessen» (Link per E-Mail, eine Stunde gültig, einmal verwendbar) */
+  post?: Post;
 }
 
 export function authOptionen(e: AuthEinstellungen) {
@@ -25,10 +30,34 @@ export function authOptionen(e: AuthEinstellungen) {
     secret: e.geheimnis,
     database: e.pool,
     telemetry: { enabled: false },
-    emailAndPassword: { enabled: true, minPasswordLength: 12, autoSignIn: true },
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 12,
+      autoSignIn: true,
+      ...(e.post
+        ? {
+            // Passwort vergessen: Der Link führt auf die Oberfläche; das Token steht im Fragment und damit in keinem Serverprotokoll.
+            // Better Auth antwortet gleich, ob es die Adresse gibt oder nicht, und speichert das neue Passwort nur als Hash.
+            sendResetPassword: async ({ user, token }: { user: { email: string; name: string }; token: string }) => {
+              await e.post!.senden({
+                an: user.email,
+                betreff: "Rebell: Neues Passwort setzen",
+                text:
+                  `Hallo ${user.name}\n\nDu hast für dein Konto bei Rebell ein neues Passwort verlangt. Über diesen Link setzt du es:\n\n` +
+                  `${e.basisUrl}/passwort-neu#token=${token}\n\n` +
+                  "Der Link gilt eine Stunde und nur einmal. Die Zwei-Faktor-Anmeldung bleibt eingeschaltet, falls du sie nutzt.\n\n" +
+                  "Hast du kein neues Passwort verlangt? Dann kannst du diese Nachricht ignorieren; dein Passwort bleibt, wie es ist.\n\nFreundliche Grüsse\nRebell",
+              });
+            },
+            resetPasswordTokenExpiresIn: 60 * 60,
+            // nach dem Zurücksetzen gelten alle bisherigen Sitzungen nicht mehr
+            revokeSessionsOnPasswordReset: true,
+          }
+        : {}),
+    },
     session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 60 },
     advanced: { database: { generateId: "uuid" }, useSecureCookies: e.basisUrl.startsWith("https://") },
-    rateLimit: { enabled: true, window: 60, max: 30 },
+    rateLimit: { enabled: e.ratenbegrenzung ?? true, window: 60, max: 30 },
     plugins: [
       twoFactor({ issuer: "Rebell" }),
       jwt(),

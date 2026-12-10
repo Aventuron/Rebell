@@ -12,10 +12,48 @@ export interface Unternehmen {
   name: string;
   uid?: string | null;
   mwst_nummer?: string | null;
-  rechtsform: string;
+  rechtsform: string | null;
+  /** false: nach der Registrierung noch nicht eingerichtet (F11) */
+  eingerichtet?: boolean;
   mwst_methode: string;
   waehrung: string;
+  strasse?: string | null;
+  strasse_nr?: string | null;
+  plz?: string | null;
+  ort?: string | null;
+  land?: string | null;
 }
+
+/** Rechtsformen zur Auswahl; «Andere» behandelt Rebell wie eine GmbH */
+export const RECHTSFORMEN = [
+  { wert: "einzelfirma", name: "Einzelfirma" },
+  { wert: "gmbh", name: "GmbH" },
+  { wert: "ag", name: "AG" },
+  { wert: "andere", name: "Andere" },
+] as const;
+
+export interface RegistrierungEingabe {
+  vorname: string;
+  name: string;
+  email: string;
+  passwort: string;
+  unternehmen: string;
+  rechtsform: string;
+  strasse: string;
+  strasseNr: string;
+  plz: string;
+  ort: string;
+  land: string;
+}
+
+export interface RegistrierungOffen extends Omit<RegistrierungEingabe, "passwort" | "rechtsform"> {
+  rechtsform: string | null;
+  id: string;
+  erstelltAm: string;
+  bestaetigtAm: string;
+}
+
+export type RegistrierungStand = "email_unbestaetigt" | "wartet_auf_genehmigung";
 
 export interface Konto {
   id: string;
@@ -205,6 +243,24 @@ export const api = {
   zweiFaktorEinschalten: (password: string) =>
     aufruf<{ totpURI: string; backupCodes: string[] }>("POST", "/v1/auth/two-factor/enable", { password }),
   zweiFaktorAusschalten: (password: string) => aufruf<unknown>("POST", "/v1/auth/two-factor/disable", { password }),
+
+  // Passwort vergessen (Better Auth): Link per E-Mail, dann neues Passwort mit dem Token aus dem Link
+  passwortVergessen: (email: string) => aufruf<unknown>("POST", "/v1/auth/request-password-reset", { email }),
+  passwortNeu: (token: string, newPassword: string) => aufruf<unknown>("POST", "/v1/auth/reset-password", { token, newPassword }),
+
+  // Registrieren mit Genehmigung (F11)
+  registrieren: (e: RegistrierungEingabe) => aufruf<unknown>("POST", "/v1/registrierungen", e),
+  emailBestaetigen: (token: string) => aufruf<unknown>("POST", "/v1/registrierungen/bestaetigen", { token }),
+  bestaetigungNeu: (email: string) => aufruf<unknown>("POST", "/v1/registrierungen/bestaetigung-neu", { email }),
+  registrierungStand: (email: string, passwort: string) =>
+    aufruf<{ status: RegistrierungStand }>("POST", "/v1/registrierungen/stand", { email, passwort }),
+  adminIch: () => aufruf<{ superAdmin: boolean; zweiFaktor: boolean }>("GET", "/v1/admin/ich"),
+  adminRegistrierungen: () => aufruf<RegistrierungOffen[]>("GET", "/v1/admin/registrierungen"),
+  registrierungGenehmigen: (id: string) => aufruf<unknown>("POST", `/v1/admin/registrierungen/${encodeURIComponent(id)}/genehmigen`, {}),
+  registrierungAblehnen: (id: string, begruendung: string) =>
+    aufruf<unknown>("POST", `/v1/admin/registrierungen/${encodeURIComponent(id)}/ablehnen`, begruendung.trim() ? { begruendung: begruendung.trim() } : {}),
+  unternehmenEinrichten: (uid: string, b: { rechtsform: string; kontenplan: string; mwstMethode: string; geschaeftsjahrBeginn: string }) =>
+    aufruf<void>("POST", `${u(uid)}/einrichten`, b, true),
 
   // REST /v1
   unternehmen: () => aufruf<Unternehmen[]>("GET", "/v1/unternehmen"),

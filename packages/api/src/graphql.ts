@@ -24,7 +24,7 @@ const schema = /* GraphQL */ `
   enum Status { entwurf gebucht storniert }
   enum Seite { S H }
 
-  type Unternehmen { id: ID! name: String! rechtsform: String! mwstMethode: String! waehrung: String! }
+  type Unternehmen { id: ID! name: String! rechtsform: String mwstMethode: String! waehrung: String! }
   type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String kostenstellePflicht: Boolean! mwstPflicht: Boolean! }
   type Kostenstelle { id: ID! nummer: String! bezeichnung: String! aktiv: Boolean! }
   type Geschaeftspartner {

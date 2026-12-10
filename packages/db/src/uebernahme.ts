@@ -33,6 +33,8 @@ export interface UebernahmeVorschau {
 async function ziele(trx: Trx, unternehmenId: string): Promise<{ ziele: ZielKonto[]; vorhanden: Map<string, string> }> {
   const u = await trx.selectFrom("rebell.unternehmen").select("rechtsform").where("id", "=", unternehmenId).executeTakeFirst();
   if (!u) throw new FachFehler("nicht_gefunden", "Unternehmen");
+  if (!u.rechtsform) throw new FachFehler("nicht_eingerichtet");
+  const rechtsform = u.rechtsform;
   const konten = await trx
     .selectFrom("rebell.konto")
     .select(["id", "nummer", "bezeichnung", "art", "gruppe", "sammelkonto"])
@@ -47,7 +49,7 @@ async function ziele(trx: Trx, unternehmenId: string): Promise<{ ziele: ZielKont
     sammelkonto: kt.sammelkonto,
     vorhanden: true,
   }));
-  for (const kt of kontenFuer(u.rechtsform, "vollstaendig")) {
+  for (const kt of kontenFuer(rechtsform, "vollstaendig")) {
     if (!vorhanden.has(kt.nummer)) liste.push({ ...kt, vorhanden: false });
   }
   return { ziele: liste, vorhanden };

@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { MwstArt } from "./schema.js";
 
-export type Rechtsform = "einzelfirma" | "gmbh" | "ag";
+/** «andere» wird wie eine GmbH behandelt (Entscheid Reto 10.12.2026). */
+export const RECHTSFORMEN = ["einzelfirma", "gmbh", "ag", "andere"] as const;
+export type Rechtsform = (typeof RECHTSFORMEN)[number];
 export type KontenplanVorlage = "vollstaendig" | "schlank";
 
 export interface VorlageKonto {
