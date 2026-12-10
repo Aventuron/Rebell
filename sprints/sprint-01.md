@@ -1,6 +1,6 @@
 # Sprint 1: Fundament
 
-Stand 6.12.2026 · von Reto freigegeben (6.12.2026)
+Stand 6.12.2026 · von Reto freigegeben (6.12.2026) · abgenommen am 6.12.2026 (F2 teilweise), siehe sprint-01-testbericht.md
 
 ## Eckdaten
 

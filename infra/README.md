@@ -39,6 +39,7 @@ Interne Oberflächen öffnen: `ssh -L 3000:127.0.0.1:3000 -L 3001:127.0.0.1:3001
    ```
    sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload
    for u in test beta; do sudo systemctl enable --now rebell-backup-full@$u.timer rebell-backup-diff@$u.timer rebell-restore-test@$u.timer; done
+   sudo systemctl enable --now rebell-versiegeln@test.timer   # F9: taegliche Versiegelung des Belegarchivs
    ```
 7. Erste Vollsicherung und Wiederherstellungstest von Hand: `scripts/backup.sh beta full && scripts/restore-test.sh beta`.
 

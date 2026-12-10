@@ -1,0 +1,74 @@
+# Rebell: Erste Schritte
+
+Stand Sprint 2 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du über Claude (oder andere KI-Assistenten), über die API oder über die Web-Oberfläche bedienst. Diese Anleitung beschreibt, was heute schon geht.
+
+## 1. Konto anlegen
+
+Ein Konto können nur eingeladene Personen anlegen. Die Einladung gilt für deine E-Mail-Adresse.
+
+1. Öffne die Anmeldeseite deiner Umgebung, z. B. `https://test.rebell.alpaca-consulting.ch/anmelden`.
+2. Klicke auf «Eingeladen, aber noch kein Konto? Konto anlegen».
+3. Gib Name, die eingeladene E-Mail-Adresse und ein Passwort mit mindestens 12 Zeichen ein.
+
+Eine Sitzung gilt 12 Stunden. Zwei-Faktor mit einer Authenticator-App schaltest du in der Web-Oberfläche unter «Sicherheit» ein (Passwort bestätigen, QR-Code scannen, Code eingeben). Bewahre die Ersatzcodes sicher auf.
+
+## 2. Claude mit Rebell verbinden
+
+1. In Claude unter Einstellungen → Konnektoren → «Benutzerdefinierten Konnektor hinzufügen».
+2. Name z. B. «Rebell», URL `https://<deine Umgebung>/mcp`. Anmeldemethode OAuth; Client-ID und Secret leer lassen.
+3. Claude öffnet die Rebell-Anmeldung. Melde dich an (oder lege dort dein Konto an) und erlaube den Zugriff.
+4. In einem Chat den Konnektor einschalten und loslegen, z. B. «Zeig mir den Saldo der Bank» oder «Erfasse eine Buchung: Software-Abo 49 CHF, bezahlt über die Bank».
+
+Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die du eine Rolle hast, und kann nur, was deine Rolle erlaubt. Erlaubst du nur «lesen», kann Claude nichts erfassen.
+
+### Was Claude heute kann
+
+| Werkzeug | Zweck |
+|---|---|
+| Unternehmen auflisten | Deine Unternehmen mit ID |
+| Konto abfragen | Saldo eines Kontos (Soll, Haben, Saldo) oder der ganze Kontenplan |
+| Buchungen auflisten | Buchungen nach Status und Zeitraum |
+| Protokoll einer Buchung | Wer hat wann was geändert |
+| Buchung erfassen | Neue Buchung, immer als **Entwurf** |
+| Buchung stornieren | Gegenbuchung zu einer gebuchten Buchung (nur auf deinen ausdrücklichen Wunsch) |
+| Kostenstellen auflisten, Kostenstelle anlegen | Kostenstellen des Unternehmens |
+| Geschäftspartner suchen, Geschäftspartner anlegen | Kunden und Lieferanten mit Adresse und UID (eine IBAN erfasst nur ein Mensch in Rebell) |
+| Belege auflisten, Beleg archivieren, Beleg verknüpfen | Belege (PDF, Foto) unveränderbar archivieren und mit Buchungen verknüpfen |
+| Archiv prüfen | Prüft, ob am Archiv etwas verändert wurde |
+| Bericht abrufen | Bilanz, Erfolgsrechnung oder Saldenliste, z. B. «Wie sieht die Bilanz per 31.12. aus?» |
+| Banana-Export prüfen, Kontenplan und Saldovorträge übernehmen | Wechsel von Banana: Claude zeigt dir die Rückfragen; übernommen wird erst nach deiner Bestätigung |
+
+## 3. Web-Oberfläche
+
+Öffne die Adresse deiner Umgebung (z. B. `https://test.rebell.alpaca-consulting.ch`) und melde dich mit demselben Konto an wie in Claude.
+
+- **Journal erfassen nur mit der Tastatur**: Datum, Tab, Text, Tab, Soll-Konto, Tab, Haben-Konto, Tab, Betrag, Enter. Es entsteht ein Entwurf. Das Datum bleibt für die nächste Buchung stehen, der Cursor springt zurück in den Text. Datum kurz tippen geht auch: «3.12.» oder nur «3».
+- **Freigeben**: Entwürfe (auch die aus Claude, markiert mit «aus Claude») gibst du in der Liste mit einem Klick auf «Freigeben» frei. Danach haben sie eine Belegnummer.
+- **Ändern**: Klick auf den Text öffnet die Buchung. Entwürfe kannst du dort ändern, um Zeilen ergänzen (Sammelbuchung), freigeben oder löschen.
+- **Kostenstelle**: Verlangt ein Konto eine Kostenstelle (z. B. Mietaufwand), gib sie im Feld «Kostenstelle» an. Ohne sie lässt sich die Buchung nicht freigeben.
+- **Stornieren**: Gebuchtes öffnen, «Stornieren», Datum wählen. Es entsteht eine Gegenbuchung mit eigener Belegnummer.
+- **Belege**: In einer Buchung unter «Belege» eine Datei (PDF, JPEG, PNG, höchstens 20 MB) wählen. Sie wird archiviert und mit der Buchung verknüpft. Ein Beleg kann zu mehreren Buchungen gehören. Archivierte Belege lassen sich weder ändern noch löschen, bis die Aufbewahrungsfrist abgelaufen ist (10 Jahre ab Ende des Geschäftsjahres, OR Art. 958f); lädst du denselben Beleg nochmals hoch, gibt es kein zweites Exemplar. Jeder Abruf und jede Verknüpfung wird festgehalten. Unter «Archiv» siehst du alle Belege und kannst mit «Archiv prüfen» nachweisen, dass nichts verändert wurde.
+- **Berichte**: Bilanz (per Stichtag), Erfolgsrechnung (Zeitraum) und Saldenliste. Standard ist die Mindestgliederung nach OR Art. 959a und 959b; mit «Detail nach Kontengruppen» siehst du zusätzlich die Gruppen des KMU-Kontenrahmens und die einzelnen Konten. Export als PDF oder CSV (öffnet in Excel). Es zählen nur gebuchte Buchungen, keine Entwürfe. Solange das Geschäftsjahr nicht abgeschlossen ist, steht der Gewinn oder Verlust in der Bilanz im Eigenkapital als «Ergebnis (Erfolgskonten noch nicht abgeschlossen)».
+
+- **Übernahme aus Banana**: Exportiere in Banana die Buchhaltung als Excel-Datei (oder als Text) und wähle sie unter «Übernahme». Rebell liest die Konten und die Eröffnungssalden. Konten mit gleicher Nummer wie im KMU-Kontenrahmen werden übernommen, fehlende Konten in der passenden Gruppe angelegt, Debitoren und Kreditoren (Einzelkonten wie D1, K1) auf die Sammelkonten 1100 und 2000 summiert. Wo die Zuordnung unklar ist, steht eine Rückfrage: anlegen in einer Gruppe, einem bestehenden Konto zuordnen oder (ohne Saldo) weglassen. Mit «Übernehmen» bucht Rebell die Eröffnungssalden als Saldovortrag am ersten Tag des Geschäftsjahrs und vergleicht jedes Konto mit Banana. Weicht etwas ab, wird nichts übernommen. Die Übernahme geht nur in ein Geschäftsjahr ohne Buchungen. Die Banana-Datei (.ac2) selbst kann Rebell nicht lesen; Kostenstellen und offene Posten je Kunde folgen später.
+
+## 4. Entwurf, gebucht, storniert
+
+- **Entwurf**: darf geändert und gelöscht werden. Alles, was ein KI-Assistent erfasst, ist zuerst ein Entwurf.
+- **Gebucht**: erhält eine lückenlose Belegnummer und ist danach unveränderbar (OR Art. 957 ff.). Korrekturen nur per Storno.
+- **Storniert**: durch eine Gegenbuchung aufgehoben. Das Storno trägt standardmässig das Datum der Originalbuchung; ist diese Periode abgeschlossen, braucht es ein Datum in einer offenen Periode.
+
+Einen Entwurf freigeben (buchen) kannst du heute über die API (`POST …/buchungen/{id}/buchen`); in der Web-Oberfläche folgt ein Knopf dafür.
+
+## 4. Kontenplan
+
+Beim Anlegen eines Unternehmens wählst du zwischen dem vollständigen KMU-Kontenrahmen und einer schlanken Auswahl. Fehlende Konten aus dem Rahmen ergänzt du jederzeit. Konten mit Bewegungen lassen sich nicht löschen, nur sperren.
+
+## 5. API für Entwickler
+
+- REST: `https://<Umgebung>/v1`, Beschreibung als OpenAPI 3.1 unter `/v1/openapi.json`.
+- GraphQL (nur lesend): `POST /v1/graphql`.
+- Anmeldung mit API-Schlüssel: Kopf `Authorization: Bearer rbl_…`. API-Schlüssel stellt in Sprint 1 der Rebell-Support aus; ein neuer Schlüssel erzeugt standardmässig nur Entwürfe.
+- Jeder schreibende Aufruf braucht den Kopf `Idempotency-Key` (8 bis 200 Zeichen). Derselbe Schlüssel ergibt immer dieselbe Buchung, nie zwei.
+- Beträge immer als Zeichenkette mit zwei Nachkommastellen, z. B. `"120.50"`.
+- Fehler kommen als Problem Details (RFC 9457) mit einem fachlichen `code`, z. B. `soll_ungleich_haben`.

@@ -1,0 +1,484 @@
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type pg from "pg";
+import { z } from "zod";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { verifyBearerToken } from "better-auth/oauth2";
+import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
+import { INTERN } from "./app.js";
+import type { Auth } from "./auth.js";
+
+/**
+ * MCP-Server (F5): gleiche Rechte wie die API, weil jedes Werkzeug die REST-API mit dem Zugang
+ * des Aufrufers aufruft. Schreibende Werkzeuge erzeugen standardmässig Entwürfe.
+ * Anmeldung: API-Schlüssel (rbl_…) oder OAuth-2.1-Zugangstoken aus Better Auth.
+ */
+export interface McpOptionen {
+  basisUrl: string;
+  auth?: Auth;
+  pool?: pg.Pool;
+}
+
+type Zugang = { kopf: Record<string, string>; schreiben: boolean };
+
+async function zugangAus(req: FastifyRequest, opt: McpOptionen): Promise<Zugang | null> {
+  const h = req.headers.authorization;
+  if (!h?.startsWith("Bearer ")) return null;
+  const token = h.slice(7).trim();
+  if (token.startsWith("rbl_")) return { kopf: { authorization: `Bearer ${token}` }, schreiben: true };
+  if (!opt.auth || !opt.pool) return null;
+  try {
+    const auth = opt.auth;
+    const payload = await verifyBearerToken(token, {
+      verifyOptions: { issuer: `${opt.basisUrl}/v1/auth`, audience: [`${opt.basisUrl}/mcp`, opt.basisUrl] },
+      jwksFetch: async () => (await auth.api.getJwks()) as never,
+    });
+    const r = await opt.pool.query<{ id: string | null }>("select rebell.benutzer_zu_auth($1) as id", [payload.sub]);
+    const benutzerId = r.rows[0]?.id;
+    if (!benutzerId) return null;
+    const scopes = String(payload.scope ?? "").split(" ");
+    return { kopf: { "x-rebell-benutzer": benutzerId }, schreiben: scopes.includes("rebell:schreiben") };
+  } catch {
+    return null;
+  }
+}
+
+function text(daten: unknown, hinweis?: string) {
+  return { content: [{ type: "text" as const, text: (hinweis ? `${hinweis}\n\n` : "") + JSON.stringify(daten, null, 2) }] };
+}
+
+function fehler(daten: { code?: string; title?: string; detail?: string }) {
+  return { isError: true, content: [{ type: "text" as const, text: `${daten.code ?? "fehler"}: ${daten.title ?? ""}${daten.detail ? ` (${daten.detail})` : ""}` }] };
+}
+
+function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
+  const server = new McpServer({ name: "rebell", version: "0.1.0" });
+  const aufruf = async (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown, idem?: string, typ?: string) => {
+    const r = await app.inject({
+      method,
+      url,
+      headers: { ...zugang.kopf, "x-rebell-intern": INTERN, "x-rebell-weg": "mcp", ...(idem ? { "idempotency-key": idem } : {}), ...(typ ? { "content-type": typ } : {}) },
+      ...(payload !== undefined ? { payload: payload as object } : {}),
+    });
+    return { ok: r.statusCode < 400, daten: r.statusCode === 204 ? { ok: true } : r.json() };
+  };
+
+  server.registerTool(
+    "unternehmen_auflisten",
+    {
+      title: "Unternehmen auflisten",
+      description: "Listet die Unternehmen, auf die du Zugriff hast, mit ihrer ID. Die ID brauchen alle anderen Werkzeuge.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const r = await aufruf("GET", "/v1/unternehmen");
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "konto_abfragen",
+    {
+      title: "Konto abfragen",
+      description:
+        "Saldo eines Kontos (Summe Soll, Summe Haben, Saldo in CHF) aus gebuchten Buchungen, optional bis zu einem Datum. " +
+        "Ohne Kontonummer: der ganze Kontenplan.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        kontonummer: z.string().regex(/^\d{3,6}$/).optional().describe("z. B. 1020 für die Bank"),
+        bis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Stichtag JJJJ-MM-TT"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, kontonummer, bis }) => {
+      const r = kontonummer
+        ? await aufruf("GET", `/v1/unternehmen/${unternehmenId}/konten/${kontonummer}/saldo${bis ? `?bis=${bis}` : ""}`)
+        : await aufruf("GET", `/v1/unternehmen/${unternehmenId}/konten`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "buchungen_auflisten",
+    {
+      title: "Buchungen auflisten",
+      description: "Listet Buchungen eines Unternehmens (neueste zuerst), optional nach Status (entwurf, gebucht, storniert) und Zeitraum.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        status: z.enum(["entwurf", "gebucht", "storniert"]).optional(),
+        von: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        bis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, ...f }) => {
+      const q = new URLSearchParams(Object.entries(f).filter(([, w]) => w !== undefined) as [string, string][]).toString();
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/buchungen${q ? `?${q}` : ""}`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "buchung_protokoll",
+    {
+      title: "Protokoll einer Buchung",
+      description: "Änderungsprotokoll einer Buchung: wer (Benutzer, API-Schlüssel oder Agent) hat wann über welchen Weg was geändert, mit Vorher und Nachher.",
+      inputSchema: { unternehmenId: z.string().uuid(), buchungId: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, buchungId }) => {
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/buchungen/${buchungId}/protokoll`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "buchung_erfassen",
+    {
+      title: "Buchung erfassen",
+      description:
+        "Erfasst eine Buchung als ENTWURF; gebucht wird erst, wenn ein Mensch den Entwurf freigibt (oder der Zugang ausdrücklich direkt buchen darf und buchen=true gesetzt ist). " +
+        "Jede Zeile hat Konto-ID, Seite S (Soll) oder H (Haben) und einen Betrag als Zeichenkette mit zwei Nachkommastellen, z. B. \"120.50\". " +
+        "Summe Soll muss Summe Haben ergeben. Gib einen eindeutigen idempotenzSchluessel mit; derselbe Schlüssel erzeugt nie eine zweite Buchung.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        text: z.string().max(500),
+        zeilen: z
+          .array(
+            z.object({
+              kontoId: z.string().uuid(),
+              seite: z.enum(["S", "H"]),
+              betrag: z.string().regex(/^\d{1,17}\.\d{2}$/),
+              kostenstelleId: z.string().uuid().optional().describe("Kostenstelle; Pflicht bei Konten mit Pflicht-Kostenstelle (siehe kostenstellen_auflisten)"),
+              geschaeftspartnerId: z.string().uuid().optional().describe("Kunde oder Lieferant (siehe geschaeftspartner_suchen)"),
+            }),
+          )
+          .min(2),
+        idempotenzSchluessel: z.string().min(8).max(200),
+        buchen: z.boolean().optional().describe("Nur wenn der Benutzer es ausdrücklich verlangt und der Zugang es erlaubt"),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/buchungen`, rest, idempotenzSchluessel);
+      return r.ok
+        ? text(r.daten, r.daten.status === "entwurf" ? "Entwurf erfasst. Ein Mensch muss ihn in Rebell freigeben." : "Gebucht.")
+        : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "buchung_stornieren",
+    {
+      title: "Buchung stornieren",
+      description:
+        "Storniert eine gebuchte Buchung durch eine Gegenbuchung. Standarddatum ist das Datum der Originalbuchung; " +
+        "ist diese Periode abgeschlossen, muss ein Datum in einer offenen Periode angegeben werden. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        buchungId: z.string().uuid(),
+        datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ unternehmenId, buchungId, datum, idempotenzSchluessel }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/buchungen/${buchungId}/stornieren`, datum ? { datum } : {}, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Storniert.") : fehler(r.daten);
+    },
+  );
+
+  // ---------------- Stammdaten (F7) ----------------
+  server.registerTool(
+    "kostenstellen_auflisten",
+    {
+      title: "Kostenstellen auflisten",
+      description: "Kostenstellen eines Unternehmens (Nummer, Bezeichnung, aktiv). Konten mit Pflicht-Kostenstelle lassen sich nur mit Kostenstelle buchen.",
+      inputSchema: { unternehmenId: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId }) => {
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/kostenstellen`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "kostenstelle_anlegen",
+    {
+      title: "Kostenstelle anlegen",
+      description: "Legt eine Kostenstelle an. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        nummer: z.string().regex(/^[A-Za-z0-9._-]{1,20}$/),
+        bezeichnung: z.string().min(1).max(200),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/kostenstellen`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Kostenstelle angelegt.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "geschaeftspartner_suchen",
+    {
+      title: "Geschäftspartner suchen",
+      description: "Sucht Kunden und Lieferanten eines Unternehmens nach Name, Ort oder UID. Liefert ID, Adresse, UID und die aktuell gültige IBAN.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        suche: z.string().max(100).optional(),
+        rolle: z.enum(["kunde", "lieferant"]).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, ...f }) => {
+      const q = new URLSearchParams(Object.entries(f).filter(([, w]) => w !== undefined) as [string, string][]).toString();
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/geschaeftspartner${q ? `?${q}` : ""}`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "geschaeftspartner_anlegen",
+    {
+      title: "Geschäftspartner anlegen",
+      description:
+        "Legt einen Kunden oder Lieferanten an (Name, Adresse, UID CHE-123.456.789). Vorher mit geschaeftspartner_suchen prüfen, ob es ihn schon gibt. " +
+        "Eine IBAN kann nur ein Mensch in Rebell erfassen, nicht dieses Werkzeug.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        name: z.string().min(1).max(200),
+        kunde: z.boolean().optional(),
+        lieferant: z.boolean().optional(),
+        strasse: z.string().max(200).optional(),
+        plz: z.string().max(20).optional(),
+        ort: z.string().max(100).optional(),
+        land: z.string().regex(/^[A-Za-z]{2}$/).optional(),
+        uid: z.string().optional(),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/geschaeftspartner`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Geschäftspartner angelegt.") : fehler(r.daten);
+    },
+  );
+
+  // ---------------- Berichte (F8) ----------------
+  server.registerTool(
+    "bericht_abrufen",
+    {
+      title: "Bericht abrufen",
+      description:
+        "Saldenliste, Bilanz (per Stichtag) oder Erfolgsrechnung (Zeitraum) eines Unternehmens, gegliedert nach OR Art. 959a/959b mit Kontengruppen und Konten. " +
+        "Nur gebuchte Buchungen, keine Entwürfe. Erfolgsrechnung: Ertrag positiv, Aufwand negativ. " +
+        "Bilanz: stichtag nötig. Erfolgsrechnung: von und bis nötig. Saldenliste: bis nötig, von freiwillig.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        bericht: z.enum(["saldenliste", "bilanz", "erfolgsrechnung"]),
+        stichtag: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        von: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        bis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, bericht, ...f }) => {
+      const q = new URLSearchParams(Object.entries(f).filter(([, w]) => w !== undefined) as [string, string][]).toString();
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/berichte/${bericht}${q ? `?${q}` : ""}`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  // ---------------- Belegarchiv (F9) ----------------
+  server.registerTool(
+    "belege_auflisten",
+    {
+      title: "Belege auflisten",
+      description: "Archivierte Belege eines Unternehmens (neueste zuerst) mit Prüfwert, Sperrfrist und verknüpften Buchungen; optional nur die Belege einer Buchung.",
+      inputSchema: { unternehmenId: z.string().uuid(), buchungId: z.string().uuid().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, buchungId }) => {
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/belege${buchungId ? `?buchungId=${buchungId}` : ""}`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "beleg_hochladen",
+    {
+      title: "Beleg archivieren",
+      description:
+        "Archiviert einen Beleg (PDF, JPEG oder PNG, Base64, höchstens 20 MB) unveränderbar für 10 Jahre. Derselbe Inhalt wird nicht doppelt archiviert. " +
+        "Nur Belege hochladen, die der Benutzer dafür bestimmt hat.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        dateiname: z.string().min(1).max(255),
+        inhaltBase64: z.string().min(8),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, dateiname, inhaltBase64, idempotenzSchluessel }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/belege?dateiname=${encodeURIComponent(dateiname)}`, Buffer.from(inhaltBase64, "base64"), idempotenzSchluessel, "application/octet-stream");
+      return r.ok ? text(r.daten, (r.daten as { bereitsVorhanden?: boolean }).bereitsVorhanden ? "Dieser Beleg war schon archiviert." : "Beleg archiviert.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "beleg_verknuepfen",
+    {
+      title: "Beleg mit Buchung verknüpfen oder lösen",
+      description: "Verknüpft einen archivierten Beleg mit einer Buchung (oder löst die Verknüpfung). Jede Änderung bleibt im Archivprotokoll nachvollziehbar.",
+      inputSchema: { unternehmenId: z.string().uuid(), belegId: z.string().uuid(), buchungId: z.string().uuid(), loesen: z.boolean().optional() },
+      annotations: { destructiveHint: false, idempotentHint: false },
+    },
+    async ({ unternehmenId, belegId, buchungId, loesen }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf(loesen ? "DELETE" : "PUT", `/v1/unternehmen/${unternehmenId}/belege/${belegId}/buchungen/${buchungId}`);
+      return r.ok ? text(r.daten, loesen ? "Verknüpfung gelöst." : "Verknüpft.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "archiv_pruefen",
+    {
+      title: "Belegarchiv prüfen",
+      description: "Rechnet die Prüfwert-Kette nach, prüft die Siegel und vergleicht jeden Beleg im Speicher mit seinem Prüfwert. Liefert ok und allfällige Befunde.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const r = await aufruf("GET", "/v1/archiv/pruefung?inhalte=true");
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  const entscheideSchema = z
+    .record(
+      z.string(),
+      z.discriminatedUnion("aktion", [
+        z.object({ aktion: z.literal("anlegen"), gruppe: z.string().optional() }),
+        z.object({ aktion: z.literal("zuordnen"), ziel: z.string().regex(/^\d{3,6}$/) }),
+        z.object({ aktion: z.literal("weglassen") }),
+      ]),
+    )
+    .optional();
+  type Zuo = { quelle: { nummer: string; bezeichnung: string; eroeffnung: string }; aktion: string; ziel: string | null; gruppe: string | null; rueckfrage: string | null };
+
+  server.registerTool(
+    "uebernahme_vorschau",
+    {
+      title: "Banana-Export prüfen (Datenübernahme)",
+      description:
+        "Liest einen Banana-Export (Excel .xls im XML-Format oder Text, Base64; nicht die .ac2-Datei) und schlägt die Zuordnung der Konten zum KMU-Kontenrahmen vor. " +
+        "Schreibt nichts. Liefert Rückfragen (unklare Zuordnungen), neu anzulegende Konten und den Saldovortrag. Rückfragen dem Benutzer vorlegen, nicht selbst entscheiden.",
+      inputSchema: { unternehmenId: z.string().uuid(), inhaltBase64: z.string().min(8), entscheide: entscheideSchema },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId, inhaltBase64, entscheide }) => {
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/uebernahme/vorschau`, { inhaltBase64, entscheide });
+      if (!r.ok) return fehler(r.daten);
+      const v = r.daten as { format: string; konten: Zuo[]; vortrag: unknown; rueckfragen: number };
+      const anzahl: Record<string, number> = {};
+      for (const k of v.konten) anzahl[k.aktion] = (anzahl[k.aktion] ?? 0) + 1;
+      return text(
+        {
+          format: v.format,
+          konten: v.konten.length,
+          anzahl,
+          rueckfragen: v.konten.filter((k) => k.rueckfrage).map((k) => ({ konto: k.quelle.nummer, bezeichnung: k.quelle.bezeichnung, eroeffnung: k.quelle.eroeffnung, vorschlag: k.aktion, ziel: k.ziel, rueckfrage: k.rueckfrage })),
+          anlegen: v.konten.filter((k) => k.aktion === "anlegen").map((k) => ({ konto: k.quelle.nummer, bezeichnung: k.quelle.bezeichnung, gruppe: k.gruppe })),
+          vortrag: v.vortrag,
+        },
+        v.rueckfragen ? `${v.rueckfragen} Rückfragen offen.` : "Keine Rückfragen; bereit zur Übernahme.",
+      );
+    },
+  );
+
+  server.registerTool(
+    "uebernahme_ausfuehren",
+    {
+      title: "Kontenplan und Saldovorträge übernehmen",
+      description:
+        "Übernimmt Kontenplan und Saldovorträge aus dem Banana-Export in ein Geschäftsjahr ohne Buchungen und stimmt jedes Konto mit der Quelle ab. " +
+        "Nur nach ausdrücklicher Bestätigung des Benutzers und mit seinen Entscheiden zu allen Rückfragen. Bei einer Differenz wird nichts übernommen.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        inhaltBase64: z.string().min(8),
+        beginn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        entscheide: entscheideSchema,
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, inhaltBase64, beginn, entscheide, idempotenzSchluessel }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/uebernahme`, { inhaltBase64, beginn, entscheide }, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Übernommen; alle Konten stimmen mit der Quelle überein.") : fehler(r.daten);
+    },
+  );
+
+  return server;
+}
+
+export async function mcpAnbinden(app: FastifyInstance, opt: McpOptionen): Promise<void> {
+  // Metadaten für OAuth (RFC 9728): wo sich MCP-Clients anmelden
+  app.get("/.well-known/oauth-protected-resource", { schema: { hide: true } }, async () => ({
+    resource: `${opt.basisUrl}/mcp`,
+    authorization_servers: [`${opt.basisUrl}/v1/auth`],
+    scopes_supported: ["rebell:lesen", "rebell:schreiben", "offline_access"],
+    bearer_methods_supported: ["header"],
+  }));
+
+  // Metadaten des Anmeldeservers (RFC 8414) am Wurzelpfad, weil Better Auth unter /v1/auth liegt
+  if (opt.auth) {
+    const weiter = async (antwort: Response, reply: import("fastify").FastifyReply) => {
+      reply.status(antwort.status);
+      antwort.headers.forEach((w, n) => reply.header(n, w));
+      return reply.send(Buffer.from(await antwort.arrayBuffer()));
+    };
+    const as = oauthProviderAuthServerMetadata(opt.auth);
+    const oidc = oauthProviderOpenIdConfigMetadata(opt.auth);
+    const anfrage = (url: string) => new Request(`${opt.basisUrl}${url}`);
+    for (const pfad of ["/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/v1/auth"])
+      app.get(pfad, { schema: { hide: true } }, async (req, reply) => weiter(await as(anfrage(req.url)), reply));
+    for (const pfad of ["/.well-known/openid-configuration", "/.well-known/openid-configuration/v1/auth", "/v1/auth/.well-known/openid-configuration"])
+      app.get(pfad, { schema: { hide: true } }, async (req, reply) => weiter(await oidc(anfrage(req.url)), reply));
+  }
+
+  app.route({
+    method: ["POST", "GET", "DELETE"],
+    url: "/mcp",
+    schema: { hide: true },
+    handler: async (req, reply) => {
+      const zugang = await zugangAus(req, opt);
+      if (!zugang) {
+        return reply
+          .status(401)
+          .header("www-authenticate", `Bearer resource_metadata="${opt.basisUrl}/.well-known/oauth-protected-resource"`)
+          .send({ fehler: "nicht_angemeldet" });
+      }
+      if (req.method !== "POST") return reply.status(405).header("allow", "POST").send();
+      const server = serverFuer(app, zugang);
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+      reply.hijack();
+      reply.raw.on("close", () => {
+        void transport.close();
+        void server.close();
+      });
+      await server.connect(transport);
+      await transport.handleRequest(req.raw, reply.raw, req.body);
+    },
+  });
+}

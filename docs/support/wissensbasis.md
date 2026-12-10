@@ -1,0 +1,70 @@
+# Wissensbasis für den Support (Mensch und Support-Agent)
+
+Stand Sprint 1 (Dezember 2026). Grundsätze für Antworten: nie Daten anderer Kunden nennen; nie raten, ob eine Buchung fachlich richtig ist (das ist Sache des Kunden oder Treuhänders); bei Fragen zu Gesetz oder MWST auf den Treuhänder verweisen.
+
+## Fehlercodes
+
+Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: Feld `code` in den Problem Details; GraphQL: `extensions.code`; MCP: Text beginnt mit dem Code).
+
+| Code | Status | Bedeutung | Antwort an den Kunden |
+|---|---|---|---|
+| soll_ungleich_haben | 422 | Summe Soll ≠ Summe Haben | Beträge der Zeilen prüfen; jede Buchung muss ausgeglichen sein. |
+| zu_wenig_zeilen | 422 | weniger als zwei Zeilen | Mindestens eine Soll- und eine Haben-Zeile erfassen. |
+| betrag_ungueltig | 422 | Betrag nicht als "123.45" oder ≤ 0 | Betrag als Zeichenkette mit zwei Nachkommastellen, grösser als null. |
+| periode_abgeschlossen | 409 | Datum liegt in abgeschlossener Periode | Datum in einer offenen Periode wählen; beim Storno ein Datum angeben. |
+| keine_periode | 422 | Für das Datum gibt es kein Geschäftsjahr | Geschäftsjahr eröffnen oder Datum prüfen. |
+| buchung_unveraenderbar | 409 | Gebuchte Buchung soll geändert/gelöscht werden | Korrektur nur per Storno und neuer Buchung. |
+| buchung_nicht_stornierbar | 409 | Entwurf oder bereits storniert | Entwürfe ändern oder löschen; Storni nicht erneut stornieren. |
+| konto_gesperrt | 422 | Konto ist gesperrt | Anderes Konto verwenden oder Sperre durch Berechtigte aufheben lassen. |
+| konto_fremd / mwst_code_fremd | 422 | Konto/Code gehört zu anderem Unternehmen | IDs des richtigen Unternehmens verwenden. |
+| konto_hat_bewegungen | 409 | Konto mit Bewegungen soll gelöscht werden | Konto sperren statt löschen. |
+| idempotenz_konflikt | 409 | Gleicher Idempotency-Key mit anderem Inhalt | Für jede neue Buchung einen neuen Schlüssel verwenden. |
+| idempotenz_schluessel_fehlt | 400 | Kopf Idempotency-Key fehlt | Bei schreibenden Aufrufen immer mitschicken. |
+| keine_berechtigung | 403 | Rolle reicht nicht oder fremdes Unternehmen | Rolle beim Inhaber prüfen lassen; Lese-Zugänge können nicht schreiben; API-Schlüssel buchen standardmässig nur Entwürfe. |
+| nicht_angemeldet | 401 | Kein oder ungültiger Zugang | Neu anmelden bzw. Konnektor neu verbinden; API-Schlüssel prüfen. |
+| fremde_herkunft | 403 | Schreibender Aufruf mit Sitzung von einer fremden Seite | Nur über die Rebell-Oberfläche oder mit API-Schlüssel schreiben. |
+| beleg_gesperrt | 409 | Belege sind während der Aufbewahrungsfrist gesperrt | Nicht möglich, auch nicht für den Support. Falsch verknüpft? Verknüpfung lösen und richtig verknüpfen. |
+| archiv_unveraenderbar | 409 | Archiv und Kette sind unveränderbar | Nicht möglich (GeBüV). |
+| beleg_ungueltig | 422 | Kein PDF, JPEG oder PNG | Datei als PDF speichern oder fotografieren (JPEG). |
+| beleg_zu_gross | 413 | Mehr als 20 MB | Datei verkleinern (z. B. Scan mit tieferer Auflösung). |
+| speicher_fehler | 503 | Belegspeicher nicht erreichbar oder Inhalt weicht ab | Später wiederholen; bei «weicht vom Prüfwert ab» sofort an das Entwicklungsteam (möglicher Eingriff). |
+| export_ungueltig | 422 | Datei ist kein lesbarer Banana-Export | In Banana als Excel-Datei (oder Text) exportieren, nicht die .ac2-Datei hochladen. Das Blatt «Konten» muss die Spalten Konto, BKlasse, Gr und Eröffnung enthalten. |
+| uebernahme_rueckfrage | 422 | Unklare Kontozuordnung ohne Entscheid | Bei jeder markierten Zeile entscheiden: anlegen in einer Gruppe, zuordnen oder weglassen. |
+| uebernahme_differenz | 422 | Eröffnung in Banana geht nicht auf oder Saldo weicht nach der Übernahme ab | Nichts wurde übernommen. In Banana prüfen, ob Aktiven gleich Passiven sind (Eröffnung); sonst an das Entwicklungsteam mit der Kontoliste aus der Meldung. |
+| uebernahme_nicht_leer | 409 | Das Geschäftsjahr hat schon Buchungen | Saldovorträge nur in ein leeres Geschäftsjahr; anderes Geschäftsjahr wählen. Bei einer Wiederholung mit demselben Schlüssel kommt das erste Ergebnis. |
+| konflikt | 409 | Gleichzeitige Änderung | Wiederholen. |
+| kostenstelle_fehlt | 422 | Das Konto verlangt eine Kostenstelle | Kostenstelle in der Zeile angeben (Oberfläche: Feld «Kostenstelle»). |
+| kostenstelle_inaktiv | 422 | Kostenstelle deaktiviert | Aktive Kostenstelle wählen oder sie wieder aktivieren. |
+| bezug_fremd | 422 | Kostenstelle oder Partner gehört zu einem anderen Unternehmen | Kostenstelle bzw. Partner des richtigen Unternehmens wählen. |
+| uid_ungueltig | 422 | UID falsch geschrieben oder Prüfziffer falsch | Format CHE-123.456.789; im UID-Register (uid.admin.ch) nachschlagen. |
+| iban_ungueltig | 422 | IBAN falsch (Prüfziffer, Länge) | IBAN von der Rechnung oder dem Einzahlungsschein abschreiben; CH-IBAN hat 21 Zeichen. |
+| nur_mensch | 403 | IBAN ändern dürfen nur Menschen | In der Oberfläche oder per API mit eigener Anmeldung erfassen, nicht über einen Agenten, API-Schlüssel oder Claude. |
+| doppelt | 409 | Nummer gibt es schon | Andere Nummer wählen. |
+| nicht_gefunden | 404 | Datensatz unbekannt oder nicht sichtbar | ID prüfen. Hinweis: aus Datenschutzgründen ist «fremd» und «gibt es nicht» bewusst nicht unterscheidbar. |
+| ungueltige_eingabe | 400 | Formatfehler | Feld laut OpenAPI-Beschreibung prüfen. |
+
+## Häufige Fälle
+
+**«Ich kann kein Konto anlegen.»** Nur eingeladene E-Mail-Adressen können ein Konto anlegen (Gross-/Kleinschreibung spielt keine Rolle). Pro E-Mail gibt es ein Konto. Passwort mindestens 12 Zeichen.
+
+**«Claude verbindet sich nicht.»** URL muss auf `/mcp` enden; Anmeldemethode OAuth, Client-ID und Secret leer. Nach dem Anmelden muss der Zugriff auf der Seite «Zugriff erlauben» bestätigt werden.
+
+**«Claude hat gebucht, aber ich sehe keine Belegnummer.»** KI-Assistenten erfassen nur Entwürfe. Belegnummern entstehen erst beim Buchen.
+
+**«Ich will eine gebuchte Buchung ändern.»** Geht nicht (Aufbewahrungspflicht). Storno und neue Buchung erfassen; beides steht im Änderungsprotokoll.
+
+**«Wer hat das gebucht?»** Das Änderungsprotokoll jeder Buchung zeigt Absender (Benutzer, API-Schlüssel oder Agent), Weg (API, MCP) und Vorher/Nachher. Abrufbar über API, GraphQL und das Claude-Werkzeug «Protokoll einer Buchung».
+
+**«Die Bilanz zeigt nicht dieselben Zahlen wie das Journal.»** Berichte zählen nur gebuchte Buchungen (und Stornos samt Gegenbuchung), keine Entwürfe. Erst freigeben, dann erscheint die Buchung im Bericht. Erscheint ein Hinweis «Nicht zugeordnete Konten», liegt ein Konto ausserhalb der Nummernbereiche des KMU-Kontenrahmens: an das Entwicklungsteam melden.
+
+**«Archiv prüfen meldet Abweichungen.»** Das ist ein Sicherheitsvorfall: nichts ändern, Befunde (Glied-Nummer, Text) an das Entwicklungsteam. Die Prüfung rechnet jedes Glied der Prüfwert-Kette nach, prüft die täglichen Siegel und vergleicht jeden Beleg im Speicher mit seinem Prüfwert.
+
+**«Die Übernahme aus Banana zeigt Rückfragen.»** Rebell ordnet nur zu, was eindeutig ist (gleiche Nummer und Art, Einzelkonten auf Sammelkonten, neue Konten in einer passenden Gruppe). Alles andere entscheidet der Kunde oder sein Treuhänder, nicht der Support. Die Datei des Kunden nie anfordern: sie enthält seine ganze Buchhaltung.
+
+**MWST-Sätze.** Die Satztabelle enthält 7.7/2.5/3.7 % bis 31.12.2023 und 8.1/2.6/3.8 % ab 1.1.2024 (ESTV, geprüft 6.12.2026). Sätze werden nie überschrieben, nur ergänzt.
+
+## Was der Support nicht kann
+
+- Gebuchte Buchungen ändern oder löschen (auch technisch ausgeschlossen).
+- Daten eines Kunden einem anderen zeigen (Row-Level Security in der Datenbank).
+- Passwörter einsehen (nur als Hash gespeichert).

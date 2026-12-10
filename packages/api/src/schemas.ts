@@ -1,0 +1,235 @@
+/**
+ * JSON-Schemas der REST-API v1. Sie sind die Quelle der OpenAPI-Beschreibung (/v1/openapi.json)
+ * und prüfen jede Eingabe. Beträge sind Zeichenketten mit zwei Nachkommastellen, nie Gleitkommazahlen.
+ */
+export const Uuid = { type: "string", format: "uuid" } as const;
+export const Datum = { type: "string", format: "date", description: "JJJJ-MM-TT" } as const;
+export const Betrag = {
+  type: "string",
+  pattern: "^\\d{1,17}\\.\\d{2}$",
+  description: "Betrag mit genau zwei Nachkommastellen, als Zeichenkette (z. B. \"1234.50\")",
+  examples: ["1234.50"],
+} as const;
+
+export const Problem = {
+  $id: "Problem",
+  type: "object",
+  description: "Fehler nach RFC 9457 (Problem Details) mit fachlichem Code",
+  properties: {
+    type: { type: "string" },
+    title: { type: "string" },
+    status: { type: "integer" },
+    code: { type: "string", examples: ["soll_ungleich_haben", "periode_abgeschlossen"] },
+    detail: { type: "string" },
+  },
+  required: ["type", "title", "status", "code"],
+} as const;
+
+export const Zeile = {
+  $id: "Buchungszeile",
+  type: "object",
+  additionalProperties: false,
+  required: ["kontoId", "seite", "betrag"],
+  properties: {
+    kontoId: Uuid,
+    seite: { type: "string", enum: ["S", "H"], description: "S = Soll, H = Haben" },
+    betrag: Betrag,
+    mwstCodeId: { ...Uuid, nullable: true },
+    mwstBetrag: { ...Betrag, nullable: true },
+    text: { type: "string", maxLength: 500, nullable: true },
+    kostenstelleId: { ...Uuid, nullable: true, description: "Kostenstelle (Pflicht, wenn das Konto es verlangt)" },
+    geschaeftspartnerId: { ...Uuid, nullable: true, description: "Kunde oder Lieferant" },
+  },
+} as const;
+
+export const BuchungEingabe = {
+  $id: "BuchungEingabe",
+  type: "object",
+  additionalProperties: false,
+  required: ["datum", "zeilen"],
+  properties: {
+    datum: Datum,
+    text: { type: "string", maxLength: 500 },
+    zeilen: { type: "array", minItems: 1, maxItems: 500, items: { $ref: "Buchungszeile#" } },
+    buchen: {
+      type: "boolean",
+      default: false,
+      description: "true bucht sofort (nur wenn der Zugang direkt buchen darf); sonst entsteht ein Entwurf",
+    },
+  },
+} as const;
+
+export const EntwurfAenderung = {
+  $id: "EntwurfAenderung",
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    datum: Datum,
+    text: { type: "string", maxLength: 500 },
+    zeilen: { type: "array", minItems: 1, maxItems: 500, items: { $ref: "Buchungszeile#" } },
+  },
+} as const;
+
+export const Buchung = {
+  $id: "Buchung",
+  type: "object",
+  properties: {
+    id: Uuid,
+    unternehmenId: Uuid,
+    datum: Datum,
+    belegnummer: { type: "string", nullable: true, description: "Lückenlos pro Unternehmen, vergeben beim Buchen" },
+    text: { type: "string" },
+    status: { type: "string", enum: ["entwurf", "gebucht", "storniert"] },
+    stornoVon: { ...Uuid, nullable: true },
+    storniertDurch: { ...Uuid, nullable: true },
+    quelle: { type: "string" },
+    erfasstVon: { type: "string" },
+    erfasstAm: { type: "string", format: "date-time" },
+    gebuchtVon: { type: "string", nullable: true },
+    gebuchtAm: { type: "string", format: "date-time", nullable: true },
+    zeilen: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          zeile: { type: "integer" },
+          kontoId: Uuid,
+          kontoNummer: { type: "string" },
+          seite: { type: "string", enum: ["S", "H"] },
+          betrag: Betrag,
+          mwstCodeId: { ...Uuid, nullable: true },
+          mwstBetrag: { ...Betrag, nullable: true },
+          text: { type: "string", nullable: true },
+          kostenstelleId: { ...Uuid, nullable: true },
+          geschaeftspartnerId: { ...Uuid, nullable: true },
+        },
+      },
+    },
+  },
+} as const;
+
+export const Storno = {
+  $id: "StornoEingabe",
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    datum: { ...Datum, description: "Standard: Datum der Originalbuchung. Ist deren Periode abgeschlossen, ein Datum in einer offenen Periode." },
+    text: { type: "string", maxLength: 500 },
+  },
+} as const;
+
+export const UnternehmenEingabe = {
+  $id: "UnternehmenEingabe",
+  type: "object",
+  additionalProperties: false,
+  required: ["name", "rechtsform", "kontenplan"],
+  properties: {
+    name: { type: "string", minLength: 1, maxLength: 200 },
+    rechtsform: { type: "string", enum: ["einzelfirma", "gmbh", "ag"] },
+    kontenplan: {
+      type: "string",
+      enum: ["vollstaendig", "schlank"],
+      description: "Vorlage aus dem KMU-Kontenrahmen; danach frei anpassbar",
+    },
+    mwstMethode: { type: "string", enum: ["keine", "effektiv", "saldo"], default: "keine" },
+    uid: { type: "string", pattern: "^CHE-\\d{3}\\.\\d{3}\\.\\d{3}$" },
+    mwstNummer: { type: "string" },
+    gjBeginnMonat: { type: "integer", minimum: 1, maximum: 12 },
+  },
+} as const;
+
+const PartnerFelder = {
+  name: { type: "string", minLength: 1, maxLength: 200 },
+  zusatz: { type: "string", maxLength: 200, nullable: true },
+  strasse: { type: "string", maxLength: 200, nullable: true },
+  plz: { type: "string", maxLength: 20, nullable: true },
+  ort: { type: "string", maxLength: 100, nullable: true },
+  land: { type: "string", pattern: "^[A-Za-z]{2}$", description: "Ländercode ISO 3166, Standard CH" },
+  uid: { type: "string", nullable: true, description: "UID CHE-123.456.789 (mit Prüfziffer geprüft)" },
+  mwstNummer: { type: "string", maxLength: 40, nullable: true },
+  sprache: { type: "string", enum: ["de", "fr", "it", "en"] },
+  kunde: { type: "boolean" },
+  lieferant: { type: "boolean" },
+} as const;
+
+export const PartnerEingabe = {
+  $id: "PartnerEingabe",
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    ...PartnerFelder,
+    partnerId: { ...Uuid, description: "Zentral geführten Partner in diesem Unternehmen verwenden (statt neu anlegen)" },
+    iban: { type: "string", description: "IBAN (ISO 13616, Prüfziffer); nur Menschen, nicht API-Schlüssel oder MCP" },
+  },
+} as const;
+
+export const PartnerAenderung = {
+  $id: "PartnerAenderung",
+  type: "object",
+  additionalProperties: false,
+  properties: { ...PartnerFelder, aktiv: { type: "boolean" } },
+} as const;
+
+export const Partner = {
+  $id: "Geschaeftspartner",
+  type: "object",
+  properties: {
+    id: Uuid,
+    zentral: { type: "boolean", description: "true: für alle Unternehmen des Mandanten geführt" },
+    ...PartnerFelder,
+    land: { type: "string" },
+    aktiv: { type: "boolean" },
+    iban: { type: "string", nullable: true, description: "aktuell gültige IBAN" },
+  },
+} as const;
+
+export const Kostenstelle = {
+  $id: "Kostenstelle",
+  type: "object",
+  properties: { id: Uuid, nummer: { type: "string" }, bezeichnung: { type: "string" }, aktiv: { type: "boolean" } },
+} as const;
+
+export const Beleg = {
+  $id: "Beleg",
+  type: "object",
+  properties: {
+    id: Uuid,
+    unternehmenId: Uuid,
+    dateiname: { type: "string" },
+    medientyp: { type: "string", enum: ["application/pdf", "image/jpeg", "image/png"] },
+    groesse: { type: "integer", description: "Bytes" },
+    sha256: { type: "string", description: "Prüfwert SHA-256 des Inhalts (hex)" },
+    gesperrtBis: { ...Datum, description: "Ende der Sperrfrist (OR Art. 958f: 10 Jahre ab Ende des Geschäftsjahres)" },
+    kanal: { type: "string", description: "Eingangskanal (api, mcp, oberflaeche)" },
+    eingegangenAm: { type: "string", format: "date-time" },
+    buchungen: { type: "array", items: Uuid, description: "aktuell verknüpfte Buchungen" },
+    bereitsVorhanden: { type: "boolean", description: "true: derselbe Inhalt war schon archiviert; es gibt kein zweites Exemplar" },
+    verlauf: {
+      type: "array",
+      description: "Glieder der Prüfwert-Kette zu diesem Beleg (Eingang, Zugriffe, Verknüpfungen)",
+      items: {
+        type: "object",
+        properties: {
+          nr: { type: "integer" }, art: { type: "string" }, zeit: { type: "string" }, weg: { type: "string" }, zweck: { type: "string" },
+          buchung: Uuid, pruefwert: { type: "string" },
+          absender: { type: "object", properties: { typ: { type: "string" }, id: { type: ["string", "null"] }, name: { type: ["string", "null"] } } },
+        },
+      },
+    },
+  },
+} as const;
+
+export const Pruefbericht = {
+  $id: "Pruefbericht",
+  type: "object",
+  properties: {
+    ok: { type: "boolean" },
+    glieder: { type: "integer" },
+    pruefwert: { type: ["string", "null"], description: "Prüfwert des letzten Glieds (Kopf der Kette)" },
+    befunde: { type: "array", items: { type: "object", properties: { nr: { type: ["integer", "null"] }, befund: { type: "string" } } } },
+    siegel: { type: "object", properties: { anzahl: { type: "integer" }, letztes: { type: ["string", "null"] }, letztesBisNr: { type: ["integer", "null"] } } },
+    belege: { type: "object", properties: { geprueft: { type: "integer" }, ohneInhalt: { type: "integer" } } },
+  },
+} as const;
+
+export const ALLE = [Beleg, Pruefbericht, Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, Partner, Kostenstelle];

@@ -1,0 +1,256 @@
+/**
+ * Einziger Zugang der Oberfläche zum Server (F6 AK3): nur die öffentliche API unter /v1
+ * (REST wie in /v1/openapi.json beschrieben, Anmeldung unter /v1/auth). Keine anderen Aufrufe.
+ * Die Sitzung läuft über das Cookie von Better Auth, dieselbe Anmeldung wie für MCP.
+ */
+
+export type Status = "entwurf" | "gebucht" | "storniert";
+export type Seite = "S" | "H";
+
+export interface Unternehmen {
+  id: string;
+  name: string;
+  uid?: string | null;
+  mwst_nummer?: string | null;
+  rechtsform: string;
+  mwst_methode: string;
+  waehrung: string;
+}
+
+export interface Konto {
+  id: string;
+  nummer: string;
+  bezeichnung: string | { de?: string };
+  art: string;
+  gruppe: string | null;
+  gesperrt: boolean;
+  sammelkonto: string | null;
+  kostenstelle_pflicht?: boolean;
+}
+
+export interface Kostenstelle {
+  id: string;
+  nummer: string;
+  bezeichnung: string;
+  aktiv: boolean;
+}
+
+export interface Zeile {
+  zeile?: number;
+  kontoId: string;
+  kontoNummer?: string;
+  seite: Seite;
+  betrag: string;
+  mwstCodeId?: string | null;
+  mwstBetrag?: string | null;
+  text?: string | null;
+  kostenstelleId?: string | null;
+  geschaeftspartnerId?: string | null;
+}
+
+export interface Buchung {
+  id: string;
+  unternehmenId: string;
+  datum: string;
+  belegnummer: string | null;
+  text: string;
+  status: Status;
+  stornoVon: string | null;
+  storniertDurch: string | null;
+  quelle: string;
+  erfasstAm: string;
+  gebuchtAm: string | null;
+  zeilen: Zeile[];
+}
+
+export interface Journalzeile {
+  id: string;
+  datum: string;
+  belegnummer: string | null;
+  text: string;
+  status: Status;
+  quelle: string;
+  erfasst_am: string;
+  zeilen: Zeile[];
+}
+
+export interface Protokolleintrag {
+  id: string;
+  tabelle: string;
+  aktion: string;
+  absender: { typ: string; id: string | null; name: string | null };
+  weg: string;
+  zeitpunkt: string;
+}
+
+export interface Sitzung {
+  user: { id: string; name: string; email: string; twoFactorEnabled?: boolean | null };
+}
+
+/** Fehler der API (Problem Details, RFC 9457) mit fachlichem Code */
+// F8 Berichte
+export interface BerichtKonto { nummer: string; bezeichnung: string; betrag: string }
+export interface BerichtGruppe { gruppe: string; betrag: string; konten: BerichtKonto[] }
+export interface BerichtPosition { position: string; betrag: string; gruppen: BerichtGruppe[] }
+export interface BerichtAbschnitt { abschnitt: string; betrag: string; positionen: BerichtPosition[] }
+export interface Bilanz {
+  unternehmen: string;
+  stichtag: string;
+  geschaeftsjahrBeginn: string;
+  aktiven: BerichtAbschnitt[];
+  passiven: BerichtAbschnitt[];
+  summeAktiven: string;
+  summePassiven: string;
+  gewinnLaufend: string;
+  gewinnVorjahre: string;
+  nichtZugeordnet: BerichtKonto[];
+}
+export interface Erfolgsrechnung { unternehmen: string; von: string; bis: string; positionen: BerichtPosition[]; ergebnis: string; nichtZugeordnet: BerichtKonto[] }
+export interface Saldenliste {
+  unternehmen: string;
+  von: string | null;
+  bis: string;
+  zeilen: { nummer: string; bezeichnung: string; art: string; soll: string; haben: string; saldo: string }[];
+  summeSoll: string;
+  summeHaben: string;
+  summeSaldo: string;
+}
+// K8 Datenübernahme aus Banana
+export type UebernahmeAktion = "gleich" | "anlegen" | "sammelkonto" | "zuordnen" | "weglassen";
+export type UebernahmeEntscheid = { aktion: "anlegen"; gruppe?: string } | { aktion: "zuordnen"; ziel: string } | { aktion: "weglassen" };
+export interface UebernahmeZuordnung {
+  quelle: { nummer: string; bezeichnung: string; klasse: number; gruppe: string; waehrung: string; eroeffnung: string; saldo: string };
+  aktion: UebernahmeAktion;
+  ziel: string | null;
+  art: string;
+  gruppe: string | null;
+  rueckfrage: string | null;
+}
+export interface UebernahmeVorschau {
+  format: string;
+  konten: UebernahmeZuordnung[];
+  vortrag: { zeilen: { nummer: string; seite: "S" | "H"; betrag: string }[]; summeSoll: string; summeHaben: string; differenz: string };
+  rueckfragen: number;
+  gruppen: { gruppe: string; art: string }[];
+}
+export interface UebernahmeErgebnis {
+  buchung: { id: string; belegnummer: string | null } | null;
+  angelegt: string[];
+  abstimmung: { nummer: string; quellKonten: string[]; quelle: string; rebell: string; differenz: string }[];
+  wiederholt: boolean;
+}
+// F9 Belegarchiv
+export interface Beleg {
+  id: string;
+  unternehmenId: string;
+  dateiname: string;
+  medientyp: string;
+  groesse: number;
+  sha256: string;
+  gesperrtBis: string;
+  kanal: string;
+  eingegangenAm: string;
+  buchungen: string[];
+  bereitsVorhanden?: boolean;
+  verlauf?: { nr: number; art: string; zeit: string; weg: string; zweck?: string; buchung?: string; absender: { typ: string; id: string | null; name: string | null } }[];
+}
+export interface Pruefbericht {
+  ok: boolean;
+  glieder: number;
+  pruefwert: string | null;
+  befunde: { nr: number | null; befund: string }[];
+  siegel: { anzahl: number; letztes: string | null; letztesBisNr: number | null };
+  belege: { geprueft: number; ohneInhalt: number };
+}
+
+export type BerichtArt = "bilanz" | "erfolgsrechnung" | "saldenliste";
+
+export class ApiFehler extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function aufruf<T>(methode: string, pfad: string, body?: unknown, idempotent = false): Promise<T> {
+  const headers: Record<string, string> = { accept: "application/json" };
+  const roh = body instanceof Blob;
+  if (body !== undefined) headers["content-type"] = roh ? body.type || "application/octet-stream" : "application/json";
+  if (idempotent) headers["idempotency-key"] = crypto.randomUUID();
+  const r = await fetch(pfad, { method: methode, headers, credentials: "same-origin", body: body === undefined ? undefined : roh ? body : JSON.stringify(body) });
+  if (r.status === 204) return undefined as T;
+  const j = await r.json().catch(() => null);
+  if (!r.ok) {
+    const code = j?.code ?? "fehler";
+    const text = [j?.title ?? j?.message ?? `Fehler ${r.status}`, j?.detail].filter(Boolean).join(": ");
+    throw new ApiFehler(r.status, code, text);
+  }
+  return j as T;
+}
+
+const berichtPfad = (uid: string, art: BerichtArt, f: Record<string, string>) => `${u(uid)}/berichte/${art}?${new URLSearchParams(f)}`;
+
+const u = (id: string) => `/v1/unternehmen/${encodeURIComponent(id)}`;
+
+export const api = {
+  // Anmeldung (Better Auth unter /v1/auth)
+  sitzung: () => aufruf<Sitzung | null>("GET", "/v1/auth/get-session"),
+  anmelden: (email: string, password: string) =>
+    aufruf<{ twoFactorRedirect?: boolean }>("POST", "/v1/auth/sign-in/email", { email, password }),
+  codeBestaetigen: (code: string) => aufruf<unknown>("POST", "/v1/auth/two-factor/verify-totp", { code }),
+  abmelden: () => aufruf<unknown>("POST", "/v1/auth/sign-out", {}),
+  zweiFaktorEinschalten: (password: string) =>
+    aufruf<{ totpURI: string; backupCodes: string[] }>("POST", "/v1/auth/two-factor/enable", { password }),
+  zweiFaktorAusschalten: (password: string) => aufruf<unknown>("POST", "/v1/auth/two-factor/disable", { password }),
+
+  // REST /v1
+  unternehmen: () => aufruf<Unternehmen[]>("GET", "/v1/unternehmen"),
+  unternehmenAendern: (uid: string, b: { name?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: string }) =>
+    aufruf<Unternehmen>("PATCH", u(uid), b, true),
+  konten: (uid: string) => aufruf<Konto[]>("GET", `${u(uid)}/konten`),
+  kostenstellen: (uid: string) => aufruf<Kostenstelle[]>("GET", `${u(uid)}/kostenstellen`),
+  journal: (uid: string, f: { status?: Status; nach?: string } = {}) => {
+    const q = new URLSearchParams({ anzahl: "200", mitZeilen: "true" });
+    if (f.status) q.set("status", f.status);
+    if (f.nach) q.set("nach", f.nach);
+    return aufruf<{ eintraege: Journalzeile[]; weiter: string | null }>("GET", `${u(uid)}/buchungen?${q}`);
+  },
+  buchung: (uid: string, id: string) => aufruf<Buchung>("GET", `${u(uid)}/buchungen/${encodeURIComponent(id)}`),
+  protokoll: (uid: string, id: string) => aufruf<Protokolleintrag[]>("GET", `${u(uid)}/buchungen/${encodeURIComponent(id)}/protokoll`),
+  erfassen: (uid: string, b: { datum: string; text: string; zeilen: Zeile[] }) => aufruf<Buchung>("POST", `${u(uid)}/buchungen`, b, true),
+  aendern: (uid: string, id: string, b: { datum?: string; text?: string; zeilen?: Zeile[] }) =>
+    aufruf<Buchung>("PATCH", `${u(uid)}/buchungen/${encodeURIComponent(id)}`, b, true),
+  loeschen: (uid: string, id: string) => aufruf<void>("DELETE", `${u(uid)}/buchungen/${encodeURIComponent(id)}`),
+  freigeben: (uid: string, id: string) => aufruf<Buchung>("POST", `${u(uid)}/buchungen/${encodeURIComponent(id)}/buchen`, undefined, true),
+  stornieren: (uid: string, id: string, b: { datum?: string; text?: string }) =>
+    aufruf<Buchung>("POST", `${u(uid)}/buchungen/${encodeURIComponent(id)}/stornieren`, b, true),
+
+  // F8 Berichte; Export als Link (gleiche Anmeldung über das Sitzungs-Cookie)
+  bilanz: (uid: string, stichtag: string) => aufruf<Bilanz>("GET", berichtPfad(uid, "bilanz", { stichtag })),
+  erfolgsrechnung: (uid: string, von: string, bis: string) => aufruf<Erfolgsrechnung>("GET", berichtPfad(uid, "erfolgsrechnung", { von, bis })),
+  saldenliste: (uid: string, bis: string, von?: string) => aufruf<Saldenliste>("GET", berichtPfad(uid, "saldenliste", { bis, ...(von ? { von } : {}) })),
+  // F9 Belegarchiv; Inhalt als Link (Abruf steht in der Prüfwert-Kette)
+  belege: (uid: string, buchungId?: string) => aufruf<Beleg[]>("GET", `${u(uid)}/belege${buchungId ? `?buchungId=${encodeURIComponent(buchungId)}` : ""}`),
+  beleg: (uid: string, id: string) => aufruf<Beleg>("GET", `${u(uid)}/belege/${encodeURIComponent(id)}`),
+  belegHochladen: (uid: string, datei: File) => aufruf<Beleg>("POST", `${u(uid)}/belege?dateiname=${encodeURIComponent(datei.name)}`, datei, true),
+  belegVerknuepfen: (uid: string, id: string, buchungId: string) =>
+    aufruf<void>("PUT", `${u(uid)}/belege/${encodeURIComponent(id)}/buchungen/${encodeURIComponent(buchungId)}`),
+  belegLoesen: (uid: string, id: string, buchungId: string) =>
+    aufruf<void>("DELETE", `${u(uid)}/belege/${encodeURIComponent(id)}/buchungen/${encodeURIComponent(buchungId)}`),
+  belegInhaltLink: (uid: string, id: string) => `${u(uid)}/belege/${encodeURIComponent(id)}/inhalt`,
+  archivPruefen: () => aufruf<Pruefbericht>("GET", "/v1/archiv/pruefung?inhalte=true"),
+  // K8 Datenübernahme aus Banana (Export als Excel oder Text, Base64)
+  uebernahmeVorschau: (uid: string, inhaltBase64: string, entscheide: Record<string, UebernahmeEntscheid>) =>
+    aufruf<UebernahmeVorschau>("POST", `${u(uid)}/uebernahme/vorschau`, { inhaltBase64, entscheide }),
+  uebernehmen: (uid: string, b: { inhaltBase64: string; beginn: string; entscheide: Record<string, UebernahmeEntscheid> }) =>
+    aufruf<UebernahmeErgebnis>("POST", `${u(uid)}/uebernahme`, b, true),
+  geschaeftsjahrEroeffnen: (uid: string, beginn: string) => aufruf<{ id: string }>("POST", `${u(uid)}/geschaeftsjahre`, { beginn }, true),
+  exportLink: (uid: string, art: BerichtArt, f: Record<string, string>, format: "csv" | "pdf", detail: boolean) =>
+    berichtPfad(uid, art, { ...f, format, detail: String(detail) }),
+};
+
+/** Kontobezeichnung ist mehrsprachig gespeichert; die Oberfläche zeigt Deutsch. */
+export const kontoText = (k: Konto) => (typeof k.bezeichnung === "string" ? k.bezeichnung : (k.bezeichnung.de ?? ""));

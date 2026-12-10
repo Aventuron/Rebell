@@ -1,0 +1,36 @@
+Sektion	Gruppe	Konto	Beschreibung	BKlasse	Gr	Währung	Eröffnung	Saldo
+*			BILANZ					
+1			AKTIVEN					
+		1000	Kasse	1	100	CHF	150.00	80.00
+		1020	Bank Muster & Co. CHF	1	100	CHF	12450.35	9800.10
+		1025	Bank EUR	1	100	EUR	2300.00	2100.00
+	100		Flüssige Mittel		10		14900.35	
+		1091	Lohndurchlaufkonto	1	109	CHF		
+	109		Transferkonten		10			
+		1100	Forderungen aus Lieferungen und Leistungen	1	110	CHF		
+	100A		Summe Debitoren		110		3200.00	
+		1120	Kontokorrent Gesellschafter	1	114	CHF	5000.00	5000.00
+		1176	Verrechnungssteuer	1	114	CHF	35.00	0.00
+	1		Total Aktiven		00		23135.35	
+2			PASSIVEN					
+		2000	Verbindlichkeiten aus Lieferungen und Leistungen	2	200	CHF		
+	200A		Summe Kreditoren		200		-1150.00	
+		2202	MWST Abrechnungskonto	2	220	CHF	-842.10	-120.00
+		2800	Stammkapital	2	280	CHF	-20000.00	-20000.00
+		2950	Gesetzliche Gewinnreserve	2	290	CHF	-500.00	-500.00
+		2970	Gewinnvortrag oder Verlustvortrag	2	297	CHF	-643.25	-643.25
+	2		Total Passiven		00		-23135.35	
+*			ERFOLGSRECHNUNG					
+		3400	Dienstleistungserlöse	4	30	CHF		-18000.00
+		6570	Informatikaufwand inkl. Leasing	3	65	CHF		2400.00
+		6585	Beratung	3	65	CHF		1200.00
+		6950	Finanzertrag	4	69	CHF		-12.00
+01			DEBITOREN					
+		D1	Muster Kunde AG	1	DEB1	CHF	2000.00	
+		D2	Beispiel Handel GmbH	1	DEB1	CHF	1200.00	
+	DEB1		Total Debitoren		100A		3200.00	
+02			KREDITOREN					
+		K1	Lieferant Muster AG	2	KRE1	CHF	-1150.00	
+	KRE1		Total Kreditoren		200A		-1150.00	
+03			KOSTENSTELLEN					
+		.OH	Overhead		KST	CHF		

@@ -1,0 +1,1022 @@
+import { randomBytes } from "node:crypto";
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import swagger from "@fastify/swagger";
+import { FachFehler, FEHLER, type Entscheid } from "@rebell/domain";
+import {
+  Rebell,
+  alsFachFehler,
+  buchungBuchen,
+  buchungErfassen,
+  buchungenListe,
+  buchungLesen,
+  buchungStornieren,
+  entwurfAendern,
+  entwurfLoeschen,
+  geschaeftsjahrEroeffnen,
+  kontenErgaenzen,
+  kontenListe,
+  kontoSaldo,
+  periodeAbschliessen,
+  protokollBuchung,
+  unternehmenAnlegen,
+  unternehmenAendern,
+  bankverbindungen,
+  bankverbindungHinzufuegen,
+  kontoEinstellen,
+  kostenstelleAendern,
+  kostenstelleAnlegen,
+  kostenstellenListe,
+  partnerAendern,
+  partnerAnlegen,
+  partnerLesen,
+  partnerListe,
+  bilanz,
+  erfolgsrechnung,
+  saldenliste,
+  archivPruefen,
+  belegEintragen,
+  belegLesen,
+  belegPruefen,
+  belegVerknuepfen,
+  belegVerlauf,
+  belegVorhanden,
+  belegeFuerPruefung,
+  belegeListe,
+  sha256Hex,
+  speicherSchluessel,
+  sperrfrist,
+  uebernahmeAusfuehren,
+  uebernahmeVorschau,
+  BELEG_HOECHSTENS,
+  type Absender,
+  type Kontext,
+  type Trx,
+  type Weg,
+} from "@rebell/db";
+import { ALLE, Datum, Uuid } from "./schemas.js";
+import type { Auth } from "./auth.js";
+import { graphqlAnbinden } from "./graphql.js";
+import type { Speicher } from "./speicher.js";
+import { alsCsv, alsPdf, bilanzZeilen, erZeilen, saldenlisteZeilen, type Bericht } from "./bericht-export.js";
+
+export interface AppOptionen {
+  rebell: Rebell;
+  /** Better Auth; ohne Angabe nur API-Schlüssel (und die Test-Sitzung) */
+  auth?: Auth;
+  /** Ermittelt den angemeldeten Benutzer aus der Sitzung (Better Auth); null, wenn keine Sitzung besteht. */
+  sitzung?: (req: FastifyRequest) => Promise<string | null>;
+  logger?: boolean;
+  /** Objektspeicher für Belege (F9); ohne Angabe sind die Beleg-Endpunkte nicht verfügbar (503) */
+  speicher?: Speicher;
+  /** Testumgebung: Sperrfrist in Tagen statt 10 Jahre (Entscheid Reto) */
+  archivSperreTage?: number;
+}
+
+declare module "fastify" {
+  interface FastifyRequest {
+    absender?: Absender;
+  }
+}
+
+/** Nur Aufrufe aus demselben Prozess (z. B. MCP-Server) dürfen einen anderen Weg als "api" angeben. */
+export const INTERN = randomBytes(24).toString("hex");
+
+const IDEMPOTENZ = /^[A-Za-z0-9_.:-]{8,200}$/;
+
+function problem(reply: FastifyReply, code: keyof typeof FEHLER, detail?: string) {
+  const f = FEHLER[code];
+  return reply
+    .status(f.status)
+    .type("application/problem+json")
+    .send({ type: `https://rebell.ch/probleme/${code}`, title: f.titel, status: f.status, code, ...(detail ? { detail } : {}) });
+}
+
+export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
+  const app = Fastify({ logger: opt.logger ?? false, ajv: { customOptions: { removeAdditional: false, coerceTypes: true } } });
+  for (const s of ALLE) app.addSchema(s);
+
+  await app.register(swagger, {
+    openapi: {
+      openapi: "3.1.0",
+      info: {
+        title: "Rebell API",
+        version: "1.0.0-sprint1",
+        description:
+          "Schweizer Web-Buchhaltung. REST schreibt und liest; jeder Aufruf nennt das Unternehmen. " +
+          "Schreibende Aufrufe tragen den Kopf Idempotency-Key. Standard ist Entwurf; direkt buchen nur mit entsprechendem Recht.",
+      },
+      servers: [{ url: "/" }],
+      components: {
+        securitySchemes: {
+          apiSchluessel: { type: "http", scheme: "bearer", description: "API-Schlüssel des Mandanten (rbl_…)" },
+        },
+      },
+      security: [{ apiSchluessel: [] }],
+    },
+  });
+
+  // Fehler einheitlich als Problem Details
+  app.setErrorHandler((err, _req, reply) => {
+    const f = alsFachFehler(err);
+    if (f instanceof FachFehler) return problem(reply, f.code, f.detail);
+    const e = err as { validation?: unknown; statusCode?: number; message: string };
+    if (e.validation) return problem(reply, "ungueltige_eingabe", e.message);
+    if (e.statusCode === 415 || e.statusCode === 400) return problem(reply, "ungueltige_eingabe", e.message);
+    app.log.error(err);
+    return reply.status(500).type("application/problem+json").send({ type: "about:blank", title: "Interner Fehler", status: 500, code: "intern" });
+  });
+
+  const herkunft = opt.auth?.options.baseURL ? new URL(opt.auth.options.baseURL).origin : null;
+
+  // Anmeldung: API-Schlüssel (Bearer) oder Sitzung
+  app.addHook("onRequest", async (req, reply) => {
+    if (
+      !req.url.startsWith("/v1/") ||
+      req.url.startsWith("/v1/openapi.json") ||
+      req.url.startsWith("/v1/gesundheit") ||
+      req.url.startsWith("/v1/auth/")
+    )
+      return;
+    const intern = req.headers["x-rebell-intern"] === INTERN;
+    const intBenutzer = req.headers["x-rebell-benutzer"];
+    if (intern && typeof intBenutzer === "string") {
+      req.absender = { typ: "benutzer", benutzerId: intBenutzer };
+      return;
+    }
+    const auth = req.headers.authorization;
+    if (auth?.startsWith("Bearer ")) {
+      req.absender = { typ: "api_schluessel", schluessel: auth.slice(7).trim() };
+      return;
+    }
+    const benutzerId = opt.sitzung ? await opt.sitzung(req) : null;
+    if (benutzerId) {
+      // Schutz vor fremden Seiten (CSRF): Schreiben mit Sitzungs-Cookie nur von der eigenen Herkunft
+      if (req.method !== "GET" && req.method !== "HEAD" && herkunft && req.headers.origin !== herkunft) return problem(reply, "fremde_herkunft");
+      req.absender = { typ: "benutzer", benutzerId };
+      return;
+    }
+    return problem(reply, "nicht_angemeldet");
+  });
+
+  const weg = (req: FastifyRequest): Weg =>
+    req.headers["x-rebell-intern"] === INTERN && req.headers["x-rebell-weg"] === "mcp" ? "mcp" : "api";
+  const als = <T>(req: FastifyRequest, fn: (trx: Trx, k: Kontext) => Promise<T>) => opt.rebell.als(req.absender!, weg(req), fn);
+  const idempotenz = (req: FastifyRequest): string => {
+    const s = req.headers["idempotency-key"];
+    if (typeof s !== "string") throw new FachFehler("idempotenz_schluessel_fehlt");
+    if (!IDEMPOTENZ.test(s)) throw new FachFehler("ungueltige_eingabe", "Idempotency-Key: 8 bis 200 Zeichen, A-Z a-z 0-9 _ . : -");
+    return s;
+  };
+
+  const fehler = (...codes: number[]) => Object.fromEntries(codes.map((c) => [c, { $ref: "Problem#" }]));
+  const idemKopf = {
+    type: "object",
+    properties: { "idempotency-key": { type: "string", description: "Pflicht bei schreibenden Aufrufen; gleicher Schlüssel, gleiches Ergebnis" } },
+  };
+  const UP = { type: "object", required: ["unternehmenId"], properties: { unternehmenId: Uuid } };
+  const UBP = { type: "object", required: ["unternehmenId", "buchungId"], properties: { unternehmenId: Uuid, buchungId: Uuid } };
+  type U = { Params: { unternehmenId: string } };
+  type UB = { Params: { unternehmenId: string; buchungId: string } };
+
+  /** Die Buchung muss zum Unternehmen im Pfad gehören. */
+  const pruefeZugehoerigkeit = async (trx: Trx, k: Kontext, unternehmenId: string, buchungId: string) => {
+    const b = await buchungLesen(trx, k, buchungId);
+    if (b.unternehmenId !== unternehmenId) throw new FachFehler("nicht_gefunden", "Buchung");
+    return b;
+  };
+
+  // Anmeldung (Better Auth): Passwort, Zwei-Faktor, Sitzungen, OAuth 2.1
+  if (opt.auth) {
+    const auth = opt.auth;
+    // OAuth-Token-Endpunkt erwartet application/x-www-form-urlencoded: unverändert weiterreichen
+    app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_req, body, done) => done(null, body));
+    app.route({
+      method: ["GET", "POST"],
+      url: "/v1/auth/*",
+      schema: { hide: true },
+      handler: async (req, reply) => {
+        const url = new URL(req.url, `${req.protocol}://${req.headers.host}`);
+        const headers = new Headers();
+        for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.append(k, Array.isArray(v) ? v.join(", ") : String(v));
+        const antwort = await auth.handler(
+          new Request(url, { method: req.method, headers, ...(req.body !== undefined && req.method !== "GET" ? { body: typeof req.body === "string" ? req.body : JSON.stringify(req.body) } : {}) }),
+        );
+        reply.status(antwort.status);
+        antwort.headers.forEach((wert, name) => {
+          if (name !== "set-cookie") reply.header(name, wert);
+        });
+        const cookies = antwort.headers.getSetCookie();
+        if (cookies.length) reply.header("set-cookie", cookies);
+        return reply.send(antwort.body ? Buffer.from(await antwort.arrayBuffer()) : null);
+      },
+    });
+  }
+
+  app.get("/v1/gesundheit", { schema: { hide: true } }, async () => ({ status: "ok" }));
+  app.get("/v1/openapi.json", { schema: { hide: true } }, async () => app.swagger());
+
+  // ---------------- Unternehmen ----------------
+  app.get("/v1/unternehmen", { schema: { tags: ["Zugang"], summary: "Unternehmen, für die der Zugang eine Rolle hat", response: fehler(401) } }, (req) =>
+    als(req, (trx) =>
+      trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung"]).orderBy("name").execute(),
+    ),
+  );
+
+  app.post<{ Body: { name: string; rechtsform: "einzelfirma" | "gmbh" | "ag"; kontenplan: "vollstaendig" | "schlank"; mwstMethode?: "keine" | "effektiv" | "saldo"; uid?: string; mwstNummer?: string; gjBeginnMonat?: number } }>(
+    "/v1/unternehmen",
+    {
+      schema: {
+        tags: ["Zugang"],
+        summary: "Unternehmen anlegen, mit Kontenplan (vollständig oder schlank) und MWST-Codes",
+        headers: idemKopf,
+        body: { $ref: "UnternehmenEingabe#" },
+        response: fehler(400, 401, 403, 422),
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      const id = await als(req, (trx, k) => unternehmenAnlegen(trx, k, req.body));
+      return reply.status(201).send({ id });
+    },
+  );
+
+  // ---------------- Konten und MWST ----------------
+  app.patch<U & { Body: { name?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: "keine" | "effektiv" | "saldo" } }>(
+    "/v1/unternehmen/:unternehmenId",
+    {
+      schema: {
+        tags: ["Zugang"],
+        summary: "Unternehmen ändern (nur Inhaber): Name, UID, MWST-Nummer, MWST-Methode (solange nichts mit MWST gebucht ist)",
+        params: UP,
+        headers: idemKopf,
+        body: {
+          type: "object", additionalProperties: false, minProperties: 1,
+          properties: {
+            name: { type: "string", minLength: 1, maxLength: 200 },
+            uid: { type: "string", nullable: true },
+            mwstNummer: { type: "string", nullable: true, maxLength: 40 },
+            mwstMethode: { type: "string", enum: ["keine", "effektiv", "saldo"] },
+          },
+        },
+        response: fehler(400, 401, 403, 409, 422),
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => unternehmenAendern(trx, k, req.params.unternehmenId, req.body));
+    },
+  );
+
+  app.get<U>("/v1/unternehmen/:unternehmenId/konten", { schema: { tags: ["Stammdaten"], summary: "Kontenplan", params: UP, response: fehler(401, 403) } }, (req) =>
+    als(req, (trx, k) => kontenListe(trx, k, req.params.unternehmenId)),
+  );
+
+  app.post<U & { Body: { nummern: string[] } }>(
+    "/v1/unternehmen/:unternehmenId/konten/ergaenzen",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Konten aus dem vollständigen KMU-Kontenrahmen ergänzen",
+        params: UP,
+        headers: idemKopf,
+        body: { type: "object", required: ["nummern"], additionalProperties: false, properties: { nummern: { type: "array", items: { type: "string" }, maxItems: 500 } } },
+        response: fehler(400, 401, 403),
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return { ergaenzt: await als(req, (trx, k) => kontenErgaenzen(trx, k, req.params.unternehmenId, req.body.nummern)) };
+    },
+  );
+
+  app.get<U & { Params: { nummer: string }; Querystring: { bis?: string } }>(
+    "/v1/unternehmen/:unternehmenId/konten/:nummer/saldo",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Saldo eines Kontos (gebuchte Buchungen)",
+        params: { type: "object", properties: { unternehmenId: Uuid, nummer: { type: "string" } } },
+        querystring: { type: "object", properties: { bis: Datum } },
+        response: fehler(401, 403, 404),
+      },
+    },
+    (req) => als(req, (trx, k) => kontoSaldo(trx, k, req.params.unternehmenId, req.params.nummer, req.query.bis)),
+  );
+
+  app.patch<U & { Params: { nummer: string }; Body: { kostenstellePflicht?: boolean; gesperrt?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/konten/:nummer",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Konto einstellen: Pflicht-Kostenstelle, Sperre",
+        params: { type: "object", properties: { unternehmenId: Uuid, nummer: { type: "string" } } },
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, minProperties: 1, properties: { kostenstellePflicht: { type: "boolean" }, gesperrt: { type: "boolean" } } },
+        response: fehler(400, 401, 403, 404),
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => kontoEinstellen(trx, k, req.params.unternehmenId, req.params.nummer, req.body));
+    },
+  );
+
+  // ---------------- Kostenstellen (F7) ----------------
+  const KsP = { type: "object", required: ["unternehmenId", "id"], properties: { unternehmenId: Uuid, id: Uuid } };
+  app.get<U>(
+    "/v1/unternehmen/:unternehmenId/kostenstellen",
+    { schema: { tags: ["Stammdaten"], summary: "Kostenstellen", params: UP, response: { 200: { type: "array", items: { $ref: "Kostenstelle#" } }, ...fehler(401, 403) } } },
+    (req) => als(req, (trx, k) => kostenstellenListe(trx, k, req.params.unternehmenId)),
+  );
+  app.post<U & { Body: { nummer: string; bezeichnung: string } }>(
+    "/v1/unternehmen/:unternehmenId/kostenstellen",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Kostenstelle anlegen",
+        params: UP,
+        headers: idemKopf,
+        body: {
+          type: "object", additionalProperties: false, required: ["nummer", "bezeichnung"],
+          properties: { nummer: { type: "string", pattern: "^[A-Za-z0-9._-]{1,20}$" }, bezeichnung: { type: "string", minLength: 1, maxLength: 200 } },
+        },
+        response: { 201: { $ref: "Kostenstelle#" }, ...fehler(400, 401, 403, 409) },
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      return reply.status(201).send(await als(req, (trx, k) => kostenstelleAnlegen(trx, k, req.params.unternehmenId, req.body)));
+    },
+  );
+  app.patch<{ Params: { unternehmenId: string; id: string }; Body: { bezeichnung?: string; aktiv?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/kostenstellen/:id",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Kostenstelle ändern oder deaktivieren",
+        params: KsP,
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, properties: { bezeichnung: { type: "string", minLength: 1, maxLength: 200 }, aktiv: { type: "boolean" } } },
+        response: { 200: { $ref: "Kostenstelle#" }, ...fehler(400, 401, 403, 404) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => kostenstelleAendern(trx, k, req.params.unternehmenId, req.params.id, req.body));
+    },
+  );
+
+  // ---------------- Geschäftspartner (F7) ----------------
+  app.get<U & { Querystring: { suche?: string; rolle?: "kunde" | "lieferant"; nurAktive?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Geschäftspartner (Kunden und Lieferanten) dieses Unternehmens",
+        params: UP,
+        querystring: {
+          type: "object",
+          properties: { suche: { type: "string", maxLength: 100 }, rolle: { type: "string", enum: ["kunde", "lieferant"] }, nurAktive: { type: "boolean" } },
+        },
+        response: { 200: { type: "array", items: { $ref: "Geschaeftspartner#" } }, ...fehler(401, 403) },
+      },
+    },
+    (req) => als(req, (trx, k) => partnerListe(trx, k, req.params.unternehmenId, req.query)),
+  );
+  app.get<{ Params: { unternehmenId: string; id: string } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id",
+    { schema: { tags: ["Stammdaten"], summary: "Geschäftspartner lesen", params: KsP, response: { 200: { $ref: "Geschaeftspartner#" }, ...fehler(401, 403, 404) } } },
+    (req) => als(req, (trx, k) => partnerLesen(trx, k, req.params.unternehmenId, req.params.id)),
+  );
+  app.post<U & { Body: Record<string, never> }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Geschäftspartner anlegen (zentral oder dezentral nach der Führung des Mandanten) oder zentralen Partner verwenden",
+        params: UP,
+        headers: idemKopf,
+        body: { $ref: "PartnerEingabe#" },
+        response: { 201: { $ref: "Geschaeftspartner#" }, ...fehler(400, 401, 403, 409, 422) },
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      return reply.status(201).send(await als(req, (trx, k) => partnerAnlegen(trx, k, req.params.unternehmenId, req.body)));
+    },
+  );
+  app.patch<{ Params: { unternehmenId: string; id: string }; Body: Record<string, never> }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Geschäftspartner ändern (Stammdaten, Rolle, aktiv)",
+        params: KsP,
+        headers: idemKopf,
+        body: { $ref: "PartnerAenderung#" },
+        response: { 200: { $ref: "Geschaeftspartner#" }, ...fehler(400, 401, 403, 404, 422) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => partnerAendern(trx, k, req.params.unternehmenId, req.params.id, req.body));
+    },
+  );
+  app.get<{ Params: { unternehmenId: string; id: string } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/bankverbindungen",
+    { schema: { tags: ["Stammdaten"], summary: "Bankverbindungen mit «gültig ab» (nie überschrieben)", params: KsP, response: fehler(401, 403, 404) } },
+    (req) => als(req, (trx, k) => bankverbindungen(trx, k, req.params.unternehmenId, req.params.id)),
+  );
+  app.post<{ Params: { unternehmenId: string; id: string }; Body: { iban: string; gueltigAb?: string } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/bankverbindungen",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Neue IBAN ab Datum (nur Menschen; Agenten und API-Schlüssel nicht)",
+        params: KsP,
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, required: ["iban"], properties: { iban: { type: "string", maxLength: 42 }, gueltigAb: Datum } },
+        response: fehler(400, 401, 403, 404, 422),
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      await als(req, (trx, k) => bankverbindungHinzufuegen(trx, k, req.params.unternehmenId, req.params.id, req.body));
+      return reply.status(201).send(await als(req, (trx, k) => bankverbindungen(trx, k, req.params.unternehmenId, req.params.id)));
+    },
+  );
+
+  app.get<U>("/v1/unternehmen/:unternehmenId/mwst-codes", { schema: { tags: ["Stammdaten"], summary: "MWST-Codes", params: UP, response: fehler(401, 403) } }, (req) =>
+    als(req, async (trx, k) => {
+      if (!k.lesen.includes(req.params.unternehmenId)) throw new FachFehler("keine_berechtigung");
+      return trx
+        .selectFrom("rebell.mwst_code")
+        .select(["id", "kuerzel", "bezeichnung", "art", "satzart", "saldo_satz_nr", "ziffer", "konto_id", "gesperrt"])
+        .where("unternehmen_id", "=", req.params.unternehmenId)
+        .orderBy("kuerzel")
+        .execute();
+    }),
+  );
+
+  app.get("/v1/mwst-saetze", { schema: { tags: ["Stammdaten"], summary: "MWST-Sätze der ESTV mit gültig ab" } }, (req) =>
+    als(req, (trx) => trx.selectFrom("rebell.mwst_satz").selectAll().orderBy("satzart").orderBy("gueltig_ab").execute()),
+  );
+
+  // ---------------- Perioden ----------------
+  app.post<U & { Body: { beginn: string } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftsjahre",
+    {
+      schema: {
+        tags: ["Perioden"],
+        summary: "Geschäftsjahr mit zwölf Monatsperioden eröffnen",
+        params: UP,
+        headers: idemKopf,
+        body: { type: "object", required: ["beginn"], additionalProperties: false, properties: { beginn: Datum } },
+        response: fehler(400, 401, 403, 422),
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      const id = await als(req, (trx, k) => geschaeftsjahrEroeffnen(trx, k, req.params.unternehmenId, req.body.beginn));
+      return reply.status(201).send({ id });
+    },
+  );
+
+  app.get<U>("/v1/unternehmen/:unternehmenId/perioden", { schema: { tags: ["Perioden"], summary: "Perioden mit Status", params: UP } }, (req) =>
+    als(req, async (trx, k) => {
+      if (!k.lesen.includes(req.params.unternehmenId)) throw new FachFehler("keine_berechtigung");
+      return trx.selectFrom("rebell.periode").select(["beginn", "ende", "status"]).where("unternehmen_id", "=", req.params.unternehmenId).orderBy("beginn").execute();
+    }),
+  );
+
+  app.post<U & { Params: { beginn: string } }>(
+    "/v1/unternehmen/:unternehmenId/perioden/:beginn/abschliessen",
+    {
+      schema: {
+        tags: ["Perioden"],
+        summary: "Periode abschliessen (nur Inhaber)",
+        params: { type: "object", properties: { unternehmenId: Uuid, beginn: Datum } },
+        headers: idemKopf,
+        response: fehler(401, 403, 404),
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      await als(req, (trx, k) => periodeAbschliessen(trx, k, req.params.unternehmenId, req.params.beginn));
+      return { status: "abgeschlossen" };
+    },
+  );
+
+  // ---------------- Buchungen ----------------
+  app.get<U & { Querystring: { status?: "entwurf" | "gebucht" | "storniert"; von?: string; bis?: string; nach?: string; anzahl?: number; mitZeilen?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/buchungen",
+    {
+      schema: {
+        tags: ["Journal"],
+        summary: "Buchungen seitenweise (Cursor)",
+        params: UP,
+        querystring: {
+          type: "object",
+          properties: {
+            status: { type: "string", enum: ["entwurf", "gebucht", "storniert"] },
+            von: Datum,
+            bis: Datum,
+            nach: Uuid,
+            anzahl: { type: "integer", minimum: 1, maximum: 200 },
+            mitZeilen: { type: "boolean", description: "true liefert die Buchungszeilen jeder Buchung mit (Journal)" },
+          },
+        },
+        response: fehler(401, 403),
+      },
+    },
+    (req) => als(req, (trx, k) => buchungenListe(trx, k, req.params.unternehmenId, { ...req.query, anzahl: req.query.anzahl ? Number(req.query.anzahl) : undefined })),
+  );
+
+  app.post<U & { Body: { datum: string; text?: string; zeilen: never[]; buchen?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/buchungen",
+    {
+      schema: {
+        tags: ["Journal"],
+        summary: "Buchung erfassen (Entwurf oder direkt buchen)",
+        params: UP,
+        headers: idemKopf,
+        body: { $ref: "BuchungEingabe#" },
+        response: { 200: { $ref: "Buchung#" }, 201: { $ref: "Buchung#" }, ...fehler(400, 401, 403, 409, 422) },
+      },
+    },
+    async (req, reply) => {
+      const schluessel = idempotenz(req);
+      const r = await als(req, (trx, k) =>
+        buchungErfassen(trx, k, { ...req.body, unternehmenId: req.params.unternehmenId, idempotenzSchluessel: schluessel, quelle: weg(req) }),
+      ).catch(async (e) => {
+        // Gleichzeitiger Aufruf mit demselben Schlüssel: der zweite liest das Ergebnis des ersten
+        const f = e as { code?: string; constraint?: string; cause?: { code?: string } };
+        if (f.code === "23505" || f.cause?.code === "23505") {
+          return als(req, (trx, k) =>
+            buchungErfassen(trx, k, { ...req.body, unternehmenId: req.params.unternehmenId, idempotenzSchluessel: schluessel, quelle: weg(req) }),
+          );
+        }
+        throw e;
+      });
+      return reply.status(r.wiederholt ? 200 : 201).send(r.buchung);
+    },
+  );
+
+  app.get<UB>(
+    "/v1/unternehmen/:unternehmenId/buchungen/:buchungId",
+    { schema: { tags: ["Journal"], summary: "Buchung lesen", params: UBP, response: { 200: { $ref: "Buchung#" }, ...fehler(401, 403, 404) } } },
+    (req) => als(req, (trx, k) => pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId)),
+  );
+
+  app.patch<UB & { Body: { datum?: string; text?: string; zeilen?: never[] } }>(
+    "/v1/unternehmen/:unternehmenId/buchungen/:buchungId",
+    {
+      schema: {
+        tags: ["Journal"],
+        summary: "Entwurf ändern",
+        params: UBP,
+        headers: idemKopf,
+        body: { $ref: "EntwurfAenderung#" },
+        response: { 200: { $ref: "Buchung#" }, ...fehler(400, 401, 403, 404, 409) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, async (trx, k) => {
+        await pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId);
+        return entwurfAendern(trx, k, req.params.buchungId, req.body);
+      });
+    },
+  );
+
+  app.delete<UB>(
+    "/v1/unternehmen/:unternehmenId/buchungen/:buchungId",
+    { schema: { tags: ["Journal"], summary: "Entwurf löschen", params: UBP, response: fehler(401, 403, 404, 409) } },
+    async (req, reply) => {
+      await als(req, async (trx, k) => {
+        await pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId);
+        await entwurfLoeschen(trx, k, req.params.buchungId);
+      });
+      return reply.status(204).send();
+    },
+  );
+
+  app.post<UB>(
+    "/v1/unternehmen/:unternehmenId/buchungen/:buchungId/buchen",
+    {
+      schema: {
+        tags: ["Journal"],
+        summary: "Entwurf buchen (Soll gleich Haben, offene Periode, Belegnummer)",
+        params: UBP,
+        headers: idemKopf,
+        response: { 200: { $ref: "Buchung#" }, ...fehler(401, 403, 404, 409, 422) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, async (trx, k) => {
+        const b = await pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId);
+        if (b.status === "gebucht") return b; // wiederholter Aufruf: gleiches Ergebnis
+        return buchungBuchen(trx, k, req.params.buchungId);
+      });
+    },
+  );
+
+  app.post<UB & { Body: { datum?: string; text?: string } }>(
+    "/v1/unternehmen/:unternehmenId/buchungen/:buchungId/stornieren",
+    {
+      schema: {
+        tags: ["Journal"],
+        summary: "Gebuchte Buchung stornieren (Gegenbuchung)",
+        params: UBP,
+        headers: idemKopf,
+        body: { $ref: "StornoEingabe#" },
+        response: { 201: { $ref: "Buchung#" }, ...fehler(400, 401, 403, 404, 409, 422) },
+      },
+    },
+    async (req, reply) => {
+      const schluessel = idempotenz(req);
+      const storno = await als(req, async (trx, k) => {
+        await pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId);
+        return buchungStornieren(trx, k, req.params.buchungId, { ...(req.body ?? {}), idempotenzSchluessel: schluessel });
+      });
+      return reply.status(201).send(storno);
+    },
+  );
+
+  app.get<UB>(
+    "/v1/unternehmen/:unternehmenId/buchungen/:buchungId/protokoll",
+    { schema: { tags: ["Journal"], summary: "Änderungsprotokoll einer Buchung", params: UBP, response: fehler(401, 403, 404) } },
+    (req) =>
+      als(req, async (trx, k) => {
+        await pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId);
+        return protokollBuchung(trx, k, req.params.buchungId);
+      }),
+  );
+
+  // ---------------- Berichte (F8) ----------------
+  const berichtFormat = {
+    format: { type: "string", enum: ["json", "csv", "pdf"], default: "json", description: "json (vollständig gegliedert), csv oder pdf" },
+    detail: { type: "boolean", default: false, description: "csv/pdf: Detail nach Kontengruppen und Konten statt Mindestgliederung nach OR" },
+  };
+  type BF = { format?: "json" | "csv" | "pdf"; detail?: boolean };
+  const berichtAntwort = async (reply: FastifyReply, format: BF["format"], json: unknown, bericht: () => Bericht, datei: string) => {
+    if (!format || format === "json") return json;
+    const b = bericht();
+    const erstellt = new Date().toLocaleString("de-CH", { timeZone: "Europe/Zurich" });
+    const inhalt = format === "csv" ? alsCsv(b) : await alsPdf(b, erstellt);
+    return reply
+      .type(format === "csv" ? "text/csv; charset=utf-8" : "application/pdf")
+      .header("content-disposition", `attachment; filename="${datei}.${format}"`)
+      .send(inhalt);
+  };
+  const berichtAntworten = {
+    200: { description: "JSON, CSV (text/csv) oder PDF (application/pdf) je nach format", type: "object", additionalProperties: true },
+    ...fehler(400, 401, 403),
+  };
+
+  app.get<U & { Querystring: BF & { von?: string; bis: string } }>(
+    "/v1/unternehmen/:unternehmenId/berichte/saldenliste",
+    {
+      schema: {
+        tags: ["Berichte"],
+        summary: "Saldenliste (Soll, Haben, Saldo je Konto; nur gebuchte Buchungen)",
+        params: UP,
+        querystring: { type: "object", required: ["bis"], properties: { von: Datum, bis: Datum, ...berichtFormat } },
+        response: berichtAntworten,
+      },
+    },
+    async (req, reply) => {
+      const s = await als(req, (trx, k) => saldenliste(trx, k, req.params.unternehmenId, { bis: req.query.bis, ...(req.query.von ? { von: req.query.von } : {}) }));
+      return berichtAntwort(reply, req.query.format, s, () => saldenlisteZeilen(s), `saldenliste-${s.bis}`);
+    },
+  );
+
+  app.get<U & { Querystring: BF & { stichtag: string } }>(
+    "/v1/unternehmen/:unternehmenId/berichte/bilanz",
+    {
+      schema: {
+        tags: ["Berichte"],
+        summary: "Bilanz per Stichtag, gegliedert nach OR Art. 959a, mit Kontengruppen und Konten",
+        params: UP,
+        querystring: { type: "object", required: ["stichtag"], properties: { stichtag: Datum, ...berichtFormat } },
+        response: berichtAntworten,
+      },
+    },
+    async (req, reply) => {
+      const b = await als(req, (trx, k) => bilanz(trx, k, req.params.unternehmenId, req.query.stichtag));
+      return berichtAntwort(reply, req.query.format, b, () => bilanzZeilen(b, req.query.detail ?? false), `bilanz-${b.stichtag}`);
+    },
+  );
+
+  app.get<U & { Querystring: BF & { von: string; bis: string } }>(
+    "/v1/unternehmen/:unternehmenId/berichte/erfolgsrechnung",
+    {
+      schema: {
+        tags: ["Berichte"],
+        summary: "Erfolgsrechnung für einen Zeitraum, gegliedert nach OR Art. 959b Abs. 2, mit Kontengruppen und Konten",
+        params: UP,
+        querystring: { type: "object", required: ["von", "bis"], properties: { von: Datum, bis: Datum, ...berichtFormat } },
+        response: berichtAntworten,
+      },
+    },
+    async (req, reply) => {
+      if (req.query.von > req.query.bis) throw new FachFehler("ungueltige_eingabe", "von liegt nach bis");
+      const e = await als(req, (trx, k) => erfolgsrechnung(trx, k, req.params.unternehmenId, req.query.von, req.query.bis));
+      return berichtAntwort(reply, req.query.format, e, () => erZeilen(e, req.query.detail ?? false), `erfolgsrechnung-${e.von}-${e.bis}`);
+    },
+  );
+
+  // ---------------- Belegarchiv (F9) ----------------
+  app.addContentTypeParser(["application/pdf", "image/jpeg", "image/png", "application/octet-stream"], { parseAs: "buffer", bodyLimit: BELEG_HOECHSTENS + 1024 }, (_req, body, done) =>
+    done(null, body),
+  );
+  const speicher = () => {
+    if (!opt.speicher) throw new FachFehler("speicher_fehler", "kein Belegspeicher eingerichtet");
+    return opt.speicher;
+  };
+  const UBelP = { type: "object", required: ["unternehmenId", "belegId"], properties: { unternehmenId: Uuid, belegId: Uuid } };
+  type UBel = { Params: { unternehmenId: string; belegId: string } };
+  const heuteCH = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+  const belegImUnternehmen = <T extends { unternehmenId: string }>(b: T, unternehmenId: string) => {
+    if (b.unternehmenId !== unternehmenId) throw new FachFehler("nicht_gefunden", "Beleg");
+    return b;
+  };
+
+  app.post<U & { Querystring: { dateiname?: string }; Body: Buffer }>(
+    "/v1/unternehmen/:unternehmenId/belege",
+    {
+      bodyLimit: BELEG_HOECHSTENS + 1024,
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Beleg hochladen (PDF, JPEG, PNG; höchstens 20 MB). Inhalt als Rumpf, Dateityp im Kopf Content-Type",
+        description:
+          "Der Beleg wird mit Prüfwert (SHA-256) archiviert und im Objektspeicher gesperrt (10 Jahre ab Ende des Geschäftsjahres). " +
+          "Derselbe Inhalt im selben Unternehmen ergibt keinen zweiten Beleg (200, bereitsVorhanden).",
+        params: UP,
+        headers: idemKopf,
+        querystring: { type: "object", properties: { dateiname: { type: "string", maxLength: 255 } } },
+        consumes: ["application/pdf", "image/jpeg", "image/png", "application/octet-stream"],
+        response: { 200: { $ref: "Beleg#" }, 201: { $ref: "Beleg#" }, ...fehler(400, 401, 403, 409, 413, 422, 503) },
+      },
+    },
+    async (req, reply) => {
+      const schluessel = idempotenz(req);
+      if (!Buffer.isBuffer(req.body)) throw new FachFehler("beleg_ungueltig", "Inhalt als Rumpf mit Content-Type application/pdf, image/jpeg oder image/png");
+      const inhalt = req.body;
+      const p = belegPruefen(inhalt);
+      const { beleg, neu } = await als(req, async (trx, k) => {
+        const vorhanden = await belegVorhanden(trx, k, req.params.unternehmenId, { sha256: p.sha256, idempotenzSchluessel: schluessel });
+        if (vorhanden) return { beleg: vorhanden, neu: false };
+        const sk = speicherSchluessel(k.mandantId, req.params.unternehmenId, p.sha256);
+        const gesperrtBis = await sperrfrist(trx, req.params.unternehmenId, heuteCH(), opt.archivSperreTage);
+        await speicher().ablegen(sk, inhalt, p.medientyp, gesperrtBis);
+        const b = await belegEintragen(trx, k, {
+          unternehmenId: req.params.unternehmenId,
+          dateiname: req.query.dateiname ?? `beleg-${p.sha256.slice(0, 12)}${p.medientyp === "application/pdf" ? ".pdf" : p.medientyp === "image/png" ? ".png" : ".jpg"}`,
+          ...p,
+          speicherSchluessel: sk,
+          gesperrtBis,
+          idempotenzSchluessel: schluessel,
+        });
+        return { beleg: b, neu: true };
+      });
+      return reply.status(neu ? 201 : 200).send({ ...beleg, bereitsVorhanden: !neu });
+    },
+  );
+
+  app.get<U & { Querystring: { buchungId?: string; anzahl?: number } }>(
+    "/v1/unternehmen/:unternehmenId/belege",
+    {
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Belege auflisten (neueste zuerst), optional nur die einer Buchung",
+        params: UP,
+        querystring: { type: "object", properties: { buchungId: Uuid, anzahl: { type: "integer", minimum: 1, maximum: 500 } } },
+        response: { 200: { type: "array", items: { $ref: "Beleg#" } }, ...fehler(401, 403) },
+      },
+    },
+    (req) => als(req, (trx, k) => belegeListe(trx, k, req.params.unternehmenId, req.query)),
+  );
+
+  app.get<UBel>(
+    "/v1/unternehmen/:unternehmenId/belege/:belegId",
+    {
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Angaben zu einem Beleg mit Verlauf (der Abruf wird selbst ein Glied der Prüfwert-Kette)",
+        params: UBelP,
+        response: { 200: { $ref: "Beleg#" }, ...fehler(401, 403, 404) },
+      },
+    },
+    (req) =>
+      als(req, async (trx, k) => {
+        const { speicherSchluessel: _, ...b } = belegImUnternehmen(await belegLesen(trx, k, req.params.belegId, "angaben"), req.params.unternehmenId);
+        return { ...b, verlauf: await belegVerlauf(trx, k, b.id) };
+      }),
+  );
+
+  app.get<UBel>(
+    "/v1/unternehmen/:unternehmenId/belege/:belegId/inhalt",
+    {
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Inhalt eines Belegs (Original); jeder Abruf wird ein Glied der Prüfwert-Kette",
+        params: UBelP,
+        produces: ["application/pdf", "image/jpeg", "image/png"],
+        response: fehler(401, 403, 404, 503),
+      },
+    },
+    async (req, reply) => {
+      const { b, inhalt } = await als(req, async (trx, k) => {
+        const b = belegImUnternehmen(await belegLesen(trx, k, req.params.belegId, "inhalt"), req.params.unternehmenId);
+        const inhalt = await speicher().lesen(b.speicherSchluessel);
+        if (sha256Hex(inhalt) !== b.sha256) throw new FachFehler("speicher_fehler", "Inhalt weicht vom Prüfwert ab");
+        return { b, inhalt };
+      });
+      return reply
+        .type(b.medientyp)
+        .header("content-disposition", `inline; filename*=UTF-8''${encodeURIComponent(b.dateiname)}`)
+        .header("x-content-sha256", b.sha256)
+        .send(inhalt);
+    },
+  );
+
+  for (const [methode, aktion] of [["PUT", "verknuepfen"], ["DELETE", "loesen"]] as const) {
+    app.route<{ Params: { unternehmenId: string; belegId: string; buchungId: string } }>({
+      method: methode,
+      url: "/v1/unternehmen/:unternehmenId/belege/:belegId/buchungen/:buchungId",
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: aktion === "verknuepfen" ? "Beleg mit einer Buchung verknüpfen (Glied der Prüfwert-Kette)" : "Verknüpfung lösen (Glied der Prüfwert-Kette; die alte Verknüpfung bleibt nachvollziehbar)",
+        params: { type: "object", required: ["unternehmenId", "belegId", "buchungId"], properties: { unternehmenId: Uuid, belegId: Uuid, buchungId: Uuid } },
+        response: { 204: { type: "null" }, ...fehler(401, 403, 404, 409, 422) },
+      },
+      handler: async (req, reply) => {
+        await als(req, async (trx, k) => {
+          await pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId);
+          await belegVerknuepfen(trx, k, req.params.unternehmenId, req.params.belegId, req.params.buchungId, aktion);
+        });
+        return reply.status(204).send();
+      },
+    });
+  }
+
+  app.get<{ Querystring: { inhalte?: boolean } }>(
+    "/v1/archiv/pruefung",
+    {
+      schema: {
+        tags: ["Belegarchiv"],
+        summary: "Prüfwert-Kette des Mandanten nachrechnen, Siegel prüfen und (inhalte=true) jeden Beleg im Speicher mit seinem Prüfwert vergleichen",
+        querystring: { type: "object", properties: { inhalte: { type: "boolean", default: false } } },
+        response: { 200: { $ref: "Pruefbericht#" }, ...fehler(401, 403) },
+      },
+    },
+    (req) =>
+      als(req, async (trx, k) => {
+        const bericht = await archivPruefen(trx, k);
+        let geprueft = 0;
+        let ohneInhalt = 0;
+        if (req.query.inhalte) {
+          for (const b of await belegeFuerPruefung(trx, k)) {
+            const inhalt = await speicher().lesen(b.speicher_schluessel).catch(() => null);
+            if (!inhalt) {
+              ohneInhalt++;
+              bericht.befunde.push({ nr: null, befund: `Beleg ${b.id}: Inhalt fehlt im Speicher` });
+            } else if (sha256Hex(inhalt) !== b.sha256) {
+              bericht.befunde.push({ nr: null, befund: `Beleg ${b.id}: Inhalt weicht vom Prüfwert ab` });
+            }
+            geprueft++;
+          }
+        }
+        return { ...bericht, ok: bericht.befunde.length === 0, belege: { geprueft, ohneInhalt } };
+      }),
+  );
+
+  // ---------------- Datenübernahme aus Banana (K8 Teil 1) ----------------
+  const SBetrag = { type: "string", pattern: "^-?\\d{1,17}\\.\\d{2}$", description: "Betrag, Soll positiv, Haben negativ" };
+  const UEBERNAHME_HOECHSTENS = 30 * 1024 * 1024;
+  const Entscheide = {
+    type: "object",
+    description: "Entscheide je Konto der Quelle (Kontonummer in Banana): anlegen (mit Gruppe), zuordnen (auf ein Konto in Rebell) oder weglassen",
+    additionalProperties: {
+      type: "object",
+      required: ["aktion"],
+      properties: { aktion: { type: "string", enum: ["anlegen", "zuordnen", "weglassen"] }, gruppe: { type: "string" }, ziel: { type: "string", pattern: "^\\d{3,6}$" } },
+    },
+  };
+  const UebernahmeEingabe = {
+    type: "object",
+    required: ["inhaltBase64"],
+    properties: {
+      inhaltBase64: { type: "string", minLength: 8, description: "Banana-Export (Excel-Datei .xls im XML-Format oder Text mit Tabulator), Base64" },
+      entscheide: Entscheide,
+    },
+  };
+  const Zuordnung = {
+    type: "object",
+    properties: {
+      quelle: {
+        type: "object",
+        properties: { nummer: { type: "string" }, bezeichnung: { type: "string" }, klasse: { type: "integer" }, gruppe: { type: "string" }, waehrung: { type: "string" }, eroeffnung: SBetrag, saldo: SBetrag },
+      },
+      aktion: { type: "string", enum: ["gleich", "anlegen", "sammelkonto", "zuordnen", "weglassen"] },
+      ziel: { type: "string", nullable: true },
+      art: { type: "string" },
+      gruppe: { type: "string", nullable: true },
+      rueckfrage: { type: "string", nullable: true, description: "Gesetzt, wenn die Zuordnung unklar ist; die Übernahme verlangt dann einen Entscheid" },
+    },
+  };
+  const Vortrag = {
+    type: "object",
+    properties: {
+      zeilen: { type: "array", items: { type: "object", properties: { nummer: { type: "string" }, seite: { type: "string", enum: ["S", "H"] }, betrag: SBetrag } } },
+      summeSoll: SBetrag,
+      summeHaben: SBetrag,
+      differenz: SBetrag,
+    },
+  };
+  /** Text aus der Datei: UTF-8 (mit oder ohne BOM), UTF-16 mit BOM, sonst Windows-1252 */
+  const textAus = (b64: string): string => {
+    const b = Buffer.from(b64, "base64");
+    if (b.length > UEBERNAHME_HOECHSTENS) throw new FachFehler("export_ungueltig", "Datei zu gross (höchstens 30 MB)");
+    if (b[0] === 0xff && b[1] === 0xfe) return b.subarray(2).toString("utf16le");
+    const t = new TextDecoder("utf-8", { fatal: false }).decode(b);
+    return t.includes("\uFFFD") ? new TextDecoder("windows-1252").decode(b) : t;
+  };
+
+  app.post<U & { Body: { inhaltBase64: string; entscheide?: Record<string, Entscheid> } }>(
+    "/v1/unternehmen/:unternehmenId/uebernahme/vorschau",
+    {
+      bodyLimit: UEBERNAHME_HOECHSTENS * 2,
+      schema: {
+        tags: ["Datenübernahme"],
+        summary: "Banana-Export lesen und die Zuordnung zum KMU-Kontenrahmen vorschlagen (schreibt nichts)",
+        description:
+          "Liest Konten und Eröffnungssalden aus einem Banana-Export (Excel oder Text; kein Direktimport der .ac2-Datei). " +
+          "Debitoren und Kreditoren als Einzelkonten werden auf die Sammelkonten summiert, Kostenstellen übergangen. Unklare Zuordnungen kommen als Rückfrage.",
+        params: UP,
+        body: UebernahmeEingabe,
+        response: {
+          200: {
+            type: "object",
+            properties: {
+              format: { type: "string" },
+              konten: { type: "array", items: Zuordnung },
+              vortrag: Vortrag,
+              rueckfragen: { type: "integer" },
+              gruppen: { type: "array", items: { type: "object", properties: { gruppe: { type: "string" }, art: { type: "string" } } } },
+            },
+          },
+          ...fehler(400, 401, 403, 413, 422),
+        },
+      },
+    },
+    (req) => als(req, (trx, k) => uebernahmeVorschau(trx, k, req.params.unternehmenId, textAus(req.body.inhaltBase64), req.body.entscheide)),
+  );
+
+  app.post<U & { Body: { inhaltBase64: string; beginn: string; entscheide?: Record<string, Entscheid> } }>(
+    "/v1/unternehmen/:unternehmenId/uebernahme",
+    {
+      bodyLimit: UEBERNAHME_HOECHSTENS * 2,
+      schema: {
+        tags: ["Datenübernahme"],
+        summary: "Kontenplan und Saldovorträge aus dem Banana-Export übernehmen, mit Abstimmung je Konto",
+        description:
+          "Legt fehlende Konten an und bucht die Eröffnungssalden als Saldovortrag am ersten Tag des Geschäftsjahrs (Quelle «import»). " +
+          "Nichts wird übernommen, wenn eine Rückfrage offen ist, die Quelle nicht aufgeht, das Geschäftsjahr schon Buchungen hat " +
+          "oder nach dem Buchen ein Konto vom Quellsystem abweicht.",
+        params: UP,
+        headers: idemKopf,
+        body: { ...UebernahmeEingabe, required: ["inhaltBase64", "beginn"], properties: { ...UebernahmeEingabe.properties, beginn: { ...Datum, description: "Beginn des Geschäftsjahrs (JJJJ-MM-TT)" } } },
+        response: {
+          201: {
+            type: "object",
+            properties: {
+              buchung: { type: "object", nullable: true, properties: { id: Uuid, belegnummer: { type: "string", nullable: true } } },
+              angelegt: { type: "array", items: { type: "string" } },
+              abstimmung: {
+                type: "array",
+                items: { type: "object", properties: { nummer: { type: "string" }, quellKonten: { type: "array", items: { type: "string" } }, quelle: SBetrag, rebell: SBetrag, differenz: SBetrag } },
+              },
+              wiederholt: { type: "boolean" },
+            },
+          },
+          ...fehler(400, 401, 403, 409, 413, 422),
+        },
+      },
+    },
+    async (req, reply) => {
+      const schluessel = idempotenz(req);
+      const r = await als(req, (trx, k) =>
+        uebernahmeAusfuehren(trx, k, req.params.unternehmenId, { inhalt: textAus(req.body.inhaltBase64), beginn: req.body.beginn, entscheide: req.body.entscheide, idempotenzSchluessel: schluessel }),
+      );
+      return reply.status(201).send(r);
+    },
+  );
+
+  // GraphQL nur lesend (F5), unter /v1 mit derselben Anmeldung
+  await graphqlAnbinden(app, opt.rebell);
+
+  return app;
+}
