@@ -30,17 +30,21 @@ type PlatzhalterSeite = keyof typeof PLATZHALTER;
 
 const GLOBAL = { abo: "Abo", zahlungsmethoden: "Zahlungsmethoden" } as const;
 
-const platz = (u: string, seite: PlatzhalterSeite) => ({ titel: PLATZHALTER[seite][1], ziel: linkOptions({ to: "/u/$u/bald/$seite", params: { u, seite } }) });
-const bericht = (u: string, art: string, titel: string) => ({ titel, ziel: linkOptions({ to: "/u/$u/berichte/$art", params: { u, art } }) });
+const platz = (u: string, seite: PlatzhalterSeite) => ({ id: seite as string, titel: PLATZHALTER[seite][1], ziel: linkOptions({ to: "/u/$u/bald/$seite", params: { u, seite } }) });
+const bericht = (u: string, art: string, titel: string) => ({ id: art, titel, ziel: linkOptions({ to: "/u/$u/berichte/$art", params: { u, art } }) });
 
-/** Aufbau des Unternehmens-Menus; «nurInhaber» zeigt die Gruppe nur Inhabern des Unternehmens */
+/**
+ * Aufbau des Unternehmens-Menus; «nurInhaber» zeigt die Gruppe nur Inhabern des Unternehmens.
+ * Jeder Punkt hat einen festen Schlüssel «id» (klein, Ziffern, Bindestrich; nie ändern, er steht bei den Favoriten
+ * der Benutzer). Ein neuer Punkt hier bekommt Stern und Favoriten-Eintrag von selbst.
+ */
 function gruppen(u: string) {
   return [
     {
       titel: "Hauptbuch",
       punkte: [
-        { titel: "Journal", ziel: linkOptions({ to: "/u/$u/journal", params: { u } }) },
-        { titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
+        { id: "journal", titel: "Journal", ziel: linkOptions({ to: "/u/$u/journal", params: { u } }) },
+        { id: "buchung-erfassen", titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
       ],
     },
     { titel: "Debitorenbuchhaltung", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
@@ -53,14 +57,14 @@ function gruppen(u: string) {
     },
     {
       titel: "Dokumentenarchiv",
-      punkte: [{ titel: "Hauptbuchbelege", ziel: linkOptions({ to: "/u/$u/archiv", params: { u } }) }, platz(u, "debitorenbelege"), platz(u, "kreditorenbelege"), platz(u, "bankbelege")],
+      punkte: [{ id: "hauptbuchbelege", titel: "Hauptbuchbelege", ziel: linkOptions({ to: "/u/$u/archiv", params: { u } }) }, platz(u, "debitorenbelege"), platz(u, "kreditorenbelege"), platz(u, "bankbelege")],
     },
     {
       titel: "Einstellungen",
       nurInhaber: true,
       punkte: [
-        { titel: "Unternehmen", ziel: linkOptions({ to: "/u/$u/einstellungen", params: { u } }) },
-        { titel: "Datenübernahme", ziel: linkOptions({ to: "/u/$u/uebernahme", params: { u } }) },
+        { id: "einstellungen-unternehmen", titel: "Unternehmen", ziel: linkOptions({ to: "/u/$u/einstellungen", params: { u } }) },
+        { id: "datenuebernahme", titel: "Datenübernahme", ziel: linkOptions({ to: "/u/$u/uebernahme", params: { u } }) },
       ],
     },
   ];
@@ -91,6 +95,31 @@ export function UnternehmensMenu({ u }: { u: string }) {
       else neu.delete(titel);
       return neu;
     });
+  // Favoriten des Benutzers (Stern neben jedem Punkt), gleich für alle seine Unternehmen
+  const qc = useQueryClient();
+  const favoriten = useQuery({ queryKey: ["favoriten"], queryFn: api.favoriten });
+  const stern = useMutation({
+    mutationFn: (v: { id: string; an: boolean }) => api.favoritSetzen(v.id, v.an),
+    onSuccess: (liste) => qc.setQueryData(["favoriten"], liste),
+  });
+  const sichtbar = alle.filter((g) => !g.nurInhaber || inhaber);
+  const gewaehlt = new Set(favoriten.data ?? []);
+  const punkte = sichtbar.flatMap((g) => g.punkte.map((p) => ({ ...p, gruppe: g.titel })));
+  const mehrfach = new Set(punkte.filter((p) => punkte.some((q) => q !== p && q.titel === p.titel)).map((p) => p.titel));
+  const Stern = ({ id, name }: { id: string; name: string }) => (
+    <button
+      type="button"
+      className="stern"
+      aria-pressed={gewaehlt.has(id)}
+      aria-label={`Favorit: ${name}`}
+      title={gewaehlt.has(id) ? "Aus den Favoriten entfernen" : "Zu den Favoriten"}
+      disabled={!favoriten.isSuccess || stern.isPending}
+      onClick={() => stern.mutate({ id, an: !gewaehlt.has(id) })}
+    >
+      {gewaehlt.has(id) ? "★" : "☆"}
+    </button>
+  );
+  const eigene = punkte.filter((p) => gewaehlt.has(p.id));
   return (
     <nav className="seitenmenu" aria-label="Unternehmens-Menu">
       <Link to="/u/$u/home" params={{ u }} className="home">
@@ -98,22 +127,35 @@ export function UnternehmensMenu({ u }: { u: string }) {
       </Link>
       <details open={offen.has("Favoriten")} onToggle={(e) => umschalten("Favoriten", e.currentTarget.open)}>
         <summary>Favoriten</summary>
-        <p className="hinweis leer">Noch keine Favoriten.</p>
-      </details>
-      {alle
-        .filter((g) => !g.nurInhaber || inhaber)
-        .map((g) => (
-          <details key={g.titel} open={offen.has(g.titel)} onToggle={(e) => umschalten(g.titel, e.currentTarget.open)}>
-            <summary>{g.titel}</summary>
-            <ul aria-label={g.titel}>
-              {g.punkte.map((p) => (
-                <li key={p.titel}>
-                  <Link {...p.ziel}>{p.titel}</Link>
+        {eigene.length === 0 ? (
+          <p className="hinweis leer">Noch keine Favoriten. Wähle sie mit dem Stern neben einem Menupunkt.</p>
+        ) : (
+          <ul aria-label="Favoriten">
+            {eigene.map((p) => {
+              const name = mehrfach.has(p.titel) ? `${p.titel} (${p.gruppe})` : p.titel;
+              return (
+                <li key={p.id}>
+                  <Link {...p.ziel}>{name}</Link>
+                  <Stern id={p.id} name={name} />
                 </li>
-              ))}
-            </ul>
-          </details>
-        ))}
+              );
+            })}
+          </ul>
+        )}
+      </details>
+      {sichtbar.map((g) => (
+        <details key={g.titel} open={offen.has(g.titel)} onToggle={(e) => umschalten(g.titel, e.currentTarget.open)}>
+          <summary>{g.titel}</summary>
+          <ul aria-label={g.titel}>
+            {g.punkte.map((p) => (
+              <li key={p.id}>
+                <Link {...p.ziel}>{p.titel}</Link>
+                <Stern id={p.id} name={mehrfach.has(p.titel) ? `${p.titel} (${g.titel})` : p.titel} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
     </nav>
   );
 }

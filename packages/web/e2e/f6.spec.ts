@@ -259,6 +259,24 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
   await expect(links.locator("details[open] > summary")).toHaveText(["Einstellungen"]);
   await links.locator("summary", { hasText: "Favoriten" }).click();
   await expect(links.getByText("Noch keine Favoriten.")).toBeVisible();
+
+  // Favoriten: jeder Benutzer wählt sie mit dem Stern; gleichnamige Punkte tragen die Gruppe im Namen
+  const favoriten = links.locator('ul[aria-label="Favoriten"]');
+  await links.locator("summary", { hasText: "Berichtswesen" }).click();
+  await links.getByRole("button", { name: "Favorit: Bilanz" }).click();
+  await expect(favoriten.getByRole("link")).toHaveText(["Bilanz"]);
+  await links.locator("summary", { hasText: "Kreditorenbuchhaltung" }).click();
+  await links.getByRole("button", { name: "Favorit: Offene Posten (Kreditorenbuchhaltung)" }).click();
+  await expect(favoriten.getByRole("link")).toHaveText(["Offene Posten (Kreditorenbuchhaltung)", "Bilanz"]);
+  await page.reload();
+  await expect(links.locator('ul[aria-label="Favoriten"] a')).toHaveText(["Offene Posten (Kreditorenbuchhaltung)", "Bilanz"]);
+  await links.locator("summary", { hasText: "Favoriten" }).click();
+  await favoriten.getByRole("link", { name: "Bilanz" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Bilanz" })).toBeVisible();
+  await expect(links.locator('ul[aria-label="Berichtswesen"]').getByRole("button", { name: "Favorit: Bilanz" })).toHaveAttribute("aria-pressed", "true");
+  await favoriten.getByRole("button", { name: "Favorit: Bilanz" }).click();
+  await favoriten.getByRole("button", { name: /Favorit: Offene Posten/ }).click();
+  await expect(links.getByText("Noch keine Favoriten.")).toBeVisible();
   // eigener Scroll-Bereich: das Menu rollt für sich, die Seite als Ganzes nicht
   expect(await links.evaluate((n) => getComputedStyle(n).overflowY)).toBe("auto");
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
