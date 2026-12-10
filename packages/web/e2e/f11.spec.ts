@@ -48,7 +48,7 @@ async function anmeldenVersuch(page: Page, email: string) {
   await page.getByRole("button", { name: "Anmelden" }).click();
 }
 
-test("AK1/AK2: registrieren mit zehn Angaben; die Seite kündigt die Bestätigungsmail an", async () => {
+test("AK1/AK2: registrieren mit elf Angaben; die Seite kündigt die Bestätigungsmail an", async () => {
   await kundin.goto("/");
   await kundin.getByRole("link", { name: "Registrieren" }).click();
   await expect(kundin.getByRole("heading", { name: "Bei Rebell registrieren" })).toBeVisible();
@@ -59,6 +59,7 @@ test("AK1/AK2: registrieren mit zehn Angaben; die Seite kündigt die Bestätigun
   await kundin.getByLabel("Passwort (mindestens 12 Zeichen)").fill(PASSWORT);
   await kundin.getByLabel("Passwort wiederholen").fill("ein-anderes-Passwort-2026");
   await kundin.getByLabel("Unternehmen", { exact: true }).fill("Neukundin Treuhand GmbH");
+  await kundin.getByLabel("Rechtsform").selectOption("gmbh");
   await kundin.getByLabel("Strasse", { exact: true }).fill("Seestrasse");
   await kundin.getByLabel("Strasse Nr.").fill("7");
   await kundin.getByLabel("PLZ").fill("6300");
@@ -113,6 +114,7 @@ test("AK4/AK5/AK6: Super-Admin sieht die Registrierung mit allen Angaben und gen
   await expect(zeile).toContainText("Anna Neukundin");
   await expect(zeile).toContainText(NEU);
   await expect(zeile).toContainText("Seestrasse 7, 6300 Zug, Schweiz");
+  await expect(zeile.getByRole("cell", { name: "GmbH", exact: true })).toBeVisible();
   await zeile.getByRole("button", { name: /genehmigen/ }).click();
   await expect(admin.getByRole("status")).toContainText("Genehmigt: Neukundin Treuhand GmbH");
   await expect(admin.getByText("Keine offenen Registrierungen.")).toBeVisible();
@@ -123,7 +125,7 @@ test("AK4/AK5/AK6: Super-Admin sieht die Registrierung mit allen Angaben und gen
 test("AK5: nach der Genehmigung anmelden, Unternehmen einrichten und im Journal landen", async () => {
   await anmeldenVersuch(kundin, NEU);
   await expect(kundin.getByRole("heading", { name: "Neukundin Treuhand GmbH einrichten" })).toBeVisible();
-  await kundin.getByLabel("Rechtsform").selectOption("gmbh");
+  await expect(kundin.getByLabel("Rechtsform")).toHaveValue("gmbh");
   await kundin.getByLabel("Kontenplan (KMU)").selectOption("schlank");
   await kundin.getByLabel("Mehrwertsteuer").selectOption("effektiv");
   await kundin.getByRole("button", { name: "Einrichten" }).click();
@@ -145,6 +147,7 @@ test("AK5: Ablehnen mit Begründung; die Person erhält die Absage", async ({ re
   await zweite.getByLabel("Passwort (mindestens 12 Zeichen)").fill(PASSWORT);
   await zweite.getByLabel("Passwort wiederholen").fill(PASSWORT);
   await zweite.getByLabel("Unternehmen", { exact: true }).fill("Abgelehnt AG");
+  await zweite.getByLabel("Rechtsform").selectOption("ag");
   await zweite.getByLabel("Strasse", { exact: true }).fill("Hauptstrasse");
   await zweite.getByLabel("Strasse Nr.").fill("1");
   await zweite.getByLabel("PLZ").fill("3000");

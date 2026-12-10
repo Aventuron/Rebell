@@ -38,6 +38,7 @@ interface Eingabe {
   email: string;
   passwort: string;
   unternehmen: string;
+  rechtsform: "einzelfirma" | "gmbh" | "ag";
   strasse: string;
   strasseNr: string;
   plz: string;
@@ -50,13 +51,14 @@ const EMAIL = { type: "string", maxLength: 254, pattern: "^[^@\\s]+@[^@\\s]+\\.[
 const EINGABE = {
   type: "object",
   additionalProperties: false,
-  required: ["vorname", "name", "email", "passwort", "unternehmen", "strasse", "strasseNr", "plz", "ort", "land"],
+  required: ["vorname", "name", "email", "passwort", "unternehmen", "rechtsform", "strasse", "strasseNr", "plz", "ort", "land"],
   properties: {
     vorname: text(100),
     name: text(100),
     email: EMAIL,
     passwort: { type: "string", minLength: 12, maxLength: 128 },
     unternehmen: text(200),
+    rechtsform: { type: "string", enum: ["einzelfirma", "gmbh", "ag"] },
     strasse: text(200),
     strasseNr: text(20),
     plz: text(12),
@@ -121,7 +123,7 @@ export function registrierungAnbinden(
       // Das Passwort wird immer gehasht, damit die Antwortzeit nichts über bestehende Konten verrät
       const passwortHash = await hashPassword(e.passwort);
       const ergebnis = await registrierungAnlegen(o.pool, {
-        vorname: e.vorname, name: e.name, email, passwortHash, unternehmen: e.unternehmen,
+        vorname: e.vorname, name: e.name, email, passwortHash, unternehmen: e.unternehmen, rechtsform: e.rechtsform,
         strasse: e.strasse, strasseNr: e.strasseNr, plz: e.plz, ort: e.ort, land, tokenHash: tokenHash(token),
       });
       if (ergebnis === "angelegt") {
@@ -254,7 +256,7 @@ export function registrierungAnbinden(
           betreff: "Rebell: Dein Konto ist freigeschaltet",
           text:
             `Hallo ${r.vorname}\n\nDeine Registrierung für «${r.unternehmen}» ist genehmigt. Du kannst dich jetzt mit deiner E-Mail-Adresse und deinem Passwort anmelden:\n\n${o.basisUrl}/\n\n` +
-            `Beim ersten Anmelden wählst du die Rechtsform und den Kontenplan.${gruss}`,
+            `Beim ersten Anmelden wählst du den Kontenplan und das erste Geschäftsjahr.${gruss}`,
         })
         .catch((err) => req.log.error(err, "Mail «freigeschaltet» nicht versendet"));
       return { status: "genehmigt", mandantId: r.mandantId, unternehmenId: r.unternehmenId };

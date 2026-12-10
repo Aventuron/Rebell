@@ -14,7 +14,7 @@ export function laender(): { code: string; name: string }[] {
   return [...alle.slice(0, 6), ...alle.slice(6).sort((a, b) => a.name.localeCompare(b.name, "de-CH"))];
 }
 
-/** Registrieren (F11): neun Angaben und das Passwort; danach Bestätigung per E-Mail und Genehmigung durch den Betreiber */
+/** Registrieren (F11): Person, Unternehmen mit Rechtsform und Adresse, Passwort; danach Bestätigung per E-Mail und Genehmigung durch den Betreiber */
 export function Registrieren() {
   const liste = useMemo(laender, []);
   const [land, setLand] = useState("CH");
@@ -32,7 +32,7 @@ export function Registrieren() {
     setLaeuft(true);
     try {
       await api.registrieren({
-        vorname: t("vorname"), name: t("name"), email: t("email"), passwort: String(f.get("passwort")), unternehmen: t("unternehmen"),
+        vorname: t("vorname"), name: t("name"), email: t("email"), passwort: String(f.get("passwort")), unternehmen: t("unternehmen"), rechtsform: t("rechtsform"),
         strasse: t("strasse"), strasseNr: t("strasseNr"), plz: t("plz"), ort: t("ort"), land,
       });
       setGesendetAn(t("email"));
@@ -103,6 +103,15 @@ export function Registrieren() {
           <legend>Unternehmen</legend>
           <label htmlFor="unternehmen">Unternehmen</label>
           <input id="unternehmen" name="unternehmen" autoComplete="organization" maxLength={200} required />
+          <label htmlFor="rechtsform">Rechtsform</label>
+          <select id="rechtsform" name="rechtsform" required defaultValue="">
+            <option value="" disabled>
+              Bitte wählen …
+            </option>
+            <option value="einzelfirma">Einzelfirma</option>
+            <option value="gmbh">GmbH</option>
+            <option value="ag">AG</option>
+          </select>
           <div className="paar breit-schmal">
             <div>
               <label htmlFor="strasse">Strasse</label>

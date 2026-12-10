@@ -11,14 +11,14 @@
 Reto will, dass sich neue Kunden selbst bei Rebell registrieren können. Solange Rebell im Aufbau ist, soll ein Super-Admin (vorerst Reto) jede Registrierung genehmigen, bevor das Konto benutzt werden kann.
 
 ## Ergebnis
-- Auf der Anmeldeseite gibt es neu «Registrieren». Die Person gibt ein: Vorname, Name, E-Mail-Adresse, Passwort, Unternehmen, Strasse, Strasse Nr., PLZ, Ort, Land.
+- Auf der Anmeldeseite gibt es neu «Registrieren». Die Person gibt ein: Vorname, Name, E-Mail-Adresse, Passwort, Unternehmen, Rechtsform (Einzelfirma, GmbH, AG), Strasse, Strasse Nr., PLZ, Ort, Land.
 - Die Person bekommt eine E-Mail mit einem Link und bestätigt damit ihre E-Mail-Adresse.
 - Danach erscheint die Registrierung auf der neuen Super-Admin-Seite. Der Super-Admin genehmigt sie oder lehnt sie ab.
 - Mit der Genehmigung entstehen der Mandant und das Unternehmen mit der angegebenen Adresse. Die Person ist dort Inhaberin und kann sich anmelden.
 - Die bisherige Anmeldung (Passwort, Zwei-Faktor, Einladung in ein bestehendes Unternehmen) bleibt, wie sie ist.
 
 ## Akzeptanzkriterien
-1. Alle zehn Felder sind Pflicht. Das Passwort hat mindestens 12 Zeichen. Land ist eine Auswahlliste, vorbelegt mit «Schweiz». Bei Land Schweiz hat die PLZ vier Ziffern.
+1. Alle elf Felder sind Pflicht. Das Passwort hat mindestens 12 Zeichen. Land ist eine Auswahlliste, vorbelegt mit «Schweiz». Bei Land Schweiz hat die PLZ vier Ziffern.
 2. Nach dem Absenden geht innert einer Minute eine Bestätigungsmail an die Adresse. Der Link gilt 24 Stunden und nur einmal. Die Mail lässt sich neu anfordern.
 3. Anmelden ist erst möglich, wenn beides erfüllt ist: E-Mail bestätigt und vom Super-Admin genehmigt. Vorher sagt die Anmeldeseite klar, was noch fehlt («E-Mail noch nicht bestätigt» oder «Wartet auf Genehmigung»).
 4. Die Super-Admin-Seite zeigt nur Registrierungen mit bestätigter E-Mail, mit allen Angaben und dem Datum, die älteste zuoberst. Es gibt die Knöpfe «Genehmigen» und «Ablehnen» (Begründung freiwillig).
@@ -44,16 +44,17 @@ Reto will, dass sich neue Kunden selbst bei Rebell registrieren können. Solange
 ## Festlegungen (von Reto bestätigt, 10.12.2026)
 1. Reihenfolge: zuerst E-Mail bestätigen, erst dann erscheint die Registrierung zur Genehmigung.
 2. Mit der Genehmigung entsteht sofort ein eigener Mandant mit dem Unternehmen; der Kontenplan (vollständig oder schlank) wird beim ersten Anmelden gewählt.
+6. Ergänzung Reto 10.12.2026: Die Rechtsform wird schon bei der Registrierung abgefragt (Pflichtfeld) und steht auf der Super-Admin-Seite.
 3. Reto ist der erste Super-Admin, mit seinem bestehenden Konto. Er schaltet dafür Zwei-Faktor ein.
 4. Die Mails gehen über das bestehende Brevo-Konto, Absender z. B. noreply@alpaca-consulting.ch.
 5. Löschfrist 30 Tage für abgelehnte und unbestätigte Registrierungen.
 
 ## Spezifikation (abgeleitet)
 
-**Datenmodell (Migration 0009).**
+**Datenmodell (Migrationen 0009 und 0010).**
 - `registrierung`: Angaben der Person und des Unternehmens, Passwort nur als Hash (scrypt wie Better Auth), Token der Bestätigungsmail nur als Hash, Status `unbestaetigt`, `bestaetigt`, `genehmigt`, `abgelehnt`. Keine Rechte für die App-Rolle; Zugriff nur über Funktionen der Datenbank.
 - `super_admin` und `betreiber_protokoll` (unveränderbar: wer, wann, welche Registrierung, Begründung).
-- `unternehmen`: Strasse, Strasse Nr., PLZ, Ort, Land. Die Rechtsform ist leer, bis die Inhaberin das Unternehmen einrichtet.
+- `unternehmen`: Strasse, Strasse Nr., PLZ, Ort, Land. Die Rechtsform kommt aus der Registrierung (Migration 0010); `eingerichtet` ist falsch, bis die Inhaberin Kontenplan, MWST-Methode und Geschäftsjahr gewählt hat.
 - Genehmigen legt in einer Transaktion Mandant, Unternehmen, Benutzer (Inhaber) und das Konto für die Anmeldung an und löscht den Passwort-Hash der Registrierung.
 - Mehrere unbestätigte Versuche mit derselben Adresse bleiben getrennt: Jeder Link bestätigt nur seine eigenen Angaben, die anderen verfallen. Höchstens drei Versuche pro Adresse und Tag.
 

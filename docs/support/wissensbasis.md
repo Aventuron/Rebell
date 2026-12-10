@@ -81,7 +81,7 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | Nach der Registrierung kommt keine Bestätigungsmail, sondern «Für diese E-Mail-Adresse gibt es schon ein Konto» | Die Adresse hat bereits ein Konto oder eine wartende Registrierung | Mit dem bestehenden Konto anmelden. Die Seite selbst verrät das absichtlich nicht. |
 | zu_viele_anfragen (429) | Zu viele Versuche von derselben Adresse in 10 Minuten | Später nochmals versuchen. |
 | post_fehler (503) | Der E-Mail-Versand ist ausgefallen | Später die Bestätigungsmail neu anfordern; die Angaben sind gespeichert. |
-| nicht_eingerichtet (409) | Das Unternehmen hat noch keine Rechtsform und keinen Kontenplan | In der Web-Oberfläche anmelden und das Unternehmen einrichten. |
+| nicht_eingerichtet (409) | Das Unternehmen hat noch keinen Kontenplan | In der Web-Oberfläche anmelden und das Unternehmen einrichten. |
 | zwei_faktor_noetig (403) | Die Super-Admin-Seite verlangt Zwei-Faktor | Unter «Sicherheit» einschalten. |
 
 Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registriert ist, und kann Registrierungen weder genehmigen noch ablehnen.

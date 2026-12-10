@@ -48,7 +48,7 @@ const cookieAus = (r: { headers: Record<string, unknown> }) =>
   ([] as string[]).concat((r.headers["set-cookie"] as string | string[]) ?? []).map((c) => c.split(";")[0]).join("; ");
 
 const eingabe = (email: string, mehr: Record<string, unknown> = {}) => ({
-  vorname: "Anna", name: "Muster", email, passwort: PASSWORT, unternehmen: "Muster Treuhand GmbH",
+  vorname: "Anna", name: "Muster", email, passwort: PASSWORT, unternehmen: "Muster Treuhand GmbH", rechtsform: "gmbh",
   strasse: "Bahnhofstrasse", strasseNr: "12a", plz: "8001", ort: "Zürich", land: "CH", ...mehr,
 });
 const registrieren = (email: string, mehr: Record<string, unknown> = {}) => app.inject({ method: "POST", url: "/v1/registrierungen", payload: eingabe(email, mehr) });
@@ -88,17 +88,18 @@ afterAll(async () => {
 });
 
 describe("F11 Registrieren", () => {
-  it("AK1: alle zehn Felder sind Pflicht, Passwort mindestens 12 Zeichen, Land aus der Liste, PLZ Schweiz vier Ziffern", async () => {
-    for (const feld of ["vorname", "name", "email", "passwort", "unternehmen", "strasse", "strasseNr", "plz", "ort", "land"]) {
+  it("AK1: alle elf Felder sind Pflicht, Passwort mindestens 12 Zeichen, Land aus der Liste, PLZ Schweiz vier Ziffern", async () => {
+    for (const feld of ["vorname", "name", "email", "passwort", "unternehmen", "rechtsform", "strasse", "strasseNr", "plz", "ort", "land"]) {
       const e: Record<string, unknown> = eingabe("pflicht@neu.test");
       delete e[feld];
       const r = await app.inject({ method: "POST", url: "/v1/registrierungen", payload: e });
       expect(r.statusCode, feld).toBe(400);
-      const leer = await registrieren("pflicht@neu.test", { [feld]: feld === "land" ? "" : "   " });
+      const leer = await registrieren("pflicht@neu.test", { [feld]: feld === "land" || feld === "rechtsform" ? "" : "   " });
       expect(leer.statusCode, `${feld} leer`).toBe(400);
     }
     expect((await registrieren("pflicht@neu.test", { passwort: "nur-11-lang" })).statusCode).toBe(400);
     expect((await registrieren("pflicht@neu.test", { land: "XX" })).statusCode).toBe(400);
+    expect((await registrieren("pflicht@neu.test", { rechtsform: "verein" })).statusCode).toBe(400);
     expect((await registrieren("pflicht@neu.test", { plz: "80010" })).statusCode).toBe(400);
     expect((await registrieren("keine-adresse", {})).statusCode).toBe(400);
     expect(post.gesendet).toHaveLength(0);
@@ -196,7 +197,7 @@ describe("F11 Registrieren", () => {
     const liste = await offene();
     expect(liste.map((r) => r.email)).toEqual(["anna@neu.test", "carla@neu.test"]);
     expect(liste[0]).toMatchObject({
-      vorname: "Anna", name: "Muster", email: "anna@neu.test", unternehmen: "Muster Treuhand GmbH",
+      vorname: "Anna", name: "Muster", email: "anna@neu.test", unternehmen: "Muster Treuhand GmbH", rechtsform: "gmbh",
       strasse: "Bahnhofstrasse", strasseNr: "12a", plz: "8001", ort: "Zürich", land: "CH",
     });
     expect(Date.parse((liste[0] as never as { bestaetigtAm: string }).bestaetigtAm)).not.toBeNaN();
@@ -218,7 +219,7 @@ describe("F11 Registrieren", () => {
     const cookie = cookieAus(an);
     const u = (await app.inject({ method: "GET", url: "/v1/unternehmen", headers: { cookie } })).json();
     expect(u).toHaveLength(1);
-    expect(u[0]).toMatchObject({ name: "Muster Treuhand GmbH", strasse: "Bahnhofstrasse", strasse_nr: "12a", plz: "8001", ort: "Zürich", land: "CH", rechtsform: null });
+    expect(u[0]).toMatchObject({ name: "Muster Treuhand GmbH", strasse: "Bahnhofstrasse", strasse_nr: "12a", plz: "8001", ort: "Zürich", land: "CH", rechtsform: "gmbh", eingerichtet: false });
     expect(u[0].id).toBe(r.json().unternehmenId);
     // falsches Passwort bleibt falsch; der Hash der Registrierung ist gelöscht
     expect((await anmelden("anna@neu.test", "falsches-Passwort-2026")).statusCode).toBeGreaterThanOrEqual(400);
@@ -236,7 +237,7 @@ describe("F11 Registrieren", () => {
     await expect(t.admin.query("delete from rebell.betreiber_protokoll")).rejects.toThrow(/protokoll_unveraenderbar/);
   });
 
-  it("Annahme 2: beim ersten Anmelden wählt die Inhaberin Rechtsform und Kontenplan (einmal)", async () => {
+  it("Festlegung 2: beim ersten Anmelden wählt die Inhaberin Kontenplan, MWST und Geschäftsjahr (einmal)", async () => {
     const cookie = cookieAus(await anmelden("anna@neu.test"));
     const id = (await app.inject({ method: "GET", url: "/v1/unternehmen", headers: { cookie } })).json()[0].id;
     const kopf = (schluessel: string) => ({ cookie, origin: BASIS, "idempotency-key": schluessel });
@@ -247,7 +248,7 @@ describe("F11 Registrieren", () => {
     expect(ein.statusCode).toBe(204);
     const konten = (await app.inject({ method: "GET", url: `/v1/unternehmen/${id}/konten`, headers: { cookie } })).json();
     expect(konten.length).toBeGreaterThan(20);
-    expect((await app.inject({ method: "GET", url: "/v1/unternehmen", headers: { cookie } })).json()[0]).toMatchObject({ rechtsform: "gmbh", mwst_methode: "effektiv" });
+    expect((await app.inject({ method: "GET", url: "/v1/unternehmen", headers: { cookie } })).json()[0]).toMatchObject({ rechtsform: "gmbh", mwst_methode: "effektiv", eingerichtet: true });
     const nochmal = await app.inject({
       method: "POST", url: `/v1/unternehmen/${id}/einrichten`, headers: kopf("einrichten-2"),
       payload: { rechtsform: "ag", kontenplan: "vollstaendig", geschaeftsjahrBeginn: "2026-01-01" },

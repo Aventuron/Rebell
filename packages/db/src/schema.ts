@@ -18,7 +18,9 @@ export interface Unternehmen {
   id: Generated<string>;
   mandant_id: string;
   name: string;
-  /** null, solange das Unternehmen nach der Registrierung noch nicht eingerichtet ist (F11) */
+  /** false nach der Genehmigung einer Registrierung, bis Kontenplan und Geschäftsjahr gewählt sind (F11) */
+  eingerichtet: Standard<boolean>;
+  /** null nur bei Unternehmen aus Registrierungen ohne Rechtsform (vor Migration 0010) */
   rechtsform: "einzelfirma" | "gmbh" | "ag" | null;
   strasse: string | null;
   strasse_nr: string | null;

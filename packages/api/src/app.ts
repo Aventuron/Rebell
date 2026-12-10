@@ -235,7 +235,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
   // ---------------- Unternehmen ----------------
   app.get("/v1/unternehmen", { schema: { tags: ["Zugang"], summary: "Unternehmen, für die der Zugang eine Rolle hat", response: fehler(401) } }, (req) =>
     als(req, (trx) =>
-      trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land"]).orderBy("name").execute(),
+      trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land", "eingerichtet"]).orderBy("name").execute(),
     ),
   );
 

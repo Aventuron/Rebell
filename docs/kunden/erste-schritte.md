@@ -5,10 +5,10 @@ Stand Sprint 3 (Dezember 2026). Rebell ist eine Schweizer Buchhaltung, die du ü
 ## 1. Registrieren
 
 1. Öffne die Web-Oberfläche deiner Umgebung, z. B. `https://test.rebell.alpaca-consulting.ch`, und klicke auf «Registrieren».
-2. Gib Vorname, Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen und dein Unternehmen mit Adresse ein.
+2. Gib Vorname, Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen und dein Unternehmen mit Rechtsform und Adresse ein.
 3. Du bekommst eine E-Mail mit einem Link. Öffne ihn innert 24 Stunden; damit ist deine E-Mail-Adresse bestätigt. Keine E-Mail erhalten? Schau im Spam-Ordner nach oder lass sie dir auf der Seite nochmals senden.
 4. Wir prüfen deine Registrierung. Sobald sie genehmigt ist, bekommst du eine E-Mail und kannst dich anmelden. Vorher sagt dir die Anmeldeseite, was noch fehlt («E-Mail noch nicht bestätigt» oder «Wartet auf Genehmigung»).
-5. Beim ersten Anmelden wählst du die Rechtsform, den Kontenplan (schlank oder vollständig), die Mehrwertsteuer-Methode und den Beginn des ersten Geschäftsjahrs.
+5. Beim ersten Anmelden wählst du den Kontenplan (schlank oder vollständig), die Mehrwertsteuer-Methode und den Beginn des ersten Geschäftsjahrs.
 
 Abgelehnte und nie bestätigte Registrierungen löschen wir nach 30 Tagen.
 

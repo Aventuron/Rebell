@@ -12,8 +12,9 @@ export interface Unternehmen {
   name: string;
   uid?: string | null;
   mwst_nummer?: string | null;
-  /** null: nach der Registrierung noch nicht eingerichtet (F11) */
   rechtsform: string | null;
+  /** false: nach der Registrierung noch nicht eingerichtet (F11) */
+  eingerichtet?: boolean;
   mwst_methode: string;
   waehrung: string;
   strasse?: string | null;
@@ -29,6 +30,7 @@ export interface RegistrierungEingabe {
   email: string;
   passwort: string;
   unternehmen: string;
+  rechtsform: string;
   strasse: string;
   strasseNr: string;
   plz: string;
@@ -36,7 +38,8 @@ export interface RegistrierungEingabe {
   land: string;
 }
 
-export interface RegistrierungOffen extends Omit<RegistrierungEingabe, "passwort"> {
+export interface RegistrierungOffen extends Omit<RegistrierungEingabe, "passwort" | "rechtsform"> {
+  rechtsform: string | null;
   id: string;
   erstelltAm: string;
   bestaetigtAm: string;

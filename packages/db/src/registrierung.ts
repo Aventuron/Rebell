@@ -11,6 +11,7 @@ export interface RegistrierungEingabe {
   email: string;
   passwortHash: string;
   unternehmen: string;
+  rechtsform: "einzelfirma" | "gmbh" | "ag";
   strasse: string;
   strasseNr: string;
   plz: string;
@@ -25,6 +26,8 @@ export interface RegistrierungOffen {
   name: string;
   email: string;
   unternehmen: string;
+  /** null nur bei Registrierungen von vor der Ergänzung (Migration 0010) */
+  rechtsform: string | null;
   strasse: string;
   strasseNr: string;
   plz: string;
@@ -45,8 +48,8 @@ async function abfrage<T extends pg.QueryResultRow>(pool: pg.Pool, text: string,
 export async function registrierungAnlegen(pool: pg.Pool, e: RegistrierungEingabe): Promise<"angelegt" | "vorhanden" | "zu_viele"> {
   const r = await abfrage<{ ergebnis: "angelegt" | "vorhanden" | "zu_viele" }>(
     pool,
-    "select rebell.registrierung_anlegen($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) as ergebnis",
-    [e.vorname, e.name, e.email, e.passwortHash, e.unternehmen, e.strasse, e.strasseNr, e.plz, e.ort, e.land, e.tokenHash],
+    "select rebell.registrierung_anlegen($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) as ergebnis",
+    [e.vorname, e.name, e.email, e.passwortHash, e.unternehmen, e.rechtsform, e.strasse, e.strasseNr, e.plz, e.ort, e.land, e.tokenHash],
   );
   return r[0]!.ergebnis;
 }
@@ -78,7 +81,7 @@ export async function superAdminEmails(pool: pg.Pool): Promise<string[]> {
 export async function registrierungenOffen(pool: pg.Pool, adminId: string): Promise<RegistrierungOffen[]> {
   const r = await abfrage<Record<string, string>>(pool, "select * from rebell.registrierungen_offen($1)", [adminId]);
   return r.map((z) => ({
-    id: z.id!, vorname: z.vorname!, name: z.name!, email: z.email!, unternehmen: z.unternehmen!, strasse: z.strasse!, strasseNr: z.strasse_nr!,
+    id: z.id!, vorname: z.vorname!, name: z.name!, email: z.email!, unternehmen: z.unternehmen!, rechtsform: z.rechtsform ?? null, strasse: z.strasse!, strasseNr: z.strasse_nr!,
     plz: z.plz!, ort: z.ort!, land: z.land!, erstelltAm: new Date(z.erstellt_am!).toISOString(), bestaetigtAm: new Date(z.bestaetigt_am!).toISOString(),
   }));
 }

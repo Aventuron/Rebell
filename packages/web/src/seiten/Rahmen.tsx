@@ -45,7 +45,7 @@ function Kopf({ name }: { name: string }) {
           onChange={(e) => e.target.value && void navigate({ to: "/u/$u/journal", params: { u: e.target.value } })}
         >
           <option value="">Unternehmen wählen …</option>
-          {unternehmen.data?.filter((x) => x.rechtsform).map((x) => (
+          {unternehmen.data?.filter((x) => x.eingerichtet !== false).map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}
             </option>

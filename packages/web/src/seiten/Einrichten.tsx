@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { api, type Unternehmen } from "../api.js";
 
-/** Erstes Anmelden nach der Genehmigung (F11): Rechtsform, Kontenplan, MWST und erstes Geschäftsjahr wählen */
+/** Erstes Anmelden nach der Genehmigung (F11): Rechtsform (aus der Registrierung), Kontenplan, MWST und erstes Geschäftsjahr wählen */
 export function Einrichten({ unternehmen }: { unternehmen: Unternehmen }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -39,7 +39,7 @@ export function Einrichten({ unternehmen }: { unternehmen: Unternehmen }) {
       <form className="formular" onSubmit={absenden}>
         <label>
           Rechtsform
-          <select name="rechtsform" required defaultValue="">
+          <select name="rechtsform" required defaultValue={unternehmen.rechtsform ?? ""}>
             <option value="" disabled>
               Bitte wählen …
             </option>

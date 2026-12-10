@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { api, type RegistrierungOffen } from "../api.js";
 
 const zeit = (iso: string) => new Date(iso).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" });
+const RECHTSFORM: Record<string, string> = { einzelfirma: "Einzelfirma", gmbh: "GmbH", ag: "AG" };
 const landName = (code: string) => new Intl.DisplayNames(["de-CH"], { type: "region" }).of(code) ?? code;
 
 /** Super-Admin-Seite (F11): Registrierungen genehmigen oder ablehnen. Nur für Super-Admins mit Zwei-Faktor. */
@@ -75,6 +76,7 @@ function Registrierungen() {
               <th>Person</th>
               <th>E-Mail-Adresse</th>
               <th>Unternehmen</th>
+              <th>Rechtsform</th>
               <th>Adresse</th>
               <th></th>
             </tr>
@@ -88,6 +90,7 @@ function Registrierungen() {
                 </td>
                 <td>{r.email}</td>
                 <td>{r.unternehmen}</td>
+                <td>{RECHTSFORM[r.rechtsform ?? ""] ?? "offen"}</td>
                 <td>
                   {r.strasse} {r.strasseNr}, {r.plz} {r.ort}, {landName(r.land)}
                 </td>

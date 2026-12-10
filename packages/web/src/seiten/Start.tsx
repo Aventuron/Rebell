@@ -9,7 +9,7 @@ export function Start() {
   const navigate = useNavigate();
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   // nach der Registrierung: zuerst Rechtsform und Kontenplan wählen (F11)
-  const neu = unternehmen.data?.find((x) => !x.rechtsform);
+  const neu = unternehmen.data?.find((x) => x.eingerichtet === false);
   const einziges = !neu && unternehmen.data?.length === 1 ? unternehmen.data[0] : undefined;
   useEffect(() => {
     if (einziges) void navigate({ to: "/u/$u/journal", params: { u: einziges.id }, replace: true });
