@@ -4,7 +4,7 @@ Stand 6.12.2026 · Entwurf Phase 1, Prioritäten von Reto bestätigt (6.12.2026)
 
 Grundlage: Grobkonzept (Produkt, Stufe 1) und Projektplan. Termine und Umfang ändert nur Reto.
 
-**Planänderung (Reto, 10.12.2026):** Die MVP-Entwicklung läuft dynamisch. Reto bestimmt vor jedem Sprint, was hineinkommt; die Sprint-Tabelle unten ist nur noch ein Vorschlag, wie sich die Arbeit bündeln lässt, ohne feste Reihenfolge und ohne Termine. Prioritäten (Muss, Soll, Kann) und Releases gelten weiter. Marketing und Erstkunden (Namenswahl, Beta-2-Kunden) sind zurückgestellt, bis Reto sie wieder aufnimmt. Ursprünglich geplant waren 8 Sprints vom 8.2. bis 28.5.2027, Beta 1 ab 31.5., Go-Live 12.7.2027.
+**Planänderung (Reto, 10.12.2026):** Die MVP-Entwicklung läuft dynamisch. Reto bestimmt vor jedem Sprint, was hineinkommt; die Sprint-Tabelle unten ist nur noch ein Vorschlag, wie sich die Arbeit bündeln lässt, ohne feste Reihenfolge und ohne Termine. Prioritäten (Muss, Soll, Kann) und Releases gelten weiter. Marketing und Erstkunden (Namenswahl, Beta-2-Kunden) sind zurückgestellt, bis Reto sie wieder aufnimmt. Auch Beta 2, Umzug auf flow.swiss und Go-Live haben keine festen Termine mehr (Entscheid Reto, 10.12.2026). Ursprünglich geplant waren 8 Sprints vom 8.2. bis 28.5.2027, Beta 1 ab 31.5., Umzug 3./4.7., Go-Live 12.7.2027.
 
 ## Releases
 
@@ -13,8 +13,8 @@ Grundlage: Grobkonzept (Produkt, Stufe 1) und Projektplan. Termine und Umfang ä
 | R0 Fundament | mit Sprint 2 (Dezember 2026) | nur Agenten, Testdaten | Mandanten, Benutzer, Journal, Kontenplan, Berichte, Archiv, API und MCP-Grundgerüst |
 | R1 Beta 1 | wenn alle Muss-Funktionen gebaut sind; offen, Reto entscheidet (bisher 28.5.2027) | Reto mit der eigenen Buchhaltung | Alle Muss-Funktionen unten |
 | R2 Beta 2 | offen, hängt am zurückgestellten Erstkunden-Teil (bisher ca. 14.6.2027) | 5 bis 10 fremde Kunden | R1 plus Korrekturen aus Beta 1, Zwei-Faktor und Verschlüsselung pro Mandant Pflicht |
-| R3 Go-Live | 12.7.2027, Termin wird mit Reto geklärt | alle | R2 auf flow.swiss mit Bedrock EU, Abo-Abrechnung produktiv |
-| Nach Go-Live | ab Juli 2027 | alle | Soll- und Kann-Punkte, die nicht in R1 kamen; Französisch |
+| R3 Go-Live | offen, Reto entscheidet (bisher 12.7.2027) | alle | R2 auf flow.swiss mit Bedrock EU, Abo-Abrechnung produktiv |
+| Nach Go-Live | nach R3 | alle | Soll- und Kann-Punkte, die nicht in R1 kamen; Französisch |
 
 ## Prioritäten (von Reto bestätigt am 6.12.2026)
 
