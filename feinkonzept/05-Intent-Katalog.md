@@ -4,7 +4,7 @@ Stand 6.12.2026 · Entwurf Phase 1. Jeder Intent wird von Reto bestätigt; erst 
 
 Für alle Intents gelten die Definition of Done im Projektplan, das Datenmodell (04-Datenmodell.md) und die Autonomie-Regeln (03-KI-Rollen.md). Feldlisten sind Beispiele, nicht abschliessend. Gesetzes- und Normstände werden vor der Umsetzung an der offiziellen Quelle geprüft und im Intent vermerkt.
 
-| # | Intent | Agent | Priorität | Sprint | Status |
+| # | Intent | Agent | Priorität | Paket (Vorschlag) | Status |
 | --- | --- | --- | --- | --- | --- |
 | K1 | Eingangsrechnungen verbuchen | Kreditorenbuchhalter | Muss | 3 | von Reto bestätigt (6.12.2026) |
 | K2 | Ausgangsrechnungen erstellen | Debitorenbuchhalter | Muss | 4 | von Reto bestätigt (6.12.2026) |

@@ -2,16 +2,18 @@
 
 Stand 6.12.2026 · Entwurf Phase 1, Prioritäten von Reto bestätigt (6.12.2026), Freigabe an Gate G2
 
-Grundlage: Grobkonzept (Produkt, Stufe 1) und Projektplan (8 Sprints à 2 Wochen vom 8.2. bis 28.5.2027, Beta 1 ab 31.5., Go-Live 12.7.2027). Termine und Umfang ändert nur Reto.
+Grundlage: Grobkonzept (Produkt, Stufe 1) und Projektplan. Termine und Umfang ändert nur Reto.
+
+**Planänderung (Reto, 10.12.2026):** Die MVP-Entwicklung läuft dynamisch. Reto bestimmt vor jedem Sprint, was hineinkommt; die Sprint-Tabelle unten ist nur noch ein Vorschlag, wie sich die Arbeit bündeln lässt, ohne feste Reihenfolge und ohne Termine. Prioritäten (Muss, Soll, Kann) und Releases gelten weiter. Marketing und Erstkunden (Namenswahl, Beta-2-Kunden) sind zurückgestellt, bis Reto sie wieder aufnimmt. Ursprünglich geplant waren 8 Sprints vom 8.2. bis 28.5.2027, Beta 1 ab 31.5., Go-Live 12.7.2027.
 
 ## Releases
 
 | Release | Wann | Wer nutzt es | Inhalt |
 | --- | --- | --- | --- |
-| R0 Fundament | Ende Sprint 2 (19.3.2027) | nur Agenten, Testdaten | Mandanten, Benutzer, Journal, Kontenplan, Berichte, Archiv, API und MCP-Grundgerüst |
-| R1 Beta 1 | Ende Sprint 8 (28.5.2027) | Reto mit der eigenen Buchhaltung | Alle Muss-Funktionen unten |
-| R2 Beta 2 | ca. 14.6.2027 | 5 bis 10 fremde Kunden | R1 plus Korrekturen aus Beta 1, Zwei-Faktor und Verschlüsselung pro Mandant Pflicht |
-| R3 Go-Live | 12.7.2027 | alle | R2 auf flow.swiss mit Bedrock EU, Abo-Abrechnung produktiv |
+| R0 Fundament | mit Sprint 2 (Dezember 2026) | nur Agenten, Testdaten | Mandanten, Benutzer, Journal, Kontenplan, Berichte, Archiv, API und MCP-Grundgerüst |
+| R1 Beta 1 | wenn alle Muss-Funktionen gebaut sind; offen, Reto entscheidet (bisher 28.5.2027) | Reto mit der eigenen Buchhaltung | Alle Muss-Funktionen unten |
+| R2 Beta 2 | offen, hängt am zurückgestellten Erstkunden-Teil (bisher ca. 14.6.2027) | 5 bis 10 fremde Kunden | R1 plus Korrekturen aus Beta 1, Zwei-Faktor und Verschlüsselung pro Mandant Pflicht |
+| R3 Go-Live | 12.7.2027, Termin wird mit Reto geklärt | alle | R2 auf flow.swiss mit Bedrock EU, Abo-Abrechnung produktiv |
 | Nach Go-Live | ab Juli 2027 | alle | Soll- und Kann-Punkte, die nicht in R1 kamen; Französisch |
 
 ## Prioritäten (von Reto bestätigt am 6.12.2026)
@@ -38,27 +40,29 @@ Grundlage: Grobkonzept (Produkt, Stufe 1) und Projektplan (8 Sprints à 2 Wochen
 
 Abo-Abrechnung und Support-Agent stehen unter Soll, weil sie für Beta 1 (nur Reto) nicht gebraucht werden. Spätestens zum Go-Live müssen sie laufen (G5: Zahlungsabwicklung getestet).
 
-## Sprints (Vorschlag)
+## Mögliche Sprint-Inhalte (Vorschlag, keine feste Reihenfolge)
 
-| Sprint | Zeitraum | Ziel | Kernabläufe |
+Reto wählt vor jedem Sprint aus diesen Paketen oder bestimmt etwas anderes. Die Nummern dienen nur als Bezug.
+
+| Paket | Stand | Ziel | Kernabläufe |
 | --- | --- | --- | --- |
-| 1 | 8.2. bis 19.2. | Fundament: Mandanten, Benutzer, Rollen, Zwei-Faktor, Row-Level Security, Kontenplan, MWST-Codes, Buchen über die API (Entwurf, Buchen, Storno, Idempotenz), Protokoll, MCP- und Gateway-Grundgerüst | |
-| 2 | 22.2. bis 5.3. | Journal im Raster, Geschäftspartner, Kostenstellen, Saldenliste, Bilanz, Erfolgsrechnung, Archiv mit Prüfwert-Kette, Datenübernahme | 8 Datenübernahme |
-| 3 | 8.3. bis 19.3. | Kreditorenbuchhalter mit Micro-Agents, Mail-Eingang, Test mit 200 eigenen Belegen (Kosten pro Beleg) | 1 Eingangsrechnungen |
-| 4 | 22.3. bis 2.4. | Debitorenbuchhalter, QR-Rechnung, offene Posten, Mahnentwürfe | 2 und 3 Ausgangsrechnungen |
-| 5 | 5.4. bis 16.4. | Bankbuchhalter, camt-Import, Zuordnung, Zahlungslauf | 4 Zahlungen abgleichen |
-| 6 | 19.4. bis 30.4. | MWST vollständig mit XML, Monats- und Quartalsabschluss, Lohnjournal, Mehrwährung | 5 Periodenabschluss, 6 MWST |
-| 7 | 3.5. bis 14.5. | Jahresabschluss mit Anhang-Entwurf, Datenpaket, Lesezugänge, Kontrolleur | 7 Jahresabschluss |
-| 8 | 17.5. bis 28.5. | Begleiter, Admin-Panel, Abo-Abrechnung, Support-Agent, Bereitschaft Beta 1 | |
+| 1 | erledigt als Sprint 1 (abgenommen 6.12.2026) | Fundament: Mandanten, Benutzer, Rollen, Zwei-Faktor, Row-Level Security, Kontenplan, MWST-Codes, Buchen über die API (Entwurf, Buchen, Storno, Idempotenz), Protokoll, MCP- und Gateway-Grundgerüst | |
+| 2 | läuft als Sprint 2 (ab 7.12.2026) | Journal im Raster, Geschäftspartner, Kostenstellen, Saldenliste, Bilanz, Erfolgsrechnung, Archiv mit Prüfwert-Kette, Datenübernahme | 8 Datenübernahme |
+| 3 | offen | Kreditorenbuchhalter mit Micro-Agents, Mail-Eingang, Test mit 200 eigenen Belegen (Kosten pro Beleg) | 1 Eingangsrechnungen |
+| 4 | offen | Debitorenbuchhalter, QR-Rechnung, offene Posten, Mahnentwürfe | 2 und 3 Ausgangsrechnungen |
+| 5 | offen | Bankbuchhalter, camt-Import, Zuordnung, Zahlungslauf | 4 Zahlungen abgleichen |
+| 6 | offen | MWST vollständig mit XML, Monats- und Quartalsabschluss, Lohnjournal, Mehrwährung | 5 Periodenabschluss, 6 MWST |
+| 7 | offen | Jahresabschluss mit Anhang-Entwurf, Datenpaket, Lesezugänge, Kontrolleur | 7 Jahresabschluss |
+| 8 | offen | Begleiter, Admin-Panel, Abo-Abrechnung, Support-Agent, Bereitschaft Beta 1 | |
 
-Sprint 8 ist am vollsten; darum stehen dort die Soll-Punkte, die rutschen dürfen. Nach dem Test mit 200 Belegen (Sprint 3) bekommt Reto einen neuen Preisvorschlag, falls die KI-Kosten deutlich über der Schätzung liegen.
+Paket 8 ist am vollsten; darum stehen dort die Soll-Punkte, die rutschen dürfen. Nach dem Test mit 200 Belegen (Paket 3) bekommt Reto einen neuen Preisvorschlag, falls die KI-Kosten deutlich über der Schätzung liegen.
 
 ## Abhängigkeiten ausserhalb der Entwicklung
 
 | Was | Bis wann | Wer |
 | --- | --- | --- |
-| Name gewählt, Marke angemeldet | Ende März 2027 | Reto |
-| Beta-2-Kunden angesprochen | ab April 2027 | Reto |
-| AGB, Beta-Vereinbarung, Datenschutz | vor G4 (28.5.2027) | Compliance-Agent, Reto |
+| Name gewählt, Marke angemeldet | zurückgestellt (bisher Ende März 2027) | Reto |
+| Beta-2-Kunden angesprochen | zurückgestellt (bisher ab April 2027) | Reto |
+| AGB, Beta-Vereinbarung, Datenschutz | vor G4 | Compliance-Agent, Reto |
 | Anbieter Zahlungen, E-Mail, Zeitstempel gewählt | G2 | Reto |
-| 200 eigene Belege von Retos GmbH für den Test | Sprint 3 (8.3.2027) | Reto |
+| 200 eigene Belege von Retos GmbH für den Test | vor dem Sprint mit Paket 3 | Reto |

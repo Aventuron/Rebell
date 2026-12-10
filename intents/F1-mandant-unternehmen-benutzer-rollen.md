@@ -14,7 +14,7 @@
 3. Die Rolle "Lesend" kann in 100 % der Prüffälle nichts schreiben.
 4. Ein neuer API-Schlüssel erzeugt standardmässig nur Entwürfe.
 
-**Grenzen.** Kein Benutzer gehört zu zwei Mandanten. Treuhänder- und Revisorenzugang folgt in Sprint 7. Zwei-Faktor ist ab Beta 2 Pflicht, in Sprint 1 einschaltbar.
+**Grenzen.** Kein Benutzer gehört zu zwei Mandanten. Treuhänder- und Revisorenzugang folgt in einem späteren Sprint (Roadmap-Paket 7). Zwei-Faktor ist ab Beta 2 Pflicht, in Sprint 1 einschaltbar.
 
 **Fachregeln.** Keine buchhalterischen; Datenschutz: Passwörter nur als Hash, Schlüssel nie im Klartext gespeichert.
 
