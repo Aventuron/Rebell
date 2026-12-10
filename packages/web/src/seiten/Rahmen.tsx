@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { api, ApiFehler } from "../api.js";
 import { Einrichten } from "./Einrichten.js";
@@ -35,19 +35,9 @@ function Angemeldet({ name, pfad }: { name: string; pfad: string }) {
 }
 
 function Kopf({ name }: { name: string }) {
-  const qc = useQueryClient();
   const navigate = useNavigate();
   const params = useParams({ strict: false }) as { u?: string };
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
-  const abmelden = useMutation({
-    mutationFn: api.abmelden,
-    onSuccess: () => {
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "sitzung" });
-      qc.setQueryData(["sitzung"], null);
-      // zurück auf die Startseite, damit die nächste Anmeldung nicht auf der Seite der vorherigen Person landet
-      void navigate({ to: "/" });
-    },
-  });
   return (
     <header>
       <strong>Rebell</strong>
@@ -66,9 +56,6 @@ function Kopf({ name }: { name: string }) {
         </select>
       </label>
       <KundenMenu name={name} />
-      <button type="button" className="zweit" onClick={() => abmelden.mutate()}>
-        Abmelden
-      </button>
     </header>
   );
 }

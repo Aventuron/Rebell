@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link, linkOptions, useParams } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, linkOptions, useNavigate, useParams } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
 import { api } from "../api.js";
 import { Erfassung } from "./Journal.js";
@@ -92,23 +92,25 @@ export function UnternehmensMenu({ u }: { u: string }) {
   );
 }
 
-/** Waagrechtes Menu oben rechts: Benutzer, globale Einstellungen des Kunden (nur Inhaber), Super-Admin */
+/** Waagrechtes Menu oben rechts, von links: Super-Admin, globale Einstellungen des Kunden (nur Inhaber), ganz rechts der Benutzer */
 export function KundenMenu({ name }: { name: string }) {
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const admin = useQuery({ queryKey: ["admin", "ich"], queryFn: api.adminIch });
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const abmelden = useMutation({
+    mutationFn: api.abmelden,
+    onSuccess: () => {
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "sitzung" });
+      qc.setQueryData(["sitzung"], null);
+      // zurück auf die Startseite, damit die nächste Anmeldung nicht auf der Seite der vorherigen Person landet
+      void navigate({ to: "/" });
+    },
+  });
   const kundenAdmin = unternehmen.data?.some((x) => x.inhaber) === true;
   return (
     <nav className="kundenmenu" aria-label="Kunden-Menu">
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger className="menuknopf">{name} ▾</DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content className="aufklappmenu" align="end" sideOffset={4}>
-            <DropdownMenu.Item asChild>
-              <Link to="/sicherheit">Sicherheit</Link>
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+      {admin.data?.superAdmin && <Link to="/admin">Super-Admin</Link>}
       {kundenAdmin && (
         <DropdownMenu.Root>
           <DropdownMenu.Trigger className="menuknopf">Globale Einstellungen ▾</DropdownMenu.Trigger>
@@ -125,7 +127,17 @@ export function KundenMenu({ name }: { name: string }) {
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       )}
-      {admin.data?.superAdmin && <Link to="/admin">Super-Admin</Link>}
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger className="menuknopf">{name} ▾</DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className="aufklappmenu" align="end" sideOffset={4}>
+            <DropdownMenu.Item asChild>
+              <Link to="/sicherheit">Sicherheit</Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => abmelden.mutate()}>Abmelden</DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
     </nav>
   );
 }

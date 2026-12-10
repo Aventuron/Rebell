@@ -7,8 +7,8 @@ header nav.kundenmenu { display: flex; gap: 1rem; flex: 1; justify-content: flex
 .menuknopf { background: transparent; color: #1c1917; padding: .4rem .5rem; }
 .menuknopf:hover, .menuknopf[data-state="open"] { background: #f5f5f4; }
 .aufklappmenu { background: #fff; border: 1px solid #e7e5e4; border-radius: 8px; padding: .3rem; min-width: 11rem; box-shadow: 0 6px 20px rgb(0 0 0 / .12); }
-.aufklappmenu a { display: block; padding: .4rem .7rem; border-radius: 6px; color: #1c1917; text-decoration: none; outline: none; }
-.aufklappmenu a[data-highlighted] { background: #f5f5f4; }
+.aufklappmenu a, .aufklappmenu [role="menuitem"] { cursor: pointer; display: block; padding: .4rem .7rem; border-radius: 6px; color: #1c1917; text-decoration: none; outline: none; }
+.aufklappmenu [data-highlighted] { background: #f5f5f4; }
 .gestell { display: flex; align-items: flex-start; }
 .gestell main { flex: 1; min-width: 0; }
 nav.seitenmenu { flex: none; width: 15rem; box-sizing: border-box; padding: .75rem .5rem 2rem; background: #fff; border-right: 1px solid #e7e5e4; min-height: calc(100vh - 3.2rem); }
