@@ -50,6 +50,14 @@ export interface Benutzer {
   erstellt_am: Zeitpunkt;
 }
 
+/** Favorit im Menu, pro Benutzer (Sprint 4) */
+export interface BenutzerFavorit {
+  mandant_id: string;
+  benutzer_id: string;
+  punkt: string;
+  erstellt_am: Zeitpunkt;
+}
+
 export type Rolle = "inhaber" | "buchhalter" | "lesend";
 
 export interface Berechtigung {
@@ -359,6 +367,7 @@ export interface DB {
   "rebell.buchungszeile": Buchungszeile;
   "rebell.aenderung": Aenderung;
   "rebell.kostenstelle": Kostenstelle;
+  "rebell.benutzer_favorit": BenutzerFavorit;
   "rebell.geschaeftspartner": Geschaeftspartner;
   "rebell.geschaeftspartner_rolle": GeschaeftspartnerRolle;
   "rebell.bankverbindung": Bankverbindung;

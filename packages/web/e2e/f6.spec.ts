@@ -49,12 +49,19 @@ async function anmelden(code?: () => string) {
   await expect(page.getByRole("heading", { name: "Journal" })).toBeVisible();
 }
 
+/** Punkt im Unternehmens-Menu wählen; die Gruppe ist zugeklappt, ausser sie enthält die offene Seite */
+async function menuPunkt(gruppe: string, punkt: string) {
+  const nav = page.getByRole("navigation", { name: "Unternehmens-Menu" });
+  const g = nav.locator("details").filter({ has: page.locator("summary", { hasText: new RegExp(`^${gruppe}$`) }) });
+  if (!(await g.evaluate((d) => (d as HTMLDetailsElement).open))) await g.locator("summary").click();
+  await g.getByRole("link", { name: punkt, exact: true }).click();
+}
 const zeile = (text: string) => page.getByRole("table", { name: "Buchungen" }).getByRole("row").filter({ hasText: text });
 
 test("Anmeldung mit derselben Anmeldung wie für MCP, Unternehmenswahl führt ins Journal der Muster GmbH", async () => {
   await anmelden();
-  await expect(page.getByLabel("Unternehmen")).toHaveValue(/.+/);
-  await expect(page.getByLabel("Unternehmen").locator("option:checked")).toHaveText("Muster GmbH");
+  await expect(page.getByRole("banner").getByLabel("Unternehmen")).toHaveValue(/.+/);
+  await expect(page.getByRole("banner").getByLabel("Unternehmen").locator("option:checked")).toHaveText("Muster GmbH");
 });
 
 test("AK2: Entwurf aus Claude mit einem Klick freigeben; danach hat er eine Belegnummer", async () => {
@@ -156,7 +163,7 @@ test("Entwurf prüfen, ändern und freigeben; Gebuchtes nur stornieren (Gegenbuc
 });
 
 test("Einstellungen: UID mit Prüfziffer, MWST-Methode (nur Inhaber)", async () => {
-  await page.getByRole("link", { name: "Einstellungen" }).click();
+  await menuPunkt("Einstellungen", "Unternehmen");
   await page.getByLabel("UID").fill("CHE-116.281.711");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "UID" })).toContainText("UID ungültig");
@@ -169,8 +176,8 @@ test("Einstellungen: UID mit Prüfziffer, MWST-Methode (nur Inhaber)", async () 
 });
 
 test("F8: Bilanz und Erfolgsrechnung nach OR, Detail nach Kontengruppen umschaltbar, Export als PDF und CSV", async () => {
-  await page.getByRole("link", { name: "Berichte" }).click();
-  await expect(page.getByRole("heading", { name: "Berichte" })).toBeVisible();
+  await menuPunkt("Berichtswesen", "Bilanz");
+  await expect(page.getByRole("heading", { name: "Bilanz" })).toBeVisible();
   await page.getByLabel("Stichtag").fill("2026-12-31");
   await expect(page.locator("span.ok", { hasText: "ausgeglichen" })).toBeVisible();
   const aktiven = page.getByRole("table", { name: "Aktiven" });
@@ -179,7 +186,7 @@ test("F8: Bilanz und Erfolgsrechnung nach OR, Detail nach Kontengruppen umschalt
   await page.getByLabel("Detail nach Kontengruppen").check();
   await expect(aktiven.getByRole("row", { name: /1020/ })).toBeVisible();
 
-  await page.getByRole("tab", { name: "Erfolgsrechnung" }).click();
+  await menuPunkt("Berichtswesen", "Erfolgsrechnung");
   await page.getByLabel("von").fill("2026-01-01");
   await page.getByLabel("bis").fill("2026-12-31");
   const er = page.getByRole("table", { name: "Erfolgsrechnung" });
@@ -191,12 +198,12 @@ test("F8: Bilanz und Erfolgsrechnung nach OR, Detail nach Kontengruppen umschalt
   const [csv] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "CSV" }).click()]);
   expect(csv.suggestedFilename()).toMatch(/\.csv$/);
 
-  await page.getByRole("tab", { name: "Saldenliste" }).click();
+  await menuPunkt("Berichtswesen", "Saldenliste");
   await expect(page.getByRole("table", { name: "Saldenliste" }).getByRole("row", { name: /^Total/ })).toContainText("0.00");
 });
 
 test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async () => {
-  await page.getByRole("link", { name: "Journal" }).click();
+  await menuPunkt("Hauptbuch", "Journal");
   await zeile("Software-Abo Dezember").getByRole("link").first().click();
   const belege = page.getByRole("region", { name: "Belege" });
   await expect(belege.getByText("Noch kein Beleg verknüpft.")).toBeVisible();
@@ -204,7 +211,7 @@ test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async (
   await expect(belege.getByRole("link", { name: "Rechnung Software-Abo.pdf" })).toBeVisible();
   await expect(belege).toContainText("gesperrt bis 31.12.2036");
 
-  await page.getByRole("link", { name: "Archiv" }).click();
+  await menuPunkt("Dokumentenarchiv", "Hauptbuchbelege");
   await expect(page.getByRole("table", { name: "Belege" }).getByRole("row", { name: /Rechnung Software-Abo\.pdf/ })).toBeVisible();
   await page.getByRole("button", { name: "Archiv prüfen" }).click();
   await expect(page.getByRole("status")).toContainText("Archiv unverändert");
@@ -213,7 +220,7 @@ test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async (
 
 test("K8: Banana-Export wählen, Rückfrage entscheiden, Geschäftsjahr eröffnen, übernehmen; Abstimmung ohne Differenz", async () => {
   const start = Date.now();
-  await page.getByRole("link", { name: "Übernahme" }).click();
+  await menuPunkt("Einstellungen", "Datenübernahme");
   await page.getByLabel("Geschäftsjahr beginnt am").fill("2025-01-01");
   await page.getByLabel("Banana-Export (Excel oder Text)").setInputFiles(new URL("../../domain/testdaten/banana-excel-muster.xml", import.meta.url).pathname);
   await expect(page.getByRole("status")).toContainText("19 Konten gelesen");
@@ -231,8 +238,72 @@ test("K8: Banana-Export wählen, Rückfrage entscheiden, Geschäftsjahr eröffne
   expect(Date.now() - start).toBeLessThan(10 * 60 * 1000); // AK1, ohne Denkzeit des Benutzers
 });
 
+test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter, Kunden-Menu oben rechts", async () => {
+  const links = page.getByRole("navigation", { name: "Unternehmens-Menu" });
+  await expect(links.getByRole("link").first()).toHaveText("Home");
+  const erwartet: Record<string, string[]> = {
+    Hauptbuch: ["Journal", "Buchung erfassen"],
+    Debitorenbuchhaltung: ["Buchung erfassen", "Offene Posten", "Mahnlauf"],
+    Kreditorenbuchhaltung: ["Buchung erfassen", "Offene Posten"],
+    Bankbuchhaltung: ["Bankbelege erfassen"],
+    Mehrwertsteuer: ["MwSt. Abrechnung", "Vergangene MwSt. Abrechnungen", "MwSt. Umsatzabstimmung"],
+    Berichtswesen: ["Bilanz", "Erfolgsrechnung", "Saldenliste", "Jahresrechnung"],
+    Dokumentenarchiv: ["Hauptbuchbelege", "Debitorenbelege", "Kreditorenbelege", "Bankbelege"],
+    Einstellungen: ["Unternehmen", "Datenübernahme"],
+  };
+  await expect(links.locator("summary")).toHaveText(["Favoriten", ...Object.keys(erwartet)]);
+  for (const [gruppe, punkte] of Object.entries(erwartet)) await expect(links.locator(`ul[aria-label="${gruppe}"] a`)).toHaveText(punkte);
+
+  // nach dem Laden zugeklappt bis auf die Gruppe der offenen Seite (hier Einstellungen › Datenübernahme)
+  await page.reload();
+  await expect(links.locator("details[open] > summary")).toHaveText(["Einstellungen"]);
+  await links.locator("summary", { hasText: "Favoriten" }).click();
+  await expect(links.getByText("Noch keine Favoriten.")).toBeVisible();
+
+  // Favoriten: jeder Benutzer wählt sie mit dem Stern; gleichnamige Punkte tragen die Gruppe im Namen
+  const favoriten = links.locator('ul[aria-label="Favoriten"]');
+  await links.locator("summary", { hasText: "Berichtswesen" }).click();
+  await links.getByRole("button", { name: "Favorit: Bilanz" }).click();
+  await expect(favoriten.getByRole("link")).toHaveText(["Bilanz"]);
+  await links.locator("summary", { hasText: "Kreditorenbuchhaltung" }).click();
+  await links.getByRole("button", { name: "Favorit: Offene Posten (Kreditorenbuchhaltung)" }).click();
+  await expect(favoriten.getByRole("link")).toHaveText(["Offene Posten (Kreditorenbuchhaltung)", "Bilanz"]);
+  await page.reload();
+  await expect(links.locator('ul[aria-label="Favoriten"] a')).toHaveText(["Offene Posten (Kreditorenbuchhaltung)", "Bilanz"]);
+  await links.locator("summary", { hasText: "Favoriten" }).click();
+  await favoriten.getByRole("link", { name: "Bilanz" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Bilanz" })).toBeVisible();
+  await expect(links.locator('ul[aria-label="Berichtswesen"]').getByRole("button", { name: "Favorit: Bilanz" })).toHaveAttribute("aria-pressed", "true");
+  await favoriten.getByRole("button", { name: "Favorit: Bilanz" }).click();
+  await favoriten.getByRole("button", { name: /Favorit: Offene Posten/ }).click();
+  await expect(links.getByText("Noch keine Favoriten.")).toBeVisible();
+  // eigener Scroll-Bereich: das Menu rollt für sich, die Seite als Ganzes nicht
+  expect(await links.evaluate((n) => getComputedStyle(n).overflowY)).toBe("auto");
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+
+  await links.getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Muster GmbH" })).toBeVisible();
+  await menuPunkt("Debitorenbuchhaltung", "Mahnlauf");
+  await expect(page.getByRole("heading", { level: 1, name: "Mahnlauf" })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Platzhalter");
+  await menuPunkt("Hauptbuch", "Buchung erfassen");
+  await expect(page.getByRole("form", { name: "Buchung erfassen" })).toBeVisible();
+
+  const oben = page.getByRole("navigation", { name: "Kunden-Menu" });
+  await expect(oben.getByRole("link", { name: "Super-Admin" })).toHaveCount(0);
+  // ganz rechts der Benutzer, links davon die globalen Einstellungen
+  await expect(oben.getByRole("button")).toHaveText([/Globale Einstellungen/, /Reto Test/]);
+  await oben.getByRole("button", { name: "Globale Einstellungen" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Abo", "Zahlungsmethoden"]);
+  await page.getByRole("menuitem", { name: "Abo" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Abo" })).toBeVisible();
+  // ohne gewähltes Unternehmen gibt es kein Unternehmens-Menu
+  await expect(links).toHaveCount(0);
+});
+
 test("AK4: Zwei-Faktor in der Oberfläche einschalten; danach verlangt die Anmeldung den Code", async () => {
-  await page.getByRole("link", { name: "Sicherheit" }).click();
+  await page.getByRole("button", { name: /Reto Test/ }).click();
+  await page.getByRole("menuitem", { name: "Sicherheit" }).click();
   await page.getByLabel("Passwort zur Bestätigung").fill(PASSWORT);
   await page.getByRole("button", { name: "Zwei-Faktor einschalten" }).click();
   await expect(page.getByAltText("QR-Code für die Authenticator-App")).toBeVisible();
@@ -241,7 +312,8 @@ test("AK4: Zwei-Faktor in der Oberfläche einschalten; danach verlangt die Anmel
   await page.getByRole("button", { name: "Bestätigen und einschalten" }).click();
   await expect(page.getByRole("status")).toContainText("Zwei-Faktor ist eingeschaltet");
 
-  await page.getByRole("button", { name: "Abmelden" }).click();
+  await page.getByRole("button", { name: /Reto Test/ }).click();
+  await page.getByRole("menuitem", { name: "Abmelden" }).click();
   await expect(page.getByRole("heading", { name: "Bei Rebell anmelden" })).toBeVisible();
   await anmelden(() => totp(geheimnis));
 });

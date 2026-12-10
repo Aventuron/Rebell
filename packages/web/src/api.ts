@@ -15,6 +15,8 @@ export interface Unternehmen {
   rechtsform: string | null;
   /** false: nach der Registrierung noch nicht eingerichtet (F11) */
   eingerichtet?: boolean;
+  /** true: der angemeldete Benutzer ist Inhaber dieses Unternehmens (sieht die Einstellungen im Menu) */
+  inhaber?: boolean;
   mwst_methode: string;
   waehrung: string;
   strasse?: string | null;
@@ -264,6 +266,9 @@ export const api = {
 
   // REST /v1
   unternehmen: () => aufruf<Unternehmen[]>("GET", "/v1/unternehmen"),
+  // Favoriten im Menu, pro Benutzer (Sprint 4)
+  favoriten: () => aufruf<string[]>("GET", "/v1/favoriten"),
+  favoritSetzen: (punkt: string, an: boolean) => aufruf<string[]>(an ? "PUT" : "DELETE", `/v1/favoriten/${encodeURIComponent(punkt)}`),
   unternehmenAendern: (uid: string, b: { name?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: string }) =>
     aufruf<Unternehmen>("PATCH", u(uid), b, true),
   konten: (uid: string) => aufruf<Konto[]>("GET", `${u(uid)}/konten`),

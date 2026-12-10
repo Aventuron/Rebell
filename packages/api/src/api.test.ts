@@ -86,9 +86,27 @@ describe("Anmeldung und Rechte", () => {
     expect(r.json()).toMatchObject({ status: 401, code: "nicht_angemeldet" });
   });
 
+  it("Sprint 4: Favoriten gehören dem Benutzer; setzen, wiederholen, entfernen; nicht für Schlüssel", async () => {
+    const ich = { "x-test-benutzer": inhaberId };
+    expect((await app.inject({ method: "GET", url: "/v1/favoriten", headers: ich })).json()).toEqual([]);
+    expect((await app.inject({ method: "PUT", url: "/v1/favoriten/journal", headers: ich })).json()).toEqual(["journal"]);
+    expect((await app.inject({ method: "PUT", url: "/v1/favoriten/bilanz", headers: ich })).json()).toEqual(["journal", "bilanz"]);
+    expect((await app.inject({ method: "PUT", url: "/v1/favoriten/journal", headers: ich })).json()).toEqual(["journal", "bilanz"]);
+    expect((await app.inject({ method: "DELETE", url: "/v1/favoriten/journal", headers: ich })).json()).toEqual(["bilanz"]);
+    expect((await app.inject({ method: "PUT", url: "/v1/favoriten/Nicht%20gut", headers: ich })).statusCode).toBe(400);
+    const schluessel = await app.inject({ method: "GET", url: "/v1/favoriten", headers: kopf(SCHLUESSEL_DIREKT) });
+    expect(schluessel.statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: "/v1/favoriten" })).statusCode).toBe(401);
+    expect((await app.inject({ method: "DELETE", url: "/v1/favoriten/bilanz", headers: ich })).json()).toEqual([]);
+  });
+
   it("F1 AK1: ein Schlüssel sieht nur seine Unternehmen", async () => {
     const r = await app.inject({ method: "GET", url: "/v1/unternehmen", headers: kopf(SCHLUESSEL_DIREKT) });
     expect(r.json().map((u: { id: string }) => u.id)).toEqual([u1]);
+    // Sprint 4: «inhaber» steuert das Menu; ein Schlüssel ist nie Inhaber, der Inhaber schon
+    expect(r.json()[0].inhaber).toBe(false);
+    const eigene = await app.inject({ method: "GET", url: "/v1/unternehmen", headers: { "x-test-benutzer": inhaberId } });
+    expect(eigene.json().find((u: { id: string }) => u.id === u1).inhaber).toBe(true);
     const fremd = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/konten`, headers: kopf(SCHLUESSEL_FREMD) });
     expect(fremd.statusCode).toBe(403);
     expect(fremd.json().code).toBe("keine_berechtigung");

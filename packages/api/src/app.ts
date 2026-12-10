@@ -52,6 +52,8 @@ import {
   sperrfrist,
   uebernahmeAusfuehren,
   uebernahmeVorschau,
+  favoritenLesen,
+  favoritSetzen,
   BELEG_HOECHSTENS,
   RECHTSFORMEN,
   type Rechtsform,
@@ -236,8 +238,12 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
 
   // ---------------- Unternehmen ----------------
   app.get("/v1/unternehmen", { schema: { tags: ["Zugang"], summary: "Unternehmen, für die der Zugang eine Rolle hat", response: fehler(401) } }, (req) =>
-    als(req, (trx) =>
-      trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land", "eingerichtet"]).orderBy("name").execute(),
+    // «inhaber» steuert in der Oberfläche, wer die Einstellungen im Menu sieht; die Rechte selbst prüft jeder Aufruf
+    als(req, async (trx, k) =>
+      (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land", "eingerichtet"]).orderBy("name").execute()).map((x) => ({
+        ...x,
+        inhaber: k.inhaber.includes(x.id),
+      })),
     ),
   );
 
@@ -369,6 +375,24 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       idempotenz(req);
       return als(req, (trx, k) => kontoEinstellen(trx, k, req.params.unternehmenId, req.params.nummer, req.body));
     },
+  );
+
+  // ---------------- Favoriten im Menu (Sprint 4) ----------------
+  // Persönliche Einstellung der Oberfläche: jeder Benutzer wählt seine Favoriten selbst. PUT und DELETE sind von sich aus wiederholbar.
+  const FavP = { type: "object", required: ["punkt"], properties: { punkt: { type: "string", pattern: "^[a-z0-9-]{1,60}$" } } };
+  const Favoriten = { type: "array", items: { type: "string" } };
+  app.get("/v1/favoriten", { schema: { tags: ["Zugang"], summary: "Favoriten des angemeldeten Benutzers im Menu (Schlüssel der Menupunkte)", response: { 200: Favoriten, ...fehler(401, 403) } } }, (req) =>
+    als(req, (trx, k) => favoritenLesen(trx, k)),
+  );
+  app.put<{ Params: { punkt: string } }>(
+    "/v1/favoriten/:punkt",
+    { schema: { tags: ["Zugang"], summary: "Menupunkt als Favorit setzen", params: FavP, response: { 200: Favoriten, ...fehler(400, 401, 403) } } },
+    (req) => als(req, (trx, k) => favoritSetzen(trx, k, req.params.punkt, true)),
+  );
+  app.delete<{ Params: { punkt: string } }>(
+    "/v1/favoriten/:punkt",
+    { schema: { tags: ["Zugang"], summary: "Favorit entfernen", params: FavP, response: { 200: Favoriten, ...fehler(400, 401, 403) } } },
+    (req) => als(req, (trx, k) => favoritSetzen(trx, k, req.params.punkt, false)),
   );
 
   // ---------------- Kostenstellen (F7) ----------------

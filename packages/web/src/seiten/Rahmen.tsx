@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { api, ApiFehler } from "../api.js";
 import { Einrichten } from "./Einrichten.js";
+import { KundenMenu, UnternehmensMenu } from "./Menu.js";
 
 /** Rahmen: Anmeldung prüfen, Unternehmenswahl und Navigation */
 export function Rahmen() {
@@ -20,30 +21,23 @@ function Angemeldet({ name, pfad }: { name: string; pfad: string }) {
   // Nach der Registrierung zuerst das Unternehmen einrichten (F11), egal auf welcher Seite die Person gerade steht;
   // nur «Sicherheit» bleibt erreichbar.
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
+  const { u } = useParams({ strict: false }) as { u?: string };
   const neu = pfad === "/sicherheit" ? undefined : unternehmen.data?.find((x) => x.eingerichtet === false);
   return (
     <>
       <Kopf name={name} />
-      <main>{neu ? <Einrichten unternehmen={neu} /> : <Outlet />}</main>
+      <div className="gestell">
+        {u && !neu && <UnternehmensMenu u={u} />}
+        <main>{neu ? <Einrichten unternehmen={neu} /> : <Outlet />}</main>
+      </div>
     </>
   );
 }
 
 function Kopf({ name }: { name: string }) {
-  const qc = useQueryClient();
   const navigate = useNavigate();
   const params = useParams({ strict: false }) as { u?: string };
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
-  const admin = useQuery({ queryKey: ["admin", "ich"], queryFn: api.adminIch });
-  const abmelden = useMutation({
-    mutationFn: api.abmelden,
-    onSuccess: () => {
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "sitzung" });
-      qc.setQueryData(["sitzung"], null);
-      // zurück auf die Startseite, damit die nächste Anmeldung nicht auf der Seite der vorherigen Person landet
-      void navigate({ to: "/" });
-    },
-  });
   return (
     <header>
       <strong>Rebell</strong>
@@ -61,39 +55,7 @@ function Kopf({ name }: { name: string }) {
           ))}
         </select>
       </label>
-      <nav>
-        {params.u && (
-          <Link to="/u/$u/journal" params={{ u: params.u }}>
-            Journal
-          </Link>
-        )}
-        {params.u && (
-          <Link to="/u/$u/berichte" params={{ u: params.u }}>
-            Berichte
-          </Link>
-        )}
-        {params.u && (
-          <Link to="/u/$u/archiv" params={{ u: params.u }}>
-            Archiv
-          </Link>
-        )}
-        {params.u && (
-          <Link to="/u/$u/uebernahme" params={{ u: params.u }}>
-            Übernahme
-          </Link>
-        )}
-        {params.u && (
-          <Link to="/u/$u/einstellungen" params={{ u: params.u }}>
-            Einstellungen
-          </Link>
-        )}
-        <Link to="/sicherheit">Sicherheit</Link>
-        {admin.data?.superAdmin && <Link to="/admin">Super-Admin</Link>}
-      </nav>
-      <span className="wer">{name}</span>
-      <button type="button" className="zweit" onClick={() => abmelden.mutate()}>
-        Abmelden
-      </button>
+      <KundenMenu name={name} />
     </header>
   );
 }
