@@ -9,9 +9,15 @@ header nav.kundenmenu { display: flex; gap: 1rem; flex: 1; justify-content: flex
 .aufklappmenu { background: #fff; border: 1px solid #e7e5e4; border-radius: 8px; padding: .3rem; min-width: 11rem; box-shadow: 0 6px 20px rgb(0 0 0 / .12); }
 .aufklappmenu a, .aufklappmenu [role="menuitem"] { cursor: pointer; display: block; padding: .4rem .7rem; border-radius: 6px; color: #1c1917; text-decoration: none; outline: none; }
 .aufklappmenu [data-highlighted] { background: #f5f5f4; }
-.gestell { display: flex; align-items: flex-start; }
-.gestell main { flex: 1; min-width: 0; }
-nav.seitenmenu { flex: none; width: 15rem; box-sizing: border-box; padding: .75rem .5rem 2rem; background: #fff; border-right: 1px solid #e7e5e4; min-height: calc(100vh - 3.2rem); }
+/* Kopf bleibt stehen; Menu links und Inhalt rollen je für sich */
+html, body, #app { height: 100%; }
+#app { display: flex; flex-direction: column; }
+#app > header { flex: none; }
+.gestell { display: flex; flex: 1; min-height: 0; }
+.gestell main { flex: 1; min-width: 0; overflow-y: auto; max-width: none; }
+.gestell main > * { max-width: 80rem; }
+nav.seitenmenu { flex: none; width: 15rem; box-sizing: border-box; padding: .75rem .5rem 2rem; background: #fff; border-right: 1px solid #e7e5e4; overflow-y: auto; }
+nav.seitenmenu .leer { margin: 0 0 .5rem; padding: .1rem .6rem 0 1.3rem; font-size: .85rem; }
 nav.seitenmenu a { display: block; padding: .25rem .6rem; border-radius: 6px; color: #1c1917; text-decoration: none; }
 nav.seitenmenu a:hover { background: #f5f5f4; }
 nav.seitenmenu a.active { background: #e7e5e4; font-weight: 600; }

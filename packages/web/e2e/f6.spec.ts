@@ -49,7 +49,13 @@ async function anmelden(code?: () => string) {
   await expect(page.getByRole("heading", { name: "Journal" })).toBeVisible();
 }
 
-const menu = { getByRole: (...a: Parameters<Page["getByRole"]>) => page.getByRole("navigation", { name: "Unternehmens-Menu" }).getByRole(...a) };
+/** Punkt im Unternehmens-Menu wählen; die Gruppe ist zugeklappt, ausser sie enthält die offene Seite */
+async function menuPunkt(gruppe: string, punkt: string) {
+  const nav = page.getByRole("navigation", { name: "Unternehmens-Menu" });
+  const g = nav.locator("details").filter({ has: page.locator("summary", { hasText: new RegExp(`^${gruppe}$`) }) });
+  if (!(await g.evaluate((d) => (d as HTMLDetailsElement).open))) await g.locator("summary").click();
+  await g.getByRole("link", { name: punkt, exact: true }).click();
+}
 const zeile = (text: string) => page.getByRole("table", { name: "Buchungen" }).getByRole("row").filter({ hasText: text });
 
 test("Anmeldung mit derselben Anmeldung wie für MCP, Unternehmenswahl führt ins Journal der Muster GmbH", async () => {
@@ -157,7 +163,7 @@ test("Entwurf prüfen, ändern und freigeben; Gebuchtes nur stornieren (Gegenbuc
 });
 
 test("Einstellungen: UID mit Prüfziffer, MWST-Methode (nur Inhaber)", async () => {
-  await menu.getByRole("link", { name: "Unternehmen", exact: true }).click();
+  await menuPunkt("Einstellungen", "Unternehmen");
   await page.getByLabel("UID").fill("CHE-116.281.711");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "UID" })).toContainText("UID ungültig");
@@ -170,7 +176,7 @@ test("Einstellungen: UID mit Prüfziffer, MWST-Methode (nur Inhaber)", async () 
 });
 
 test("F8: Bilanz und Erfolgsrechnung nach OR, Detail nach Kontengruppen umschaltbar, Export als PDF und CSV", async () => {
-  await menu.getByRole("link", { name: "Bilanz" }).click();
+  await menuPunkt("Berichtswesen", "Bilanz");
   await expect(page.getByRole("heading", { name: "Bilanz" })).toBeVisible();
   await page.getByLabel("Stichtag").fill("2026-12-31");
   await expect(page.locator("span.ok", { hasText: "ausgeglichen" })).toBeVisible();
@@ -180,7 +186,7 @@ test("F8: Bilanz und Erfolgsrechnung nach OR, Detail nach Kontengruppen umschalt
   await page.getByLabel("Detail nach Kontengruppen").check();
   await expect(aktiven.getByRole("row", { name: /1020/ })).toBeVisible();
 
-  await menu.getByRole("link", { name: "Erfolgsrechnung" }).click();
+  await menuPunkt("Berichtswesen", "Erfolgsrechnung");
   await page.getByLabel("von").fill("2026-01-01");
   await page.getByLabel("bis").fill("2026-12-31");
   const er = page.getByRole("table", { name: "Erfolgsrechnung" });
@@ -192,12 +198,12 @@ test("F8: Bilanz und Erfolgsrechnung nach OR, Detail nach Kontengruppen umschalt
   const [csv] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "CSV" }).click()]);
   expect(csv.suggestedFilename()).toMatch(/\.csv$/);
 
-  await menu.getByRole("link", { name: "Saldenliste" }).click();
+  await menuPunkt("Berichtswesen", "Saldenliste");
   await expect(page.getByRole("table", { name: "Saldenliste" }).getByRole("row", { name: /^Total/ })).toContainText("0.00");
 });
 
 test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async () => {
-  await menu.getByRole("link", { name: "Journal" }).click();
+  await menuPunkt("Hauptbuch", "Journal");
   await zeile("Software-Abo Dezember").getByRole("link").first().click();
   const belege = page.getByRole("region", { name: "Belege" });
   await expect(belege.getByText("Noch kein Beleg verknüpft.")).toBeVisible();
@@ -205,7 +211,7 @@ test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async (
   await expect(belege.getByRole("link", { name: "Rechnung Software-Abo.pdf" })).toBeVisible();
   await expect(belege).toContainText("gesperrt bis 31.12.2036");
 
-  await menu.getByRole("link", { name: "Hauptbuchbelege" }).click();
+  await menuPunkt("Dokumentenarchiv", "Hauptbuchbelege");
   await expect(page.getByRole("table", { name: "Belege" }).getByRole("row", { name: /Rechnung Software-Abo\.pdf/ })).toBeVisible();
   await page.getByRole("button", { name: "Archiv prüfen" }).click();
   await expect(page.getByRole("status")).toContainText("Archiv unverändert");
@@ -214,7 +220,7 @@ test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async (
 
 test("K8: Banana-Export wählen, Rückfrage entscheiden, Geschäftsjahr eröffnen, übernehmen; Abstimmung ohne Differenz", async () => {
   const start = Date.now();
-  await menu.getByRole("link", { name: "Datenübernahme" }).click();
+  await menuPunkt("Einstellungen", "Datenübernahme");
   await page.getByLabel("Geschäftsjahr beginnt am").fill("2025-01-01");
   await page.getByLabel("Banana-Export (Excel oder Text)").setInputFiles(new URL("../../domain/testdaten/banana-excel-muster.xml", import.meta.url).pathname);
   await expect(page.getByRole("status")).toContainText("19 Konten gelesen");
@@ -245,15 +251,24 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
     Dokumentenarchiv: ["Hauptbuchbelege", "Debitorenbelege", "Kreditorenbelege", "Bankbelege"],
     Einstellungen: ["Unternehmen", "Datenübernahme"],
   };
-  await expect(links.locator("summary")).toHaveText(Object.keys(erwartet));
-  for (const [gruppe, punkte] of Object.entries(erwartet)) await expect(links.getByRole("list", { name: gruppe }).getByRole("link")).toHaveText(punkte);
+  await expect(links.locator("summary")).toHaveText(["Favoriten", ...Object.keys(erwartet)]);
+  for (const [gruppe, punkte] of Object.entries(erwartet)) await expect(links.locator(`ul[aria-label="${gruppe}"] a`)).toHaveText(punkte);
+
+  // nach dem Laden zugeklappt bis auf die Gruppe der offenen Seite (hier Einstellungen › Datenübernahme)
+  await page.reload();
+  await expect(links.locator("details[open] > summary")).toHaveText(["Einstellungen"]);
+  await links.locator("summary", { hasText: "Favoriten" }).click();
+  await expect(links.getByText("Noch keine Favoriten.")).toBeVisible();
+  // eigener Scroll-Bereich: das Menu rollt für sich, die Seite als Ganzes nicht
+  expect(await links.evaluate((n) => getComputedStyle(n).overflowY)).toBe("auto");
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
 
   await links.getByRole("link", { name: "Home" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Muster GmbH" })).toBeVisible();
-  await links.getByRole("link", { name: "Mahnlauf" }).click();
+  await menuPunkt("Debitorenbuchhaltung", "Mahnlauf");
   await expect(page.getByRole("heading", { level: 1, name: "Mahnlauf" })).toBeVisible();
   await expect(page.getByRole("main")).toContainText("Platzhalter");
-  await links.getByRole("list", { name: "Hauptbuch" }).getByRole("link", { name: "Buchung erfassen" }).click();
+  await menuPunkt("Hauptbuch", "Buchung erfassen");
   await expect(page.getByRole("form", { name: "Buchung erfassen" })).toBeVisible();
 
   const oben = page.getByRole("navigation", { name: "Kunden-Menu" });

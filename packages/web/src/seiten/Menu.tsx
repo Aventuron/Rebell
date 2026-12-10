@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, linkOptions, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, linkOptions, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
 import { api } from "../api.js";
 import { Erfassung } from "./Journal.js";
@@ -65,19 +66,44 @@ function gruppen(u: string) {
   ];
 }
 
-/** Senkrechtes Menu links: alles, was das gewählte Unternehmen betrifft */
+/** Adresse eines Menupunkts, um die Gruppe der gerade offenen Seite zu finden */
+const adresse = (ziel: { to: string; params: Record<string, string> }) => ziel.to.replace(/\$(\w+)/g, (_, n: string) => encodeURIComponent(ziel.params[n] ?? ""));
+
+/**
+ * Senkrechtes Menu links: alles, was das gewählte Unternehmen betrifft. Eigener Scroll-Bereich; die Gruppen sind
+ * zugeklappt, offen ist nur die Gruppe der gerade gezeigten Seite und was der Benutzer selbst aufklappt.
+ */
 export function UnternehmensMenu({ u }: { u: string }) {
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const inhaber = unternehmen.data?.find((x) => x.id === u)?.inhaber === true;
+  const pfad = useLocation({ select: (l) => l.pathname });
+  const alle = gruppen(u);
+  const aktiv = alle.find((g) => g.punkte.some((p) => adresse(p.ziel) === pfad))?.titel;
+  const [offen, setOffen] = useState<ReadonlySet<string>>(() => new Set(aktiv ? [aktiv] : []));
+  useEffect(() => {
+    if (aktiv) setOffen((alt) => (alt.has(aktiv) ? alt : new Set(alt).add(aktiv)));
+  }, [aktiv]);
+  const umschalten = (titel: string, auf: boolean) =>
+    setOffen((alt) => {
+      if (alt.has(titel) === auf) return alt;
+      const neu = new Set(alt);
+      if (auf) neu.add(titel);
+      else neu.delete(titel);
+      return neu;
+    });
   return (
     <nav className="seitenmenu" aria-label="Unternehmens-Menu">
       <Link to="/u/$u/home" params={{ u }} className="home">
         Home
       </Link>
-      {gruppen(u)
+      <details open={offen.has("Favoriten")} onToggle={(e) => umschalten("Favoriten", e.currentTarget.open)}>
+        <summary>Favoriten</summary>
+        <p className="hinweis leer">Noch keine Favoriten.</p>
+      </details>
+      {alle
         .filter((g) => !g.nurInhaber || inhaber)
         .map((g) => (
-          <details key={g.titel} open>
+          <details key={g.titel} open={offen.has(g.titel)} onToggle={(e) => umschalten(g.titel, e.currentTarget.open)}>
             <summary>{g.titel}</summary>
             <ul aria-label={g.titel}>
               {g.punkte.map((p) => (
