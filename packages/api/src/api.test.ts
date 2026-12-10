@@ -421,3 +421,73 @@ describe("F8 PDF-Export", () => {
     expect(pdf.rawPayload.toString("latin1").match(/\/Type \/Page\b/g)).toHaveLength(1);
   });
 });
+
+describe("F10 Ergänzungen aus Buha über REST und GraphQL", () => {
+  const inhaber = (idem?: string) => ({ "x-test-benutzer": inhaberId, ...(idem ? { "idempotency-key": idem } : {}) });
+
+  it("Zahlungsbedingung anlegen, lesen, ändern; Fehler als Problem Details", async () => {
+    const r = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u1}/zahlungsbedingungen`, headers: inhaber(neuerSchluessel()),
+      payload: { kuerzel: "30-2-10", bezeichnung: "30 Tage netto, 10 Tage 2 %", tageNetto: 30, skonto: [{ tage: 10, prozent: "2.00" }] },
+    });
+    expect(r.statusCode).toBe(201);
+    const id = r.json().id;
+    expect(r.json()).toMatchObject({ tageNetto: 30, skonto: [{ tage: 10, prozent: "2.00" }], raten: [] });
+    const raten = await app.inject({
+      method: "PATCH", url: `/v1/unternehmen/${u1}/zahlungsbedingungen/${id}`, headers: inhaber(neuerSchluessel()),
+      payload: { raten: [{ prozent: "60.00", tage: 10 }, { prozent: "30.00", tage: 30 }] },
+    });
+    expect(raten.statusCode).toBe(422);
+    expect(raten.json().code).toBe("zahlungsbedingung_ungueltig");
+    const liste = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/zahlungsbedingungen`, headers: kopf(SCHLUESSEL_ENTWURF) });
+    expect(liste.json().map((z: { kuerzel: string }) => z.kuerzel)).toContain("30-2-10");
+    const fremd = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/zahlungsbedingungen`, headers: kopf(SCHLUESSEL_FREMD) });
+    expect(fremd.statusCode).toBe(403);
+  });
+
+  it("Partner mit Zahlungsbedingung und Mahnsperre; Konto mit MWST-Pflicht; Beleg- und Steuerdatum", async () => {
+    const zb = (await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/zahlungsbedingungen`, headers: kopf(SCHLUESSEL_ENTWURF) })).json()[0];
+    const p = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u1}/geschaeftspartner`, headers: inhaber(neuerSchluessel()),
+      payload: { name: "F10 Kunde AG", kunde: true, zahlungsbedingungKundeId: zb.id, mahnsperre: true },
+    });
+    expect(p.statusCode).toBe(201);
+    expect(p.json()).toMatchObject({ zahlungsbedingungKundeId: zb.id, mahnsperre: true });
+
+    const kt = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/3200`, headers: inhaber(neuerSchluessel()), payload: { mwstPflicht: true } });
+    expect(kt.statusCode).toBe(200);
+    expect(kt.json().mwstPflicht).toBe(true);
+    const ohne = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()),
+      payload: { datum: "2026-07-10", belegdatum: "2026-07-01", buchen: true, zeilen: [{ kontoId: konto["1100"], seite: "S", betrag: "10.00" }, { kontoId: konto["3200"], seite: "H", betrag: "10.00" }] },
+    });
+    expect(ohne.statusCode).toBe(422);
+    expect(ohne.json().code).toBe("mwst_code_fehlt");
+    await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/3200`, headers: inhaber(neuerSchluessel()), payload: { mwstPflicht: false } });
+
+    const b = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()),
+      payload: { datum: "2026-07-10", belegdatum: "2026-07-01", steuerdatum: "2026-07-01", zeilen: [{ kontoId: konto["6500"], seite: "S", betrag: "10.00" }, { kontoId: konto["1020"], seite: "H", betrag: "10.00" }] },
+    });
+    expect(b.statusCode).toBe(201);
+    expect(b.json()).toMatchObject({ datum: "2026-07-10", belegdatum: "2026-07-01", steuerdatum: "2026-07-01" });
+
+    const g = await app.inject({
+      method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_ENTWURF),
+      payload: {
+        query: `query($u: ID!, $b: ID!) {
+          zahlungsbedingungen(unternehmenId: $u) { kuerzel tageNetto skonto { tage prozent } raten { nr } }
+          geschaeftspartner(unternehmenId: $u, suche: "F10") { name mahnsperre zahlungsbedingungKundeId }
+          konten(unternehmenId: $u) { nummer mwstPflicht }
+          buchung(id: $b) { belegdatum steuerdatum }
+        }`,
+        variables: { u: u1, b: b.json().id },
+      },
+    });
+    expect(g.json().errors).toBeUndefined();
+    const d = g.json().data;
+    expect(d.zahlungsbedingungen[0]).toMatchObject({ kuerzel: "30-2-10", skonto: [{ tage: 10, prozent: "2.00" }] });
+    expect(d.geschaeftspartner[0]).toMatchObject({ mahnsperre: true, zahlungsbedingungKundeId: zb.id });
+    expect(d.buchung).toEqual({ belegdatum: "2026-07-01", steuerdatum: "2026-07-01" });
+  });
+});

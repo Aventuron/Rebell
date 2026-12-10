@@ -32,6 +32,7 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 | Buchung erfassen | Neue Buchung, immer als **Entwurf** |
 | Buchung stornieren | Gegenbuchung zu einer gebuchten Buchung (nur auf deinen ausdrücklichen Wunsch) |
 | Kostenstellen auflisten, Kostenstelle anlegen | Kostenstellen des Unternehmens |
+| Zahlungsbedingungen auflisten, Zahlungsbedingung anlegen | Zahlungsfrist, Skonto (bis zwei Stufen) und Raten |
 | Geschäftspartner suchen, Geschäftspartner anlegen | Kunden und Lieferanten mit Adresse und UID (eine IBAN erfasst nur ein Mensch in Rebell) |
 | Belege auflisten, Beleg archivieren, Beleg verknüpfen | Belege (PDF, Foto) unveränderbar archivieren und mit Buchungen verknüpfen |
 | Archiv prüfen | Prüft, ob am Archiv etwas verändert wurde |
@@ -46,6 +47,8 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 - **Freigeben**: Entwürfe (auch die aus Claude, markiert mit «aus Claude») gibst du in der Liste mit einem Klick auf «Freigeben» frei. Danach haben sie eine Belegnummer.
 - **Ändern**: Klick auf den Text öffnet die Buchung. Entwürfe kannst du dort ändern, um Zeilen ergänzen (Sammelbuchung), freigeben oder löschen.
 - **Kostenstelle**: Verlangt ein Konto eine Kostenstelle (z. B. Mietaufwand), gib sie im Feld «Kostenstelle» an. Ohne sie lässt sich die Buchung nicht freigeben.
+- **Belegdatum und Steuerdatum**: Neben dem Buchungsdatum hat jede Buchung ein Belegdatum (z. B. das Rechnungsdatum) und ein Steuerdatum. Beide sind gleich dem Buchungsdatum, solange du nichts anderes angibst (heute über die API und Claude). Die Periode richtet sich nach dem Buchungsdatum; das Steuerdatum bestimmt bei vereinbartem Entgelt, in welche MWST-Abrechnung die Buchung gehört.
+- **MWST-Pflicht**: Ist bei einem Konto die MWST-Pflicht eingeschaltet, lässt sich eine Buchung darauf nur mit MWST-Code freigeben (nur bei Unternehmen mit MWST).
 - **Stornieren**: Gebuchtes öffnen, «Stornieren», Datum wählen. Es entsteht eine Gegenbuchung mit eigener Belegnummer.
 - **Belege**: In einer Buchung unter «Belege» eine Datei (PDF, JPEG, PNG, höchstens 20 MB) wählen. Sie wird archiviert und mit der Buchung verknüpft. Ein Beleg kann zu mehreren Buchungen gehören. Archivierte Belege lassen sich weder ändern noch löschen, bis die Aufbewahrungsfrist abgelaufen ist (10 Jahre ab Ende des Geschäftsjahres, OR Art. 958f); lädst du denselben Beleg nochmals hoch, gibt es kein zweites Exemplar. Jeder Abruf und jede Verknüpfung wird festgehalten. Unter «Archiv» siehst du alle Belege und kannst mit «Archiv prüfen» nachweisen, dass nichts verändert wurde.
 - **Berichte**: Bilanz (per Stichtag), Erfolgsrechnung (Zeitraum) und Saldenliste. Standard ist die Mindestgliederung nach OR Art. 959a und 959b; mit «Detail nach Kontengruppen» siehst du zusätzlich die Gruppen des KMU-Kontenrahmens und die einzelnen Konten. Export als PDF oder CSV (öffnet in Excel). Es zählen nur gebuchte Buchungen, keine Entwürfe. Solange das Geschäftsjahr nicht abgeschlossen ist, steht der Gewinn oder Verlust in der Bilanz im Eigenkapital als «Ergebnis (Erfolgskonten noch nicht abgeschlossen)».

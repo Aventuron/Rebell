@@ -142,7 +142,9 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
         "Summe Soll muss Summe Haben ergeben. Gib einen eindeutigen idempotenzSchluessel mit; derselbe Schlüssel erzeugt nie eine zweite Buchung.",
       inputSchema: {
         unternehmenId: z.string().uuid(),
-        datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Buchungsdatum (bestimmt die Periode)"),
+        belegdatum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Datum auf dem Beleg, z. B. Rechnungsdatum; Standard: Buchungsdatum"),
+        steuerdatum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Bestimmt bei vereinbartem Entgelt die MWST-Periode; Standard: Buchungsdatum"),
         text: z.string().max(500),
         zeilen: z
           .array(
@@ -150,6 +152,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
               kontoId: z.string().uuid(),
               seite: z.enum(["S", "H"]),
               betrag: z.string().regex(/^\d{1,17}\.\d{2}$/),
+              mwstCodeId: z.string().uuid().optional().describe("MWST-Code; Pflicht bei Konten mit MWST-Pflicht (siehe konto_abfragen, Feld mwst_pflicht)"),
               kostenstelleId: z.string().uuid().optional().describe("Kostenstelle; Pflicht bei Konten mit Pflicht-Kostenstelle (siehe kostenstellen_auflisten)"),
               geschaeftspartnerId: z.string().uuid().optional().describe("Kunde oder Lieferant (siehe geschaeftspartner_suchen)"),
             }),
@@ -227,10 +230,54 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
   );
 
   server.registerTool(
+    "zahlungsbedingungen_auflisten",
+    {
+      title: "Zahlungsbedingungen auflisten",
+      description:
+        "Zahlungsbedingungen eines Unternehmens: Tage netto, bis zu zwei Skontostufen (Tage, Prozent), Vorauszahlung und Raten (Prozent, Tage). " +
+        "Kunden und Lieferanten verweisen mit zahlungsbedingungKundeId bzw. zahlungsbedingungLieferantId darauf.",
+      inputSchema: { unternehmenId: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId }) => {
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/zahlungsbedingungen`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "zahlungsbedingung_anlegen",
+    {
+      title: "Zahlungsbedingung anlegen",
+      description:
+        "Legt eine Zahlungsbedingung an, z. B. 30 Tage netto, 10 Tage 2 % Skonto. Skonto Stufe 2 muss später sein und einen kleineren Satz haben; " +
+        "Raten müssen zusammen genau 100 % ergeben. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        kuerzel: z.string().regex(/^[A-Za-z0-9._-]{1,20}$/),
+        bezeichnung: z.string().min(1).max(200),
+        tageNetto: z.number().int().min(0).max(365),
+        skonto: z.array(z.object({ tage: z.number().int().min(0), prozent: z.string().regex(/^\d{1,2}(\.\d{1,2})?$/) })).max(2).optional(),
+        vorauszahlung: z.boolean().optional(),
+        raten: z.array(z.object({ prozent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/), tage: z.number().int().min(0) })).max(12).optional(),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/zahlungsbedingungen`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Zahlungsbedingung angelegt.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
     "geschaeftspartner_suchen",
     {
       title: "Geschäftspartner suchen",
-      description: "Sucht Kunden und Lieferanten eines Unternehmens nach Name, Ort oder UID. Liefert ID, Adresse, UID und die aktuell gültige IBAN.",
+      description:
+        "Sucht Kunden und Lieferanten eines Unternehmens nach Name, Ort oder UID. Liefert ID, Adresse, UID, die aktuell gültige IBAN, " +
+        "die Zahlungsbedingungen als Kunde und Lieferant und die Mahnsperre.",
       inputSchema: {
         unternehmenId: z.string().uuid(),
         suche: z.string().max(100).optional(),

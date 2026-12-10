@@ -45,7 +45,10 @@ export function alsFachFehler(e: unknown): unknown {
   if (f.code === "23503" && (f.constraint === "buchungszeile_kostenstelle_fremd" || f.constraint === "buchungszeile_partner_fremd" || f.constraint?.startsWith("geschaeftspartner_rolle_") || f.constraint?.startsWith("bankverbindung_"))) {
     return new FachFehler("bezug_fremd", f.constraint);
   }
-  if (f.code === "23505" && f.constraint === "kostenstelle_nummer_eindeutig") return new FachFehler("doppelt", f.detail);
+  if (f.code === "23505" && (f.constraint === "kostenstelle_nummer_eindeutig" || f.constraint === "zahlungsbedingung_kuerzel_eindeutig")) {
+    return new FachFehler("doppelt", f.detail);
+  }
+  if (f.code === "23514" && f.constraint?.startsWith("zahlungsbedingung")) return new FachFehler("zahlungsbedingung_ungueltig", f.constraint);
   if (f.code === "22P02" || f.code === "22003" || f.code === "23514") return new FachFehler("ungueltige_eingabe", f.message);
   return e;
 }
@@ -58,6 +61,9 @@ export interface ZeileDaten extends ZeileEingabe {
 export interface BuchungEingabe {
   unternehmenId: string;
   datum: string;
+  /** F10: Belegdatum (Rechnungsdatum) und Steuerdatum; Standard: gleich dem Buchungsdatum */
+  belegdatum?: string;
+  steuerdatum?: string;
   text?: string;
   zeilen: ZeileDaten[];
   /** true: sofort buchen (nur wenn der Absender direkt buchen darf), sonst Entwurf */
@@ -70,6 +76,8 @@ export interface BuchungAusgabe {
   id: string;
   unternehmenId: string;
   datum: string;
+  belegdatum: string;
+  steuerdatum: string;
   belegnummer: string | null;
   text: string;
   status: "entwurf" | "gebucht" | "storniert";
@@ -391,6 +399,9 @@ function pruefwert(e: BuchungEingabe): string {
     d: e.datum,
     t: e.text ?? "",
     b: e.buchen ?? false,
+    // Beleg- und Steuerdatum nur, wenn gesetzt: Prüfwerte älterer Buchungen bleiben gleich
+    ...(e.belegdatum ? { bd: e.belegdatum } : {}),
+    ...(e.steuerdatum ? { sd: e.steuerdatum } : {}),
     // Kostenstelle und Partner nur, wenn gesetzt: Prüfwerte älterer Buchungen bleiben gleich
     z: e.zeilen.map((z) => [
       z.kontoId, z.seite, z.betrag, z.mwstCodeId ?? null, z.mwstBetrag ?? null, z.text ?? null,
@@ -452,6 +463,8 @@ export async function buchungErfassen(trx: Trx, k: Kontext, e: BuchungEingabe): 
       mandant_id: k.mandantId,
       unternehmen_id: e.unternehmenId,
       datum: e.datum,
+      ...(e.belegdatum ? { belegdatum: e.belegdatum } : {}),
+      ...(e.steuerdatum ? { steuerdatum: e.steuerdatum } : {}),
       text: e.text ?? "",
       idempotenz_schluessel: e.idempotenzSchluessel ?? null,
       idempotenz_pruefwert: e.idempotenzSchluessel ? pw : null,
@@ -475,18 +488,27 @@ async function buchungKopf(trx: Trx, id: string) {
   return b;
 }
 
-/** Ändert einen Entwurf (Datum, Text, Zeilen). */
+/**
+ * Ändert einen Entwurf (Datum, Beleg- und Steuerdatum, Text, Zeilen). Folgten Beleg- oder Steuerdatum bisher dem
+ * Buchungsdatum, folgen sie ihm auch nach einer Änderung, solange sie nicht ausdrücklich angegeben werden.
+ */
 export async function entwurfAendern(
   trx: Trx,
   k: Kontext,
   id: string,
-  e: { datum?: string; text?: string; zeilen?: ZeileDaten[] },
+  e: { datum?: string; belegdatum?: string; steuerdatum?: string; text?: string; zeilen?: ZeileDaten[] },
 ): Promise<BuchungAusgabe> {
   const b = await buchungKopf(trx, id);
   darfSchreiben(k, b.unternehmen_id);
   if (b.status !== "entwurf") throw new FachFehler("buchung_unveraenderbar", id);
-  const set: { datum?: string; text?: string } = {};
-  if (e.datum !== undefined) set.datum = e.datum;
+  const set: { datum?: string; belegdatum?: string; steuerdatum?: string; text?: string } = {};
+  if (e.datum !== undefined) {
+    set.datum = e.datum;
+    if (b.belegdatum === b.datum) set.belegdatum = e.datum;
+    if (b.steuerdatum === b.datum) set.steuerdatum = e.datum;
+  }
+  if (e.belegdatum !== undefined) set.belegdatum = e.belegdatum;
+  if (e.steuerdatum !== undefined) set.steuerdatum = e.steuerdatum;
   if (e.text !== undefined) set.text = e.text;
   if (Object.keys(set).length) await trx.updateTable("rebell.buchung").set(set).where("id", "=", id).execute();
   if (e.zeilen) {
@@ -544,6 +566,9 @@ export async function buchungStornieren(
       mandant_id: k.mandantId,
       unternehmen_id: original.unternehmen_id,
       datum: e.datum ?? original.datum,
+      // Belegdatum wie das Original; Steuerdatum folgt einem abweichenden Storno-Datum (Korrektur in dieser MWST-Periode)
+      belegdatum: original.belegdatum,
+      steuerdatum: e.datum ?? original.steuerdatum,
       text: e.text ?? `Storno Beleg ${original.belegnummer}: ${original.text}`.trim(),
       storno_von: id,
       idempotenz_schluessel: e.idempotenzSchluessel ?? null,
@@ -588,6 +613,8 @@ export async function buchungLesen(trx: Trx, k: Kontext, id: string): Promise<Bu
     id: b.id,
     unternehmenId: b.unternehmen_id,
     datum: b.datum,
+    belegdatum: b.belegdatum,
+    steuerdatum: b.steuerdatum,
     belegnummer: b.belegnummer,
     text: b.text,
     status: b.status,
@@ -622,7 +649,7 @@ export async function buchungenListe(
   darfLesen(k, unternehmenId);
   let q = trx
     .selectFrom("rebell.buchung")
-    .select(["id", "datum", "belegnummer", "text", "status", "quelle", "erfasst_am"])
+    .select(["id", "datum", "belegdatum", "steuerdatum", "belegnummer", "text", "status", "quelle", "erfasst_am"])
     .where("unternehmen_id", "=", unternehmenId);
   if (f.status) q = q.where("status", "=", f.status);
   if (f.von) q = q.where("datum", ">=", f.von);
@@ -685,7 +712,7 @@ export async function kontenListe(trx: Trx, k: Kontext, unternehmenId: string) {
   darfLesen(k, unternehmenId);
   return trx
     .selectFrom("rebell.konto")
-    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "mwst_code_id", "kostenstelle_pflicht"])
+    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "mwst_code_id", "kostenstelle_pflicht", "mwst_pflicht"])
     .where("unternehmen_id", "=", unternehmenId)
     .orderBy("nummer")
     .execute();
