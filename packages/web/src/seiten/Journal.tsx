@@ -110,7 +110,7 @@ function JournalZeile({ u, b }: { u: string; b: Journalzeile }) {
  * Erfassungszeile: Datum, Text, Soll, Haben, Betrag, Enter. Ergibt eine Buchung mit zwei Zeilen als Entwurf.
  * Das Datum bleibt für die nächste Buchung stehen; der Fokus springt zurück auf den Text.
  */
-function Erfassung({ u }: { u: string }) {
+export function Erfassung({ u }: { u: string }) {
   const qc = useQueryClient();
   const konten = useKonten(u);
   const kst = useKostenstellen(u);

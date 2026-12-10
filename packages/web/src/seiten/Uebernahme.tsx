@@ -145,7 +145,7 @@ export function Uebernahme() {
           <div className="pruefung ok" role="status">
             <strong>Übernommen</strong>: {ergebnis.angelegt.length} Konten angelegt
             {ergebnis.buchung && `, Saldovortrag mit Beleg ${ergebnis.buchung.belegnummer ?? "–"} gebucht`}. Alle Konten stimmen mit Banana überein.{" "}
-            <Link to="/u/$u/berichte" params={{ u }}>
+            <Link to="/u/$u/berichte/$art" params={{ u, art: "saldenliste" }}>
               Zur Bilanz
             </Link>
           </div>

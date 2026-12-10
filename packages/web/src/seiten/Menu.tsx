@@ -1,0 +1,188 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link, linkOptions, useParams } from "@tanstack/react-router";
+import { DropdownMenu } from "radix-ui";
+import { api } from "../api.js";
+import { Erfassung } from "./Journal.js";
+
+/**
+ * Menu-Führung (Sprint 4, Vorgabe Reto): links das Menu des gewählten Unternehmens, oben rechts das Menu des Kunden
+ * (gilt für alle seine Unternehmen). Punkte ohne fertige Seite führen auf einen Platzhalter.
+ */
+
+/** Seiten, die es noch nicht gibt: Schlüssel in der Adresse, Bereich und Titel */
+export const PLATZHALTER = {
+  "debitoren-buchung": ["Debitorenbuchhaltung", "Buchung erfassen"],
+  "debitoren-offene-posten": ["Debitorenbuchhaltung", "Offene Posten"],
+  "debitoren-mahnlauf": ["Debitorenbuchhaltung", "Mahnlauf"],
+  "kreditoren-buchung": ["Kreditorenbuchhaltung", "Buchung erfassen"],
+  "kreditoren-offene-posten": ["Kreditorenbuchhaltung", "Offene Posten"],
+  "bank-belege-erfassen": ["Bankbuchhaltung", "Bankbelege erfassen"],
+  "mwst-abrechnung": ["Mehrwertsteuer", "MwSt. Abrechnung"],
+  "mwst-vergangene": ["Mehrwertsteuer", "Vergangene MwSt. Abrechnungen"],
+  "mwst-umsatzabstimmung": ["Mehrwertsteuer", "MwSt. Umsatzabstimmung"],
+  jahresrechnung: ["Berichtswesen", "Jahresrechnung"],
+  debitorenbelege: ["Dokumentenarchiv", "Debitorenbelege"],
+  kreditorenbelege: ["Dokumentenarchiv", "Kreditorenbelege"],
+  bankbelege: ["Dokumentenarchiv", "Bankbelege"],
+} as const satisfies Record<string, readonly [string, string]>;
+type PlatzhalterSeite = keyof typeof PLATZHALTER;
+
+const GLOBAL = { abo: "Abo", zahlungsmethoden: "Zahlungsmethoden" } as const;
+
+const platz = (u: string, seite: PlatzhalterSeite) => ({ titel: PLATZHALTER[seite][1], ziel: linkOptions({ to: "/u/$u/bald/$seite", params: { u, seite } }) });
+const bericht = (u: string, art: string, titel: string) => ({ titel, ziel: linkOptions({ to: "/u/$u/berichte/$art", params: { u, art } }) });
+
+/** Aufbau des Unternehmens-Menus; «nurInhaber» zeigt die Gruppe nur Inhabern des Unternehmens */
+function gruppen(u: string) {
+  return [
+    {
+      titel: "Hauptbuch",
+      punkte: [
+        { titel: "Journal", ziel: linkOptions({ to: "/u/$u/journal", params: { u } }) },
+        { titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
+      ],
+    },
+    { titel: "Debitorenbuchhaltung", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
+    { titel: "Kreditorenbuchhaltung", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
+    { titel: "Bankbuchhaltung", punkte: [platz(u, "bank-belege-erfassen")] },
+    { titel: "Mehrwertsteuer", punkte: [platz(u, "mwst-abrechnung"), platz(u, "mwst-vergangene"), platz(u, "mwst-umsatzabstimmung")] },
+    {
+      titel: "Berichtswesen",
+      punkte: [bericht(u, "bilanz", "Bilanz"), bericht(u, "erfolgsrechnung", "Erfolgsrechnung"), bericht(u, "saldenliste", "Saldenliste"), platz(u, "jahresrechnung")],
+    },
+    {
+      titel: "Dokumentenarchiv",
+      punkte: [{ titel: "Hauptbuchbelege", ziel: linkOptions({ to: "/u/$u/archiv", params: { u } }) }, platz(u, "debitorenbelege"), platz(u, "kreditorenbelege"), platz(u, "bankbelege")],
+    },
+    {
+      titel: "Einstellungen",
+      nurInhaber: true,
+      punkte: [
+        { titel: "Unternehmen", ziel: linkOptions({ to: "/u/$u/einstellungen", params: { u } }) },
+        { titel: "Datenübernahme", ziel: linkOptions({ to: "/u/$u/uebernahme", params: { u } }) },
+      ],
+    },
+  ];
+}
+
+/** Senkrechtes Menu links: alles, was das gewählte Unternehmen betrifft */
+export function UnternehmensMenu({ u }: { u: string }) {
+  const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
+  const inhaber = unternehmen.data?.find((x) => x.id === u)?.inhaber === true;
+  return (
+    <nav className="seitenmenu" aria-label="Unternehmens-Menu">
+      <Link to="/u/$u/home" params={{ u }} className="home">
+        Home
+      </Link>
+      {gruppen(u)
+        .filter((g) => !g.nurInhaber || inhaber)
+        .map((g) => (
+          <details key={g.titel} open>
+            <summary>{g.titel}</summary>
+            <ul aria-label={g.titel}>
+              {g.punkte.map((p) => (
+                <li key={p.titel}>
+                  <Link {...p.ziel}>{p.titel}</Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+    </nav>
+  );
+}
+
+/** Waagrechtes Menu oben rechts: Benutzer, globale Einstellungen des Kunden (nur Inhaber), Super-Admin */
+export function KundenMenu({ name }: { name: string }) {
+  const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
+  const admin = useQuery({ queryKey: ["admin", "ich"], queryFn: api.adminIch });
+  const kundenAdmin = unternehmen.data?.some((x) => x.inhaber) === true;
+  return (
+    <nav className="kundenmenu" aria-label="Kunden-Menu">
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger className="menuknopf">{name} ▾</DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className="aufklappmenu" align="end" sideOffset={4}>
+            <DropdownMenu.Item asChild>
+              <Link to="/sicherheit">Sicherheit</Link>
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      {kundenAdmin && (
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger className="menuknopf">Globale Einstellungen ▾</DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content className="aufklappmenu" align="end" sideOffset={4}>
+              {Object.entries(GLOBAL).map(([seite, titel]) => (
+                <DropdownMenu.Item asChild key={seite}>
+                  <Link to="/global/$seite" params={{ seite }}>
+                    {titel}
+                  </Link>
+                </DropdownMenu.Item>
+              ))}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      )}
+      {admin.data?.superAdmin && <Link to="/admin">Super-Admin</Link>}
+    </nav>
+  );
+}
+
+function Bald({ bereich, titel }: { bereich: string; titel: string }) {
+  return (
+    <>
+      <p className="hinweis brotkrumen">{bereich}</p>
+      <h1>{titel}</h1>
+      <p className="hinweis">Platzhalter: Diese Seite ist noch nicht gebaut. Sie folgt in einem späteren Sprint.</p>
+    </>
+  );
+}
+
+/** Platzhalter für einen Punkt des Unternehmens-Menus */
+export function Platzhalter() {
+  const { seite } = useParams({ from: "/u/$u/bald/$seite" });
+  const eintrag = (PLATZHALTER as Record<string, readonly [string, string]>)[seite];
+  if (!eintrag) return <p className="fehler">Diese Seite gibt es nicht.</p>;
+  return <Bald bereich={eintrag[0]} titel={eintrag[1]} />;
+}
+
+/** Platzhalter für die globalen Einstellungen des Kunden (Abo, Zahlungsmethoden) */
+export function GlobalPlatzhalter() {
+  const { seite } = useParams({ from: "/global/$seite" });
+  const titel = (GLOBAL as Record<string, string>)[seite];
+  if (!titel) return <p className="fehler">Diese Seite gibt es nicht.</p>;
+  return <Bald bereich="Globale Einstellungen" titel={titel} />;
+}
+
+/** Home des Unternehmens: vorerst nur Name und Platzhalter */
+export function Home() {
+  const { u } = useParams({ from: "/u/$u/home" });
+  const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
+  return (
+    <>
+      <h1>{unternehmen.data?.find((x) => x.id === u)?.name ?? "Home"}</h1>
+      <p className="hinweis">Platzhalter: Die Übersicht des Unternehmens ist noch nicht gebaut. Sie folgt in einem späteren Sprint.</p>
+    </>
+  );
+}
+
+/** Hauptbuch › Buchung erfassen: dieselbe Erfassungszeile wie im Journal, als eigene Seite */
+export function BuchungErfassen() {
+  const { u } = useParams({ from: "/u/$u/buchung-erfassen" });
+  return (
+    <>
+      <p className="hinweis brotkrumen">Hauptbuch</p>
+      <h1>Buchung erfassen</h1>
+      <Erfassung u={u} />
+      <p className="hinweis">
+        Die Buchung wird als Entwurf gespeichert und erscheint im{" "}
+        <Link to="/u/$u/journal" params={{ u }}>
+          Journal
+        </Link>
+        .
+      </p>
+    </>
+  );
+}

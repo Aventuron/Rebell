@@ -15,6 +15,8 @@ export interface Unternehmen {
   rechtsform: string | null;
   /** false: nach der Registrierung noch nicht eingerichtet (F11) */
   eingerichtet?: boolean;
+  /** true: der angemeldete Benutzer ist Inhaber dieses Unternehmens (sieht die Einstellungen im Menu) */
+  inhaber?: boolean;
   mwst_methode: string;
   waehrung: string;
   strasse?: string | null;

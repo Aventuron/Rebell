@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { Tabs } from "radix-ui";
 import { api, type BerichtAbschnitt, type BerichtArt, type BerichtKonto, type BerichtPosition } from "../api.js";
 import { betragAnzeigen, datumAnzeigen, heute } from "../eingabe.js";
 
@@ -9,9 +8,12 @@ import { betragAnzeigen, datumAnzeigen, heute } from "../eingabe.js";
  * F8: Bilanz, Erfolgsrechnung und Saldenliste. Standard ist die Mindestgliederung nach OR Art. 959a/959b;
  * «Detail nach Kontengruppen» zeigt zusätzlich die Gruppen des KMU-Kontenrahmens und die Konten (Entscheid Reto).
  */
+const TITEL: Record<BerichtArt, string> = { bilanz: "Bilanz", erfolgsrechnung: "Erfolgsrechnung", saldenliste: "Saldenliste" };
+
 export function Berichte() {
-  const { u } = useParams({ from: "/u/$u/berichte" });
-  const [art, setArt] = useState<BerichtArt>("bilanz");
+  const { u, art: gewaehlt } = useParams({ from: "/u/$u/berichte/$art" });
+  // Die Art kommt aus dem Menu (Berichtswesen › Bilanz, Erfolgsrechnung, Saldenliste)
+  const art: BerichtArt = gewaehlt === "erfolgsrechnung" || gewaehlt === "saldenliste" ? gewaehlt : "bilanz";
   const [detail, setDetail] = useState(false);
   const [stichtag, setStichtag] = useState(heute());
   const [von, setVon] = useState(`${heute().slice(0, 4)}-01-01`);
@@ -22,14 +24,9 @@ export function Berichte() {
 
   return (
     <>
-      <h1>Berichte</h1>
-      <Tabs.Root value={art} onValueChange={(v) => setArt(v as BerichtArt)}>
-        <Tabs.List className="reiter" aria-label="Bericht">
-          <Tabs.Trigger value="bilanz">Bilanz</Tabs.Trigger>
-          <Tabs.Trigger value="erfolgsrechnung">Erfolgsrechnung</Tabs.Trigger>
-          <Tabs.Trigger value="saldenliste">Saldenliste</Tabs.Trigger>
-        </Tabs.List>
-
+      <p className="hinweis brotkrumen">Berichtswesen</p>
+      <h1>{TITEL[art]}</h1>
+      <div>
         <div className="werkzeuge">
           {art === "bilanz" ? (
             <label>
@@ -63,12 +60,10 @@ export function Berichte() {
           )}
         </div>
 
-        <Tabs.Content value="bilanz">{datumGueltig && art === "bilanz" && <BilanzAnsicht u={u} stichtag={stichtag} detail={detail} />}</Tabs.Content>
-        <Tabs.Content value="erfolgsrechnung">
-          {datumGueltig && art === "erfolgsrechnung" && <ErAnsicht u={u} von={von} bis={bis} detail={detail} />}
-        </Tabs.Content>
-        <Tabs.Content value="saldenliste">{datumGueltig && art === "saldenliste" && <SaldenlisteAnsicht u={u} von={von} bis={bis} />}</Tabs.Content>
-      </Tabs.Root>
+        {datumGueltig && art === "bilanz" && <BilanzAnsicht u={u} stichtag={stichtag} detail={detail} />}
+        {datumGueltig && art === "erfolgsrechnung" && <ErAnsicht u={u} von={von} bis={bis} detail={detail} />}
+        {datumGueltig && art === "saldenliste" && <SaldenlisteAnsicht u={u} von={von} bis={bis} />}
+      </div>
       <p className="hinweis">Nur gebuchte Buchungen; Entwürfe zählen nicht.</p>
     </>
   );
