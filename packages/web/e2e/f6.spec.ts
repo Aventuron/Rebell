@@ -258,8 +258,8 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
 
   const oben = page.getByRole("navigation", { name: "Kunden-Menu" });
   await expect(oben.getByRole("link", { name: "Super-Admin" })).toHaveCount(0);
-  // ganz rechts der Benutzer, links davon die globalen Einstellungen
-  await expect(oben.getByRole("button")).toHaveText([/Globale Einstellungen/, /Reto Test/]);
+  // von links: globale Einstellungen, Benutzer, Knopf «Abmelden»
+  await expect(oben.getByRole("button")).toHaveText([/Globale Einstellungen/, /Reto Test/, "Abmelden"]);
   await oben.getByRole("button", { name: "Globale Einstellungen" }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Abo", "Zahlungsmethoden"]);
   await page.getByRole("menuitem", { name: "Abo" }).click();
@@ -279,8 +279,7 @@ test("AK4: Zwei-Faktor in der Oberfläche einschalten; danach verlangt die Anmel
   await page.getByRole("button", { name: "Bestätigen und einschalten" }).click();
   await expect(page.getByRole("status")).toContainText("Zwei-Faktor ist eingeschaltet");
 
-  await page.getByRole("button", { name: /Reto Test/ }).click();
-  await page.getByRole("menuitem", { name: "Abmelden" }).click();
+  await page.getByRole("button", { name: "Abmelden" }).click();
   await expect(page.getByRole("heading", { name: "Bei Rebell anmelden" })).toBeVisible();
   await anmelden(() => totp(geheimnis));
 });
