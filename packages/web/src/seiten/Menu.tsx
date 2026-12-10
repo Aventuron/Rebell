@@ -92,7 +92,7 @@ export function UnternehmensMenu({ u }: { u: string }) {
   );
 }
 
-/** Waagrechtes Menu oben rechts, von links: Super-Admin, globale Einstellungen des Kunden (nur Inhaber), der Benutzer, ganz rechts der Knopf «Abmelden» */
+/** Waagrechtes Menu oben rechts, von links: Super-Admin, globale Einstellungen des Kunden (nur Inhaber), ganz rechts der Benutzer */
 export function KundenMenu({ name }: { name: string }) {
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const admin = useQuery({ queryKey: ["admin", "ich"], queryFn: api.adminIch });
@@ -134,12 +134,10 @@ export function KundenMenu({ name }: { name: string }) {
             <DropdownMenu.Item asChild>
               <Link to="/sicherheit">Sicherheit</Link>
             </DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => abmelden.mutate()}>Abmelden</DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-      <button type="button" className="zweit" onClick={() => abmelden.mutate()}>
-        Abmelden
-      </button>
     </nav>
   );
 }
