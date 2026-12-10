@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import mercurius from "mercurius";
 import { FachFehler } from "@rebell/domain";
-import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, kostenstellenListe, partnerListe, protokollBuchung, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
+import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, kostenstellenListe, partnerListe, zahlungsbedingungenListe, protokollBuchung, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
 
 /**
  * GraphQL, nur lesend (F5): dieselben Rechte wie REST und MCP, weil jede Abfrage im Kontext
@@ -25,23 +25,28 @@ const schema = /* GraphQL */ `
   enum Seite { S H }
 
   type Unternehmen { id: ID! name: String! rechtsform: String! mwstMethode: String! waehrung: String! }
-  type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String kostenstellePflicht: Boolean! }
+  type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String kostenstellePflicht: Boolean! mwstPflicht: Boolean! }
   type Kostenstelle { id: ID! nummer: String! bezeichnung: String! aktiv: Boolean! }
   type Geschaeftspartner {
     id: ID! zentral: Boolean! name: String! zusatz: String strasse: String plz: String ort: String land: String!
     uid: String mwstNummer: String sprache: String! kunde: Boolean! lieferant: Boolean! aktiv: Boolean! "aktuell gültige IBAN" iban: String
+    zahlungsbedingungKundeId: ID zahlungsbedingungLieferantId: ID mahnsperre: Boolean!
   }
+  type Skonto { tage: Int! prozent: String! }
+  type Rate { nr: Int! prozent: String! tage: Int! }
+  type Zahlungsbedingung { id: ID! kuerzel: String! bezeichnung: String! tageNetto: Int! skonto: [Skonto!]! vorauszahlung: Boolean! raten: [Rate!]! aktiv: Boolean! }
   type KontoKurz { id: ID! nummer: String! bezeichnung: String! art: String! }
   type Saldo { konto: KontoKurz! soll: Betrag! haben: Betrag! saldo: Betrag! }
   type Buchungszeile { zeile: Int! kontoId: ID! kontoNummer: String! seite: Seite! betrag: Betrag! mwstBetrag: Betrag text: String kostenstelleId: ID geschaeftspartnerId: ID }
   type Buchung {
-    id: ID! unternehmenId: ID! datum: Datum! belegnummer: String text: String! status: Status!
+    id: ID! unternehmenId: ID! datum: Datum! "Datum auf dem Beleg" belegdatum: Datum! "bestimmt bei vereinbartem Entgelt die MWST-Periode" steuerdatum: Datum!
+    belegnummer: String text: String! status: Status!
     stornoVon: ID storniertDurch: ID quelle: String! erfasstAm: String! gebuchtAm: String
     zeilen: [Buchungszeile!]!
     "Änderungsprotokoll (F4)"
     protokoll: [Protokolleintrag!]!
   }
-  type Buchungskopf { id: ID! datum: Datum! belegnummer: String text: String! status: Status! }
+  type Buchungskopf { id: ID! datum: Datum! belegdatum: Datum! steuerdatum: Datum! belegnummer: String text: String! status: Status! }
   type Buchungsseite { eintraege: [Buchungskopf!]! "Cursor für die nächste Seite" weiter: ID }
   type Absender { typ: String! id: ID name: String }
   type Protokolleintrag { id: ID! tabelle: String! aktion: String! vorher: JSON nachher: JSON absender: Absender! weg: String! zeitpunkt: String! }
@@ -69,6 +74,7 @@ const schema = /* GraphQL */ `
     buchungen(unternehmenId: ID!, status: Status, von: Datum, bis: Datum, nach: ID, anzahl: Int): Buchungsseite!
     buchung(id: ID!): Buchung!
     kostenstellen(unternehmenId: ID!): [Kostenstelle!]!
+    zahlungsbedingungen(unternehmenId: ID!): [Zahlungsbedingung!]!
     geschaeftspartner(unternehmenId: ID!, suche: String, rolle: PartnerRolle): [Geschaeftspartner!]!
     saldenliste(unternehmenId: ID!, von: Datum, bis: Datum!): Saldenliste!
     bilanz(unternehmenId: ID!, stichtag: Datum!): Bilanz!
@@ -108,9 +114,10 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
           ),
         konten: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) =>
           ausfuehren(req, async (trx, k) =>
-            (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung), kostenstellePflicht: kt.kostenstelle_pflicht })),
+            (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung), kostenstellePflicht: kt.kostenstelle_pflicht, mwstPflicht: kt.mwst_pflicht })),
           ),
         kostenstellen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => kostenstellenListe(trx, k, a.unternehmenId)),
+        zahlungsbedingungen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => zahlungsbedingungenListe(trx, k, a.unternehmenId)),
         geschaeftspartner: (_: unknown, a: { unternehmenId: string; suche?: string; rolle?: "kunde" | "lieferant" }, { req }: Ctx) =>
           ausfuehren(req, (trx, k) => partnerListe(trx, k, a.unternehmenId, { ...(a.suche ? { suche: a.suche } : {}), ...(a.rolle ? { rolle: a.rolle } : {}) })),
         saldo: (_: unknown, a: { unternehmenId: string; kontonummer: string; bis?: string }, { req }: Ctx) =>

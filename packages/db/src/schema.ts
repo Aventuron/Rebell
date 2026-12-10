@@ -90,6 +90,7 @@ export interface Konto {
   mwst_code_id: string | null;
   sammelkonto: "debitoren" | "kreditoren" | null;
   kostenstelle_pflicht: Standard<boolean>;
+  mwst_pflicht: Standard<boolean>;
   gesperrt: Standard<boolean>;
   erstellt_am: Zeitpunkt;
 }
@@ -147,6 +148,9 @@ export interface Buchung {
   mandant_id: string;
   unternehmen_id: string;
   datum: Datum;
+  /** Standard: gleich dem Buchungsdatum (Trigger) */
+  belegdatum: Standard<string>;
+  steuerdatum: Standard<string>;
   belegnummer: ColumnType<string | null, never, never>;
   text: Standard<string>;
   status: Standard<"entwurf" | "gebucht" | "storniert">;
@@ -212,7 +216,34 @@ export interface GeschaeftspartnerRolle {
   kunde: Standard<boolean>;
   lieferant: Standard<boolean>;
   aktiv: Standard<boolean>;
+  zahlungsbedingung_kunde_id: Standard<string | null>;
+  zahlungsbedingung_lieferant_id: Standard<string | null>;
+  mahnsperre: Standard<boolean>;
   erstellt_am: Zeitpunkt;
+}
+export interface Zahlungsbedingung {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  kuerzel: string;
+  bezeichnung: string;
+  tage_netto: number;
+  skonto1_tage: Standard<number | null>;
+  skonto1_prozent: Standard<string | null>;
+  skonto2_tage: Standard<number | null>;
+  skonto2_prozent: Standard<string | null>;
+  vorauszahlung: Standard<boolean>;
+  aktiv: Standard<boolean>;
+  erstellt_am: Zeitpunkt;
+}
+export interface ZahlungsbedingungRate {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  zahlungsbedingung_id: string;
+  nr: number;
+  prozent: string;
+  tage: number;
 }
 
 export interface Bankverbindung {
@@ -322,6 +353,8 @@ export interface DB {
   "rebell.geschaeftspartner": Geschaeftspartner;
   "rebell.geschaeftspartner_rolle": GeschaeftspartnerRolle;
   "rebell.bankverbindung": Bankverbindung;
+  "rebell.zahlungsbedingung": Zahlungsbedingung;
+  "rebell.zahlungsbedingung_rate": ZahlungsbedingungRate;
   "rebell.beleg": Beleg;
   "rebell.beleg_verknuepfung": BelegVerknuepfung;
   "rebell.beleg_buchung": BelegBuchung;

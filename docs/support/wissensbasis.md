@@ -34,12 +34,14 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | uebernahme_nicht_leer | 409 | Das Geschäftsjahr hat schon Buchungen | Saldovorträge nur in ein leeres Geschäftsjahr; anderes Geschäftsjahr wählen. Bei einer Wiederholung mit demselben Schlüssel kommt das erste Ergebnis. |
 | konflikt | 409 | Gleichzeitige Änderung | Wiederholen. |
 | kostenstelle_fehlt | 422 | Das Konto verlangt eine Kostenstelle | Kostenstelle in der Zeile angeben (Oberfläche: Feld «Kostenstelle»). |
+| mwst_code_fehlt | 422 | Das Konto verlangt einen MWST-Code | MWST-Code in der Zeile angeben, oder beim Konto die MWST-Pflicht ausschalten, falls das Konto ohne MWST bebucht wird. Gilt nur für Unternehmen mit MWST. |
+| zahlungsbedingung_ungueltig | 422 | Zahlungsbedingung ungültig | Skonto: höchstens zwei Stufen, Stufe 2 später und mit kleinerem Satz, beide innerhalb der Zahlungsfrist, Satz über 0 und unter 100 %. Raten: zusammen genau 100 %, Fälligkeiten aufsteigend, höchstens 12. Vorauszahlung: 0 Tage, ohne Skonto. |
 | kostenstelle_inaktiv | 422 | Kostenstelle deaktiviert | Aktive Kostenstelle wählen oder sie wieder aktivieren. |
 | bezug_fremd | 422 | Kostenstelle oder Partner gehört zu einem anderen Unternehmen | Kostenstelle bzw. Partner des richtigen Unternehmens wählen. |
 | uid_ungueltig | 422 | UID falsch geschrieben oder Prüfziffer falsch | Format CHE-123.456.789; im UID-Register (uid.admin.ch) nachschlagen. |
 | iban_ungueltig | 422 | IBAN falsch (Prüfziffer, Länge) | IBAN von der Rechnung oder dem Einzahlungsschein abschreiben; CH-IBAN hat 21 Zeichen. |
 | nur_mensch | 403 | IBAN ändern dürfen nur Menschen | In der Oberfläche oder per API mit eigener Anmeldung erfassen, nicht über einen Agenten, API-Schlüssel oder Claude. |
-| doppelt | 409 | Nummer gibt es schon | Andere Nummer wählen. |
+| doppelt | 409 | Nummer oder Kürzel gibt es schon | Andere Nummer bzw. anderes Kürzel wählen. |
 | nicht_gefunden | 404 | Datensatz unbekannt oder nicht sichtbar | ID prüfen. Hinweis: aus Datenschutzgründen ist «fremd» und «gibt es nicht» bewusst nicht unterscheidbar. |
 | ungueltige_eingabe | 400 | Formatfehler | Feld laut OpenAPI-Beschreibung prüfen. |
 

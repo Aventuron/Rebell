@@ -71,6 +71,7 @@ describe("F5 MCP-Server", () => {
     expect(tools.map((x) => x.name).sort()).toEqual([
       "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
       "konto_abfragen", "kostenstelle_anlegen", "kostenstellen_auflisten", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_auflisten",
+      "zahlungsbedingung_anlegen", "zahlungsbedingungen_auflisten",
     ]);
     await c.close();
   });
@@ -147,6 +148,27 @@ describe("F5 MCP-Server", () => {
     const f = await verbinden(FREMD);
     const fremd = await f.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1 } });
     expect(fremd.isError).toBe(true);
+    await c.close();
+    await f.close();
+  });
+
+  it("F10: Zahlungsbedingungen über MCP; Raten müssen 100 % ergeben; fremder Zugang sieht nichts", async () => {
+    const c = await verbinden(ENTWURF);
+    const z = await c.callTool({
+      name: "zahlungsbedingung_anlegen",
+      arguments: { unternehmenId: u1, kuerzel: "30-2-10", bezeichnung: "30 Tage netto, 10 Tage 2 %", tageNetto: 30, skonto: [{ tage: 10, prozent: "2.00" }], idempotenzSchluessel: "mcp-zb-0001" },
+    });
+    expect(z.isError).toBeFalsy();
+    const falsch = await c.callTool({
+      name: "zahlungsbedingung_anlegen",
+      arguments: { unternehmenId: u1, kuerzel: "R2", bezeichnung: "Raten", tageNetto: 60, raten: [{ prozent: "50.00", tage: 30 }, { prozent: "40.00", tage: 60 }], idempotenzSchluessel: "mcp-zb-0002" },
+    });
+    expect(falsch.isError).toBe(true);
+    expect(inhalt(falsch)).toContain("zahlungsbedingung_ungueltig");
+    const liste = JSON.parse(inhalt(await c.callTool({ name: "zahlungsbedingungen_auflisten", arguments: { unternehmenId: u1 } })));
+    expect(liste.map((x: { kuerzel: string }) => x.kuerzel)).toEqual(["30-2-10"]);
+    const f = await verbinden(FREMD);
+    expect((await f.callTool({ name: "zahlungsbedingungen_auflisten", arguments: { unternehmenId: u1 } })).isError).toBe(true);
     await c.close();
     await f.close();
   });

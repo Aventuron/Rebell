@@ -26,6 +26,10 @@ import {
   kostenstelleAendern,
   kostenstelleAnlegen,
   kostenstellenListe,
+  zahlungsbedingungAendern,
+  zahlungsbedingungAnlegen,
+  zahlungsbedingungenListe,
+  zahlungsbedingungLesen,
   partnerAendern,
   partnerAnlegen,
   partnerLesen,
@@ -303,15 +307,19 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     (req) => als(req, (trx, k) => kontoSaldo(trx, k, req.params.unternehmenId, req.params.nummer, req.query.bis)),
   );
 
-  app.patch<U & { Params: { nummer: string }; Body: { kostenstellePflicht?: boolean; gesperrt?: boolean } }>(
+  app.patch<U & { Params: { nummer: string }; Body: { kostenstellePflicht?: boolean; mwstPflicht?: boolean; gesperrt?: boolean } }>(
     "/v1/unternehmen/:unternehmenId/konten/:nummer",
     {
       schema: {
         tags: ["Stammdaten"],
-        summary: "Konto einstellen: Pflicht-Kostenstelle, Sperre",
+        summary: "Konto einstellen: Pflicht-Kostenstelle, MWST-Pflicht, Sperre",
         params: { type: "object", properties: { unternehmenId: Uuid, nummer: { type: "string" } } },
         headers: idemKopf,
-        body: { type: "object", additionalProperties: false, minProperties: 1, properties: { kostenstellePflicht: { type: "boolean" }, gesperrt: { type: "boolean" } } },
+        body: { type: "object", additionalProperties: false, minProperties: 1, properties: {
+          kostenstellePflicht: { type: "boolean" },
+          mwstPflicht: { type: "boolean", description: "true: beim Buchen ist auf diesem Konto ein MWST-Code Pflicht (Unternehmen mit MWST)" },
+          gesperrt: { type: "boolean" },
+        } },
         response: fehler(400, 401, 403, 404),
       },
     },
@@ -363,6 +371,59 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     async (req) => {
       idempotenz(req);
       return als(req, (trx, k) => kostenstelleAendern(trx, k, req.params.unternehmenId, req.params.id, req.body));
+    },
+  );
+
+  // ---------------- Zahlungsbedingungen (F10) ----------------
+  app.get<U>(
+    "/v1/unternehmen/:unternehmenId/zahlungsbedingungen",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Zahlungsbedingungen (Tage netto, Skonto, Vorauszahlung, Raten)",
+        params: UP,
+        response: { 200: { type: "array", items: { $ref: "Zahlungsbedingung#" } }, ...fehler(401, 403) },
+      },
+    },
+    (req) => als(req, (trx, k) => zahlungsbedingungenListe(trx, k, req.params.unternehmenId)),
+  );
+  app.get<{ Params: { unternehmenId: string; id: string } }>(
+    "/v1/unternehmen/:unternehmenId/zahlungsbedingungen/:id",
+    { schema: { tags: ["Stammdaten"], summary: "Zahlungsbedingung lesen", params: KsP, response: { 200: { $ref: "Zahlungsbedingung#" }, ...fehler(401, 403, 404) } } },
+    (req) => als(req, (trx, k) => zahlungsbedingungLesen(trx, k, req.params.unternehmenId, req.params.id)),
+  );
+  app.post<U & { Body: Record<string, never> }>(
+    "/v1/unternehmen/:unternehmenId/zahlungsbedingungen",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Zahlungsbedingung anlegen",
+        params: UP,
+        headers: idemKopf,
+        body: { $ref: "ZahlungsbedingungEingabe#" },
+        response: { 201: { $ref: "Zahlungsbedingung#" }, ...fehler(400, 401, 403, 409, 422) },
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      return reply.status(201).send(await als(req, (trx, k) => zahlungsbedingungAnlegen(trx, k, req.params.unternehmenId, req.body as never)));
+    },
+  );
+  app.patch<{ Params: { unternehmenId: string; id: string }; Body: Record<string, never> }>(
+    "/v1/unternehmen/:unternehmenId/zahlungsbedingungen/:id",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Zahlungsbedingung ändern oder deaktivieren (Skonto und Raten werden als Ganzes ersetzt)",
+        params: KsP,
+        headers: idemKopf,
+        body: { $ref: "ZahlungsbedingungAenderung#" },
+        response: { 200: { $ref: "Zahlungsbedingung#" }, ...fehler(400, 401, 403, 404, 409, 422) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => zahlungsbedingungAendern(trx, k, req.params.unternehmenId, req.params.id, req.body as never));
     },
   );
 
@@ -532,7 +593,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     (req) => als(req, (trx, k) => buchungenListe(trx, k, req.params.unternehmenId, { ...req.query, anzahl: req.query.anzahl ? Number(req.query.anzahl) : undefined })),
   );
 
-  app.post<U & { Body: { datum: string; text?: string; zeilen: never[]; buchen?: boolean } }>(
+  app.post<U & { Body: { datum: string; belegdatum?: string; steuerdatum?: string; text?: string; zeilen: never[]; buchen?: boolean } }>(
     "/v1/unternehmen/:unternehmenId/buchungen",
     {
       schema: {
@@ -568,7 +629,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     (req) => als(req, (trx, k) => pruefeZugehoerigkeit(trx, k, req.params.unternehmenId, req.params.buchungId)),
   );
 
-  app.patch<UB & { Body: { datum?: string; text?: string; zeilen?: never[] } }>(
+  app.patch<UB & { Body: { datum?: string; belegdatum?: string; steuerdatum?: string; text?: string; zeilen?: never[] } }>(
     "/v1/unternehmen/:unternehmenId/buchungen/:buchungId",
     {
       schema: {

@@ -49,6 +49,8 @@ export const BuchungEingabe = {
   required: ["datum", "zeilen"],
   properties: {
     datum: Datum,
+    belegdatum: { ...Datum, description: "Belegdatum (Rechnungsdatum), Basis für die Fälligkeit. Standard: Buchungsdatum" },
+    steuerdatum: { ...Datum, description: "Steuerdatum: bestimmt bei vereinbartem Entgelt die MWST-Periode. Standard: Buchungsdatum" },
     text: { type: "string", maxLength: 500 },
     zeilen: { type: "array", minItems: 1, maxItems: 500, items: { $ref: "Buchungszeile#" } },
     buchen: {
@@ -65,6 +67,8 @@ export const EntwurfAenderung = {
   additionalProperties: false,
   properties: {
     datum: Datum,
+    belegdatum: Datum,
+    steuerdatum: Datum,
     text: { type: "string", maxLength: 500 },
     zeilen: { type: "array", minItems: 1, maxItems: 500, items: { $ref: "Buchungszeile#" } },
   },
@@ -77,6 +81,8 @@ export const Buchung = {
     id: Uuid,
     unternehmenId: Uuid,
     datum: Datum,
+    belegdatum: Datum,
+    steuerdatum: Datum,
     belegnummer: { type: "string", nullable: true, description: "Lückenlos pro Unternehmen, vergeben beim Buchen" },
     text: { type: "string" },
     status: { type: "string", enum: ["entwurf", "gebucht", "storniert"] },
@@ -150,6 +156,9 @@ const PartnerFelder = {
   sprache: { type: "string", enum: ["de", "fr", "it", "en"] },
   kunde: { type: "boolean" },
   lieferant: { type: "boolean" },
+  zahlungsbedingungKundeId: { ...Uuid, nullable: true, description: "Zahlungsbedingung als Kunde (dieses Unternehmen)" },
+  zahlungsbedingungLieferantId: { ...Uuid, nullable: true, description: "Zahlungsbedingung als Lieferant (dieses Unternehmen)" },
+  mahnsperre: { type: "boolean", description: "true: dieser Kunde wird nicht gemahnt" },
 } as const;
 
 export const PartnerEingabe = {
@@ -232,4 +241,62 @@ export const Pruefbericht = {
   },
 } as const;
 
-export const ALLE = [Beleg, Pruefbericht, Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, Partner, Kostenstelle];
+const Skonto = {
+  type: "array",
+  maxItems: 2,
+  description: "Bis zu zwei Skontostufen; Stufe 2 später und mit kleinerem Satz, beide innerhalb der Zahlungsfrist",
+  items: {
+    type: "object", additionalProperties: false, required: ["tage", "prozent"],
+    properties: { tage: { type: "integer", minimum: 0, maximum: 365 }, prozent: { type: "string", pattern: "^\\d{1,2}(\\.\\d{1,2})?$" } },
+  },
+} as const;
+const Raten = {
+  type: "array",
+  maxItems: 12,
+  description: "Raten in Reihenfolge der Fälligkeit; Summe genau 100 %",
+  items: {
+    type: "object", additionalProperties: false, required: ["prozent", "tage"],
+    properties: { prozent: { type: "string", pattern: "^\\d{1,3}(\\.\\d{1,2})?$" }, tage: { type: "integer", minimum: 0, maximum: 3650 } },
+  },
+} as const;
+const ZbFelder = {
+  kuerzel: { type: "string", pattern: "^[A-Za-z0-9._-]{1,20}$" },
+  bezeichnung: { type: "string", minLength: 1, maxLength: 200 },
+  tageNetto: { type: "integer", minimum: 0, maximum: 365 },
+  skonto: Skonto,
+  vorauszahlung: { type: "boolean" },
+  raten: Raten,
+} as const;
+
+export const ZahlungsbedingungEingabe = {
+  $id: "ZahlungsbedingungEingabe",
+  type: "object",
+  additionalProperties: false,
+  required: ["kuerzel", "bezeichnung", "tageNetto"],
+  properties: ZbFelder,
+} as const;
+
+export const ZahlungsbedingungAenderung = {
+  $id: "ZahlungsbedingungAenderung",
+  type: "object",
+  additionalProperties: false,
+  minProperties: 1,
+  properties: { ...ZbFelder, aktiv: { type: "boolean" } },
+} as const;
+
+export const Zahlungsbedingung = {
+  $id: "Zahlungsbedingung",
+  type: "object",
+  properties: {
+    id: Uuid,
+    kuerzel: { type: "string" },
+    bezeichnung: { type: "string" },
+    tageNetto: { type: "integer" },
+    skonto: { type: "array", items: { type: "object", properties: { tage: { type: "integer" }, prozent: { type: "string" } } } },
+    vorauszahlung: { type: "boolean" },
+    raten: { type: "array", items: { type: "object", properties: { nr: { type: "integer" }, prozent: { type: "string" }, tage: { type: "integer" } } } },
+    aktiv: { type: "boolean" },
+  },
+} as const;
+
+export const ALLE = [ZahlungsbedingungEingabe, ZahlungsbedingungAenderung, Zahlungsbedingung, Beleg, Pruefbericht, Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, Partner, Kostenstelle];

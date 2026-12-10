@@ -12,6 +12,8 @@ export const FEHLER = {
   buchung_nicht_stornierbar: { status: 409, titel: "Diese Buchung kann nicht storniert werden" },
   konto_gesperrt: { status: 422, titel: "Das Konto ist gesperrt" },
   kostenstelle_fehlt: { status: 422, titel: "Dieses Konto verlangt eine Kostenstelle" },
+  mwst_code_fehlt: { status: 422, titel: "Dieses Konto verlangt einen MWST-Code" },
+  zahlungsbedingung_ungueltig: { status: 422, titel: "Zahlungsbedingung ungültig (Skonto, Raten oder Vorauszahlung)" },
   kostenstelle_inaktiv: { status: 422, titel: "Die Kostenstelle ist nicht mehr aktiv" },
   bezug_fremd: { status: 422, titel: "Kostenstelle oder Geschäftspartner gehört nicht zu diesem Unternehmen" },
   uid_ungueltig: { status: 422, titel: "UID ungültig (Format CHE-123.456.789, Prüfziffer)" },
