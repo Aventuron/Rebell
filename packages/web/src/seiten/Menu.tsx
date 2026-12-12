@@ -14,11 +14,11 @@ import { useDarstellung } from "./Darstellung.js";
 
 /** Seiten, die es noch nicht gibt: Schlüssel in der Adresse, Bereich und Titel */
 export const PLATZHALTER = {
-  "debitoren-buchung": ["Kundenrechnungen", "Buchung erfassen"],
-  "debitoren-offene-posten": ["Kundenrechnungen", "Offene Posten"],
-  "debitoren-mahnlauf": ["Kundenrechnungen", "Mahnlauf"],
-  "kreditoren-buchung": ["Lieferantenrechnungen", "Buchung erfassen"],
-  "kreditoren-offene-posten": ["Lieferantenrechnungen", "Offene Posten"],
+  "debitoren-buchung": ["Debitoren", "Buchung erfassen"],
+  "debitoren-offene-posten": ["Debitoren", "Offene Posten"],
+  "debitoren-mahnlauf": ["Debitoren", "Mahnlauf"],
+  "kreditoren-buchung": ["Kreditoren", "Buchung erfassen"],
+  "kreditoren-offene-posten": ["Kreditoren", "Offene Posten"],
   "bank-belege-erfassen": ["Bank & Kasse", "Bankbelege erfassen"],
   "mwst-abrechnung": ["Mehrwertsteuer", "MwSt. Abrechnung"],
   "mwst-vergangene": ["Mehrwertsteuer", "Vergangene MwSt. Abrechnungen"],
@@ -49,8 +49,8 @@ function gruppen(u: string) {
         { id: "buchung-erfassen", titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
       ],
     },
-    { titel: "Kundenrechnungen", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
-    { titel: "Lieferantenrechnungen", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
+    { titel: "Debitoren", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
+    { titel: "Kreditoren", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
     { titel: "Bank & Kasse", punkte: [platz(u, "bank-belege-erfassen")] },
     { titel: "Mehrwertsteuer", punkte: [platz(u, "mwst-abrechnung"), platz(u, "mwst-vergangene"), platz(u, "mwst-umsatzabstimmung")] },
     {

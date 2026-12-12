@@ -52,6 +52,10 @@ Von Reto (12.12.2026):
 12. Massenänderung: MWST und Kostenstelle lassen sich für einen Kontobereich auf einmal ändern.
 13. Der Bereich wird über «Konto von» und «bis» gewählt; das hakt die Konten im Bereich an. «Ändern» wirkt auf alle angehakten Konten, auch auf einzeln gewählte.
 
+Nach dem ersten Ausrollen (Reto, 12.12.2026):
+
+14. Im Menu links heisst «Kundenrechnungen» neu «Debitoren» und «Lieferantenrechnungen» neu «Kreditoren». Die Kennungen der Menupunkte bleiben, Favoriten bleiben gültig.
+
 Festlegungen von Claude, mit dem Vorschlag von Reto freigegeben (12.12.2026):
 
 1. Die Checkbox im Tabellenkopf wählt alle angezeigten Konten (nach Suche und Filter), nicht den ganzen Kontenplan.
