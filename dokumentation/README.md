@@ -4,6 +4,7 @@ Dieses Verzeichnis dokumentiert, was gebaut ist, und nur das (Entscheid Reto, 12
 
 | Datei | Inhalt |
 | --- | --- |
+| `00-Grundlegendes.md` | Grundlegende Richtlinien für Rebell (Grundsätze, kein Baustand) |
 | `01-Technologie-Stack.md` | Sprache, Bibliotheken, Tests, Build, Betrieb |
 | `02-Datenmodell.md` | Tabellen und Regeln, die die Datenbank durchsetzt |
 | `03-Admin-Panel.md` | Super-Admin: Registrierungen genehmigen, Betreiber-Protokoll |
