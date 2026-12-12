@@ -27,6 +27,7 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | archiv_unveraenderbar | 409 | Archiv und Kette sind unveränderbar | Nicht möglich (GeBüV). |
 | beleg_ungueltig | 422 | Kein PDF, JPEG oder PNG | Datei als PDF speichern oder fotografieren (JPEG). |
 | beleg_zu_gross | 413 | Mehr als 20 MB | Datei verkleinern (z. B. Scan mit tieferer Auflösung). |
+| versiegelung_fehler | 503 | Ein Eintrag im Belegarchiv konnte nicht versiegelt werden; der Vorgang wurde abgelehnt | Später wiederholen. Der Betrieb ist alarmiert. Belege hochladen, öffnen und verknüpfen geht erst wieder, wenn die Versiegelung läuft. |
 | speicher_fehler | 503 | Belegspeicher nicht erreichbar oder Inhalt weicht ab | Später wiederholen; bei «weicht vom Prüfwert ab» sofort an das Entwicklungsteam (möglicher Eingriff). |
 | export_ungueltig | 422 | Datei ist kein lesbarer Banana-Export | In Banana als Excel-Datei (oder Text) exportieren, nicht die .ac2-Datei hochladen. Das Blatt «Konten» muss die Spalten Konto, BKlasse, Gr und Eröffnung enthalten. |
 | uebernahme_rueckfrage | 422 | Unklare Kontozuordnung ohne Entscheid | Bei jeder markierten Zeile entscheiden: anlegen in einer Gruppe, zuordnen oder weglassen. |
@@ -60,7 +61,9 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 
 **«Die Bilanz zeigt nicht dieselben Zahlen wie das Journal.»** Berichte zählen nur gebuchte Buchungen (und Stornos samt Gegenbuchung), keine Entwürfe. Erst freigeben, dann erscheint die Buchung im Bericht. Erscheint ein Hinweis «Nicht zugeordnete Konten», liegt ein Konto ausserhalb der Nummernbereiche des KMU-Kontenrahmens: an das Entwicklungsteam melden.
 
-**«Archiv prüfen meldet Abweichungen.»** Das ist ein Sicherheitsvorfall: nichts ändern, Befunde (Glied-Nummer, Text) an das Entwicklungsteam. Die Prüfung rechnet jedes Glied der Prüfwert-Kette nach, prüft die täglichen Siegel und vergleicht jeden Beleg im Speicher mit seinem Prüfwert.
+**«Archiv prüfen meldet Abweichungen.»** Das ist ein Sicherheitsvorfall: nichts ändern, Befunde (Glied-Nummer, Text) an das Entwicklungsteam. Die Prüfung rechnet jedes Glied der Prüfwert-Kette nach, prüft das Siegel jedes Glieds (Signatur), vergleicht jedes Glied mit seiner Kopie im gesperrten Speicher und jeden Beleg im Speicher mit seinem Prüfwert. Dieselbe Prüfung läuft jede Nacht von selbst für alle Kunden; bei einer Abweichung geht ein Alarm an den Betrieb. Sonderfall «Glied im Speicher ohne Eintrag in der Datenbank»: kann nach einem Abbruch ganz am Ende eines Vorgangs entstehen, sieht aber gleich aus wie die Spur eines Eingriffs, darum immer melden.
+
+**«Das Belegarchiv ist im Moment nicht verfügbar.»** (`versiegelung_fehler`) Jeder Eintrag im Archiv wird sofort versiegelt. Geht das nicht (Speicher nicht erreichbar, Schlüssel fehlt), lehnt Rebell Hochladen, Abruf, Verknüpfen und Lösen ab, statt ohne Siegel weiterzuarbeiten. Es geht nichts verloren und es entsteht kein halber Eintrag. Der Betrieb wird automatisch alarmiert; später nochmals versuchen. Buchen und Berichte sind nicht betroffen.
 
 **«Die Übernahme aus Banana zeigt Rückfragen.»** Rebell ordnet nur zu, was eindeutig ist (gleiche Nummer und Art, Einzelkonten auf Sammelkonten, neue Konten in einer passenden Gruppe). Alles andere entscheidet der Kunde oder sein Treuhänder, nicht der Support. Die Datei des Kunden nie anfordern: sie enthält seine ganze Buchhaltung.
 

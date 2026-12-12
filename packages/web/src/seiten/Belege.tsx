@@ -68,7 +68,7 @@ export function BelegeZurBuchung({ u, buchungId }: { u: string; buchungId: strin
   );
 }
 
-/** F9: Archiv eines Unternehmens mit Prüfung der Kette, der Siegel und aller Belegdateien */
+/** F9: Archiv eines Unternehmens mit Prüfung der Kette, der Siegel, der gesperrten Kopie jedes Glieds und aller Belegdateien */
 export function Archiv() {
   const { u } = useParams({ from: "/u/$u/archiv" });
   const belege = useQuery({ queryKey: ["belege", u, "alle"], queryFn: () => api.belege(u) });
@@ -89,7 +89,9 @@ export function Archiv() {
         <div className={p.ok ? "pruefung ok" : "pruefung fehler"} role="status">
           <strong>{p.ok ? "Archiv unverändert" : "Abweichungen gefunden"}</strong>: {p.glieder} Glieder der Prüfwert-Kette nachgerechnet,{" "}
           {p.belege.geprueft} Belege mit ihrem Prüfwert verglichen,{" "}
-          {p.siegel.letztes ? `letztes Siegel vom ${datumAnzeigen(p.siegel.letztes)} (${p.siegel.anzahl} insgesamt)` : "noch kein Siegel"}.
+          {p.versiegelung.imSpeicherGeprueft} versiegelte Glieder mit dem gesperrten Speicher verglichen
+          {p.versiegelung.letzteAm ? `, letztes Siegel vom ${new Date(p.versiegelung.letzteAm).toLocaleString("de-CH")}` : ""}
+          {p.versiegelung.nachgetragen > 0 ? ` (${p.versiegelung.nachgetragen} Glieder bei der Umstellung nachgetragen)` : ""}.
           {p.befunde.length > 0 && (
             <ul>
               {p.befunde.map((b, i) => (
@@ -137,7 +139,7 @@ export function Archiv() {
       </table>
       <p className="hinweis">
         Belege bleiben gesperrt bis zum angegebenen Datum (OR Art. 958f: 10 Jahre ab Ende des Geschäftsjahres) und lassen sich nicht ändern oder
-        löschen. Jeder Abruf und jede Verknüpfung steht in der Prüfwert-Kette; die Kette wird täglich versiegelt.
+        löschen. Jeder Abruf und jede Verknüpfung steht in der Prüfwert-Kette; jeder Eintrag wird sofort versiegelt.
       </p>
     </>
   );

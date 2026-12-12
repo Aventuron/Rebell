@@ -1,5 +1,5 @@
 [Unit]
-Description=Rebell Versiegelung Belegarchiv %i, taeglich
+Description=Rebell Nachtpruefung Belegarchiv %i, taeglich
 
 [Timer]
 OnCalendar=*-*-* 00:15:00 Europe/Zurich

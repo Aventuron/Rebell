@@ -223,7 +223,7 @@ export interface Beleg {
   eingegangenAm: string;
   buchungen: string[];
   bereitsVorhanden?: boolean;
-  verlauf?: { nr: number; art: string; zeit: string; weg: string; zweck?: string; buchung?: string; absender: { typ: string; id: string | null; name: string | null } }[];
+  verlauf?: { nr: number; art: string; zeit: string; weg: string; zweck?: string; buchung?: string; versiegeltAm: string | null; nachgetragen: boolean; absender: { typ: string; id: string | null; name: string | null } }[];
 }
 export interface Pruefbericht {
   ok: boolean;
@@ -231,6 +231,7 @@ export interface Pruefbericht {
   pruefwert: string | null;
   befunde: { nr: number | null; befund: string }[];
   siegel: { anzahl: number; letztes: string | null; letztesBisNr: number | null };
+  versiegelung: { glieder: number; nachgetragen: number; letzteAm: string | null; imSpeicherGeprueft: number };
   belege: { geprueft: number; ohneInhalt: number };
 }
 

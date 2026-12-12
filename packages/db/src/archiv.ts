@@ -1,5 +1,4 @@
-import { createHash, createPublicKey, sign, verify, type KeyObject } from "node:crypto";
-import type pg from "pg";
+import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
 import { sql } from "kysely";
 import { FachFehler } from "@rebell/domain";
 import { darfLesen, darfSchreiben, type Kontext, type Trx } from "./rebell.js";
@@ -167,19 +166,24 @@ export async function belegVerlauf(trx: Trx, k: Kontext, belegId: string) {
   if (!b) throw new FachFehler("nicht_gefunden", "Beleg");
   darfLesen(k, b.unternehmen_id);
   const r = await trx
-    .selectFrom("rebell.archiv_kette")
-    .select(["nr", "art", "inhalt", "pruefwert"])
-    .where("beleg_id", "=", belegId)
-    .orderBy("nr")
+    .selectFrom("rebell.archiv_kette as g")
+    .leftJoin("rebell.archiv_anker as a", (j) => j.onRef("a.mandant_id", "=", "g.mandant_id").onRef("a.nr", "=", "g.nr"))
+    .select(["g.nr", "g.art", "g.inhalt", "g.pruefwert", "a.versiegelt_am", "a.nachgetragen"])
+    .where("g.beleg_id", "=", belegId)
+    .orderBy("g.nr")
     .execute();
   return r.map((g) => {
     const j = JSON.parse(g.inhalt) as { zeit: string; absender: { typ: string; id: string | null; name: string | null }; weg: string; buchung?: string; zweck?: string };
-    return { nr: Number(g.nr), art: g.art, zeit: j.zeit, absender: j.absender, weg: j.weg, ...(j.buchung ? { buchung: j.buchung } : {}), ...(j.zweck ? { zweck: j.zweck } : {}), pruefwert: g.pruefwert };
+    return {
+      nr: Number(g.nr), art: g.art, zeit: j.zeit, absender: j.absender, weg: j.weg, ...(j.buchung ? { buchung: j.buchung } : {}), ...(j.zweck ? { zweck: j.zweck } : {}),
+      pruefwert: g.pruefwert, versiegeltAm: g.versiegelt_am ?? null, nachgetragen: g.nachgetragen ?? false,
+    };
   });
 }
 
 // ---------------------------------------------------------------------------
-// Siegel (AK4) und Prüfung (AK1)
+// Siegel und Prüfung. Seit Sprint 6 wird jedes Glied sofort versiegelt (versiegelung.ts); die früheren
+// Tagessiegel bleiben Glieder der Kette und werden weiter geprüft.
 // ---------------------------------------------------------------------------
 export const siegelText = (mandantId: string, nr: string | number, pruefwert: string, datum: string) =>
   `rebell-siegel|v1|${mandantId}|${nr}|${pruefwert}|${datum}`;
@@ -187,61 +191,30 @@ export const siegelText = (mandantId: string, nr: string | number, pruefwert: st
 export const schluesselId = (oeffentlich: KeyObject) =>
   sha256Hex(oeffentlich.export({ type: "spki", format: "der" })).slice(0, 16);
 
-export interface SiegelErgebnis {
-  mandanten: number;
-  gesiegelt: number;
-  unveraendert: number;
-}
+export const gliedText = (mandantId: string, nr: string | number, pruefwert: string, versiegeltAm: string, nachgetragen: boolean) =>
+  `rebell-glied|v1|${mandantId}|${nr}|${pruefwert}|${versiegeltAm}|${nachgetragen ? 1 : 0}`;
 
-/**
- * Versiegelt die Kette jedes Mandanten (einmal pro Tag). Läuft mit der Eigentümer-Rolle (Versiegelungsdienst,
- * systemd-Timer); die Anwendung hat kein Recht dazu. Ein Siegel ist selbst ein Glied der Kette.
- */
-export async function versiegeln(admin: pg.Pool, privat: KeyObject, datum: string): Promise<SiegelErgebnis> {
-  const oeffentlich = createPublicKey(privat);
-  const id = schluesselId(oeffentlich);
-  const pem = oeffentlich.export({ type: "spki", format: "pem" }).toString();
-  const c = await admin.connect();
-  const erg: SiegelErgebnis = { mandanten: 0, gesiegelt: 0, unveraendert: 0 };
-  try {
-    await c.query("insert into rebell.siegel_schluessel (id, oeffentlich) values ($1, $2) on conflict (id) do nothing", [id, pem]);
-    const mandanten = (await c.query<{ mandant_id: string }>("select mandant_id from rebell.archiv_kopf order by mandant_id")).rows;
-    for (const { mandant_id } of mandanten) {
-      erg.mandanten++;
-      await c.query("begin");
-      try {
-        const kopf = (await c.query<{ nr: string; pruefwert: string }>("select nr, pruefwert from rebell.archiv_kopf where mandant_id = $1 for update", [mandant_id])).rows[0]!;
-        const letztes = (await c.query<{ art: string; inhalt: string }>("select art, inhalt from rebell.archiv_kette where mandant_id = $1 and nr = $2", [mandant_id, kopf.nr])).rows[0];
-        if (letztes?.art === "siegel" && JSON.parse(letztes.inhalt).datum === datum) {
-          erg.unveraendert++;
-          await c.query("commit");
-          continue;
-        }
-        const signatur = sign(null, Buffer.from(siegelText(mandant_id, kopf.nr, kopf.pruefwert, datum)), privat).toString("base64");
-        await c.query("select rebell.archiv_siegel_eintragen($1, $2, $3, $4, $5, $6)", [mandant_id, kopf.nr, kopf.pruefwert, datum, id, signatur]);
-        await c.query("commit");
-        erg.gesiegelt++;
-      } catch (e) {
-        await c.query("rollback");
-        throw e;
-      }
-    }
-  } finally {
-    c.release();
-  }
-  return erg;
-}
+export const kettenPraefix = (mandantId: string) => `${mandantId}/kette/`;
+export const gliedSchluessel = (mandantId: string, nr: string | number, pruefwert: string) =>
+  `${kettenPraefix(mandantId)}${String(nr).padStart(12, "0")}-${pruefwert}.json`;
+
+/** Signatur eines Glieds prüfen (Anker oder Objekt im Speicher) */
+export const gliedSignaturGueltig = (oeffentlich: KeyObject | undefined, mandantId: string, nr: string | number, pruefwert: string, versiegeltAm: string, nachgetragen: boolean, signatur: string) =>
+  !!oeffentlich && verify(null, Buffer.from(gliedText(mandantId, nr, pruefwert, versiegeltAm, nachgetragen)), oeffentlich, Buffer.from(signatur, "base64"));
 
 export interface Pruefbericht {
   ok: boolean;
   glieder: number;
   pruefwert: string | null;
   befunde: { nr: number | null; befund: string }[];
+  /** Tagessiegel aus der Zeit vor der sofortigen Versiegelung */
   siegel: { anzahl: number; letztes: string | null; letztesBisNr: number | null };
+  /** Sofort versiegelte Glieder: Anzahl mit Siegel, davon nachgetragen, Zeitpunkt des letzten Siegels, im Speicher verglichen */
+  versiegelung: { glieder: number; nachgetragen: number; letzteAm: string | null; imSpeicherGeprueft: number };
   belege: { geprueft: number; ohneInhalt: number };
 }
 
-/** Kette nachrechnen (Datenbank) und Siegel-Signaturen prüfen (hier); Belegbytes prüft der Aufrufer mit belegInhaltPruefen. */
+/** Kette nachrechnen (Datenbank), Tagessiegel und das Siegel jedes Glieds prüfen (hier); den Vergleich mit dem Speicher macht archivVollPruefen. */
 export async function archivPruefen(trx: Trx, k: Kontext): Promise<Omit<Pruefbericht, "belege">> {
   if (!k.lesen.length) throw new FachFehler("keine_berechtigung", "archiv");
   const befunde = (await sql<{ nr: string | null; befund: string }>`select * from rebell.archiv_pruefen()`.execute(trx)).rows.map((b) => ({
@@ -261,12 +234,36 @@ export async function archivPruefen(trx: Trx, k: Kontext): Promise<Omit<Pruefber
     if (!gueltig) befunde.push({ nr: Number(s.nr), befund: key ? "Signatur des Siegels ungültig" : "Siegel mit unbekanntem Schlüssel" });
     letztes = { datum: j.datum, bisNr: j.bisNr };
   }
+  // Jedes sichtbare Glied trägt sein Siegel: Anker vorhanden, Signatur gültig, Ablageort wie erwartet
+  const glieder = await trx
+    .selectFrom("rebell.archiv_kette as g")
+    .leftJoin("rebell.archiv_anker as a", (j) => j.onRef("a.mandant_id", "=", "g.mandant_id").onRef("a.nr", "=", "g.nr"))
+    .select(["g.nr", "g.pruefwert", "a.objekt", "a.signatur", "a.schluessel", "a.versiegelt_am", "a.nachgetragen"])
+    .where("g.mandant_id", "=", k.mandantId)
+    .orderBy("g.nr")
+    .execute();
+  const v = { glieder: 0, nachgetragen: 0, letzteAm: null as string | null, imSpeicherGeprueft: 0 };
+  for (const g of glieder) {
+    const nr = Number(g.nr);
+    if (g.signatur === null || g.schluessel === null || g.versiegelt_am === null) {
+      befunde.push({ nr, befund: "Glied ohne Siegel" });
+      continue;
+    }
+    v.glieder++;
+    if (g.nachgetragen) v.nachgetragen++;
+    if (!v.letzteAm || g.versiegelt_am > v.letzteAm) v.letzteAm = g.versiegelt_am;
+    if (!schluessel.has(g.schluessel)) befunde.push({ nr, befund: "Siegel mit unbekanntem Schlüssel" });
+    else if (!gliedSignaturGueltig(schluessel.get(g.schluessel), k.mandantId, g.nr, g.pruefwert, g.versiegelt_am, !!g.nachgetragen, g.signatur)) befunde.push({ nr, befund: "Signatur des Glieds ungültig" });
+    if (g.objekt !== gliedSchluessel(k.mandantId, g.nr, g.pruefwert)) befunde.push({ nr, befund: "Ablageort des Glieds stimmt nicht" });
+  }
+  befunde.sort((x, y) => (x.nr ?? 0) - (y.nr ?? 0));
   return {
     ok: befunde.length === 0,
     glieder: Number(kopf?.nr ?? 0),
     pruefwert: kopf?.pruefwert ?? null,
     befunde,
     siegel: { anzahl: siegel.length, letztes: letztes?.datum ?? null, letztesBisNr: letztes?.bisNr ?? null },
+    versiegelung: v,
   };
 }
 

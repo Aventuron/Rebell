@@ -90,7 +90,7 @@ Technologie-Stack unverändert: keine neue Bibliothek, kein neuer Dienst.
 | AK10 Mandantentrennung, nur Inhaber | `kontenplan.test.ts` (Row-Level Security direkt gegen PostgreSQL), `api.test.ts`, `mcp.test.ts` |
 | AK11 REST, MCP, GraphQL | `api.test.ts`, `mcp.test.ts` |
 
-Lokal grün am 12.12.2026: Datenbank 99 Tests (davon 21 neu), API 95 Tests (davon 8 neu), Oberfläche 36 Abläufe im Browser (davon 8 neu). Bildschirmfotos: Projektdateien `phase3/sprint-07/`.
+Lokal grün am 12.12.2026, zusammen mit Sprint 6 (main b36e79e): Datenbank 105 Tests (davon 21 neu), API 100 Tests (davon 8 neu), Oberfläche 36 Abläufe im Browser (davon 8 neu). Bildschirmfotos: Projektdateien `phase3/sprint-07/`.
 
 Über MCP gilt dasselbe Recht wie über die API: Ein API-Schlüssel ist nie Inhaber und kann den Kontenplan nur lesen. Wer sich in Claude per OAuth als Inhaber anmeldet, kann Konten anlegen, ändern und löschen.
 
@@ -98,7 +98,7 @@ Lokal grün am 12.12.2026: Datenbank 99 Tests (davon 21 neu), API 95 Tests (davo
 
 1. Keine neuen Werte in der SOPS-Datei, kein neuer Dienst.
 2. Die Migration `0015_kontenplan.sql` wendet der Container `api-test` beim Start selbst an. Sie überführt bestehende Konten (MWST-Pflicht wird «Ja», sonst «Optional») und entfernt die Spalte `mwst_pflicht`.
-3. Sprint 6 (Zweig `claude/project-thread-kfkksn`) bringt die Migration `0014`. Beide sind voneinander unabhängig; die Reihenfolge auf dem Server spielt keine Rolle. Vor dem Merge wird dieser Zweig auf den aktuellen Stand von `main` gebracht.
+3. Sprint 6 (Migration `0014`) ist in diesem Zweig enthalten (main b36e79e eingebunden). Die Migrationen `0014` und `0015` sind voneinander unabhängig.
 
 ## Checkliste vor Abschluss
 

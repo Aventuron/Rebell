@@ -363,6 +363,17 @@ export interface SiegelSchluessel {
   erstellt_am: Zeitpunkt;
 }
 
+export interface ArchivAnker {
+  mandant_id: string;
+  nr: string;
+  schluessel: string;
+  signatur: string;
+  objekt: string;
+  gesperrt_bis: Datum;
+  versiegelt_am: string;
+  nachgetragen: Standard<boolean>;
+}
+
 export interface DB {
   "rebell.mandant": Mandant;
   "rebell.unternehmen": Unternehmen;
@@ -392,4 +403,5 @@ export interface DB {
   "rebell.archiv_kette": ArchivKette;
   "rebell.archiv_kopf": ArchivKopf;
   "rebell.siegel_schluessel": SiegelSchluessel;
+  "rebell.archiv_anker": ArchivAnker;
 }

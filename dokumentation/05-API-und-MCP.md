@@ -39,10 +39,18 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 | Journal | `…/buchungen`, `…/buchungen/{id}`, `…/{id}/buchen`, `…/{id}/stornieren`, `…/{id}/protokoll` | Entwurf anlegen, ändern, löschen; buchen; stornieren; Protokoll lesen |
 | Berichte | `…/berichte/saldenliste`, `…/berichte/bilanz`, `…/berichte/erfolgsrechnung` | Als JSON, CSV oder PDF; Bilanz nach OR Art. 959a, Erfolgsrechnung nach OR Art. 959b |
 | Belege | `…/belege`, `…/belege/{id}`, `…/belege/{id}/inhalt`, `…/belege/{id}/buchungen/{buchungId}` | Hochladen (PDF, JPEG, PNG, höchstens 20 MB), auflisten, Angaben und Original lesen, mit Buchung verknüpfen oder lösen |
-| Archiv | `archiv/pruefung` | Prüfwert-Kette nachrechnen, Siegel und Belege im Speicher prüfen |
+| Archiv | `archiv/pruefung` | Prüfwert-Kette nachrechnen, das Siegel jedes Glieds prüfen, Glieder und Belege mit dem gesperrten Speicher vergleichen |
 | Datenübernahme | `…/uebernahme/vorschau`, `…/uebernahme` | Banana-Export lesen und Zuordnung vorschlagen; Kontenplan und Saldovorträge übernehmen |
 
 `…` steht für `unternehmen/{id}`.
+
+### Belegarchiv: sofortige Versiegelung
+
+- Hochladen, Abruf (Angaben und Inhalt), Verknüpfen und Lösen erzeugen je ein Glied der Prüfwert-Kette. Jedes Glied wird sofort signiert und im gesperrten Speicher abgelegt. Gelingt das nicht, antwortet der Aufruf mit `versiegelung_fehler` (503) und es ist nichts geschehen: kein Glied, kein Beleg, kein ausgelieferter Inhalt.
+- Der Verlauf eines Belegs (`GET …/belege/{id}`) nennt je Glied `versiegeltAm` und `nachgetragen` (true bei Gliedern aus der Zeit vor der sofortigen Versiegelung).
+- `GET /v1/archiv/pruefung` liefert unter `versiegelung` die Zahl der versiegelten Glieder, wie viele davon nachgetragen sind, den Zeitpunkt des jüngsten Siegels und (mit `inhalte=true`) wie viele Glieder mit dem Speicher verglichen wurden. `siegel` beschreibt die früheren Tagessiegel.
+- Das Auflisten der Belege ist kein Glied der Kette.
+- GraphQL führt das Belegarchiv nicht.
 
 ## GraphQL (nur lesend)
 
@@ -76,7 +84,7 @@ Endpunkt `/mcp` (Streamable HTTP), Anmeldung über OAuth 2.1 mit den Rechten `re
 | `belege_auflisten` | Archivierte Belege mit Prüfwert, Sperrfrist und Buchungen | Liest |
 | `beleg_hochladen` | Beleg archivieren | Schreibt |
 | `beleg_verknuepfen` | Beleg mit Buchung verknüpfen oder lösen | Schreibt |
-| `archiv_pruefen` | Prüfwert-Kette, Siegel und Belege prüfen | Liest |
+| `archiv_pruefen` | Prüfwert-Kette, Siegel jedes Glieds, Glieder und Belege im gesperrten Speicher prüfen | Liest |
 | `uebernahme_vorschau` | Banana-Export prüfen | Liest |
 | `uebernahme_ausfuehren` | Kontenplan und Saldovorträge übernehmen | Schreibt |
 

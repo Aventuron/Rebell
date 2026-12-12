@@ -25,3 +25,9 @@ scrape_configs:
         labels: { umgebung: test }
       - targets: ["pg-exporter-beta:9187"]
         labels: { umgebung: beta }
+  # API: Kennzahlen zur sofortigen Versiegelung des Belegarchivs (nur im internen Netz erreichbar)
+  - job_name: rebell-api
+    metrics_path: /kennzahlen
+    static_configs:
+      - targets: ["api-test:3000"]
+        labels: { umgebung: test }
