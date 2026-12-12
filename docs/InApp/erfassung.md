@@ -49,7 +49,7 @@ Der Betrag in Franken, grösser als null. Du kannst «49», «49.5», «12,30» 
 
 **Kostenstelle** (Feld)
 
-Die Nummer der Kostenstelle, z. B. für eine Filiale oder ein Projekt. Das Feld erscheint nur, wenn das Unternehmen Kostenstellen hat. Verlangt eines der beiden Konten eine Kostenstelle, musst du sie angeben; sie gilt dann für die Zeile dieses Kontos. Sonst ist das Feld freiwillig und gilt für die Soll-Zeile.
+Die Nummer der Kostenstelle, z. B. für eine Filiale oder ein Projekt. Das Feld erscheint nur, wenn das Unternehmen die Kostenstellen aktiviert und mindestens eine Kostenstelle hat. Verlangt eines der beiden Konten eine Kostenstelle, musst du sie angeben; sie gilt dann für die Zeile dieses Kontos. Sonst ist das Feld freiwillig und gilt für die Soll-Zeile.
 
 ## erfassung.erfassen
 

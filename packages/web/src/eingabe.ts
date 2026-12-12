@@ -61,3 +61,11 @@ export function datumAnzeigen(iso: string): string {
 export function heute(): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(new Date());
 }
+
+/**
+ * Kontobereich «von bis» (Sprint 9), gleich wie in der API: Kontonummern werden als Ziffernfolgen von links verglichen,
+ * nicht als Zahlen. 10001 liegt in 1000 bis 1199, und «bis 1199» schliesst auch 11990 ein. Beide Grenzen gehören dazu.
+ */
+export function imKontobereich(nummer: string, von: string, bis: string): boolean {
+  return nummer >= von && nummer.slice(0, bis.length) <= bis;
+}

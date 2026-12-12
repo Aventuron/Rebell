@@ -41,6 +41,9 @@ export function Einstellungen() {
         uid: t("uid") || null,
         mwstNummer: t("mwst") || null,
         mwstMethode: t("methode"),
+        kostenstellenAktiv: f.get("kostenstellen") === "on",
+        debitorenAktiv: f.get("debitoren") === "on",
+        kreditorenAktiv: f.get("kreditoren") === "on",
       });
       await qc.invalidateQueries({ queryKey: ["unternehmen"] });
       setMeldung("Gespeichert.");
@@ -116,6 +119,15 @@ export function Einstellungen() {
               </option>
             ))}
           </select>
+        </label>
+        <label className="haken">
+          <input type="checkbox" name="kostenstellen" defaultChecked={x.kostenstellen_aktiv === true} /> Kostenstellen aktivieren
+        </label>
+        <label className="haken">
+          <input type="checkbox" name="debitoren" defaultChecked={x.debitoren_aktiv === true} /> Debitoren aktivieren
+        </label>
+        <label className="haken">
+          <input type="checkbox" name="kreditoren" defaultChecked={x.kreditoren_aktiv === true} /> Kreditoren aktivieren
         </label>
         <button>Speichern</button>
         <p className="ok" role="status">

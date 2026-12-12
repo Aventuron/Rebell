@@ -5,7 +5,7 @@ titel: Einstellungen
 adresse: /u/$u/einstellungen
 menu: Einstellungen › Unternehmen
 bausteine: [rahmen]
-stand: Sprint 5
+stand: Sprint 9
 ---
 
 # Einstellungen des Unternehmens
@@ -71,6 +71,24 @@ Die Mehrwertsteuernummer in der Form CHE-123.456.789 MWST. Sie entspricht der UI
 **MWST-Methode** (Auswahl)
 
 Wie das Unternehmen die Mehrwertsteuer abrechnet: nicht MWST-pflichtig, effektive Methode (MWST auf dem Umsatz abzüglich Vorsteuer) oder Saldosteuersatz (fester Branchensatz, mit Bewilligung der Eidgenössischen Steuerverwaltung). Die Methode lässt sich nur wechseln, solange nichts mit MWST gebucht ist.
+
+## einstellungen-unternehmen.kostenstellen
+
+**Kostenstellen aktivieren** (Kästchen)
+
+Angehakt: Beim Buchen gilt, was im Kontenplan je Konto unter «Kostenstelle» steht (Pflicht, Nicht erlaubt, Optional). Beim Anhaken setzt Rebell alle Konten der Erfolgsrechnung (Aufwand, Ertrag) auf «Pflicht» und alle Bilanzkonten auf «Nicht erlaubt»; gesperrte Konten bleiben, wie sie sind. Danach passt du einzelne Konten im Kontenplan an. Ohne Haken gibt es keine Kostenstellen: Die Spalte «Kostenstelle» im Kontenplan und das Feld beim Erfassen sind ausgeblendet, und eine Buchung mit Kostenstelle ist nicht erlaubt.
+
+## einstellungen-unternehmen.debitoren
+
+**Debitoren aktivieren** (Kästchen)
+
+Angehakt: Im Menu links erscheint der Bereich «Debitoren», und jeder Kunde erhält ein Sammelkonto Debitoren (ohne Angabe das Standard-Sammelkonto). Ohne Haken ist der Bereich ausgeblendet, Kunden brauchen kein Sammelkonto, und eine Buchung auf ein Sammelkonto Debitoren ist nicht erlaubt. Anhaken kannst du erst, wenn im Kontenplan mindestens ein Sammelkonto Debitoren definiert ist.
+
+## einstellungen-unternehmen.kreditoren
+
+**Kreditoren aktivieren** (Kästchen)
+
+Angehakt: Im Menu links erscheint der Bereich «Kreditoren», und jeder Lieferant erhält ein Sammelkonto Kreditoren (ohne Angabe das Standard-Sammelkonto). Ohne Haken ist der Bereich ausgeblendet, Lieferanten brauchen kein Sammelkonto, und eine Buchung auf ein Sammelkonto Kreditoren ist nicht erlaubt. Anhaken kannst du erst, wenn im Kontenplan mindestens ein Sammelkonto Kreditoren definiert ist.
 
 ## einstellungen-unternehmen.speichern
 

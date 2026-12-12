@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { Rebell, geschaeftsjahrEroeffnen, kontenplanEinrichten } from "@rebell/db";
+import { Rebell, geschaeftsjahrEroeffnen, kontenplanEinrichten, unternehmenAendern } from "@rebell/db";
 import { testDatenbank, type TestDb } from "@rebell/db/test";
 import { bauen } from "./app.js";
 
@@ -27,6 +27,8 @@ beforeAll(async () => {
     const r = (await t.admin.query("select * from rebell.mandant_eroeffnen($1, $2, 'gmbh', 'Inhaber', $3)", [name, `${name} GmbH`, `i@${name}.test`])).rows[0];
     await rebell.als({ typ: "benutzer", benutzerId: r.benutzer_id }, "api", async (trx, k) => {
       await kontenplanEinrichten(trx, k, r.unternehmen_id, "gmbh", "schlank", "keine");
+      // Sprint 9: Buchungen auf Sammelkonten brauchen das aktivierte Nebenbuch
+      await unternehmenAendern(trx, k, r.unternehmen_id, { debitorenAktiv: true, kreditorenAktiv: true });
       await geschaeftsjahrEroeffnen(trx, k, r.unternehmen_id, "2025-01-01");
     });
     if (name === "k8a") (u = r.unternehmen_id), (inhaberId = r.benutzer_id);

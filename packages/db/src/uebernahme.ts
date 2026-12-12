@@ -37,7 +37,7 @@ async function ziele(trx: Trx, unternehmenId: string): Promise<{ ziele: ZielKont
   const rechtsform = u.rechtsform;
   const konten = await trx
     .selectFrom("rebell.konto")
-    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "sammelkonto"])
+    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "sammelkonto", "sammelkonto_standard"])
     .where("unternehmen_id", "=", unternehmenId)
     .execute();
   const vorhanden = new Map(konten.map((kt) => [kt.nummer, kt.id]));
@@ -47,6 +47,7 @@ async function ziele(trx: Trx, unternehmenId: string): Promise<{ ziele: ZielKont
     art: kt.art,
     gruppe: kt.gruppe,
     sammelkonto: kt.sammelkonto,
+    sammelkontoStandard: kt.sammelkonto_standard,
     vorhanden: true,
   }));
   for (const kt of kontenFuer(rechtsform, "vollstaendig")) {

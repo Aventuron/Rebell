@@ -160,6 +160,8 @@ const PartnerFelder = {
   zahlungsbedingungKundeId: { ...Uuid, nullable: true, description: "Zahlungsbedingung als Kunde (dieses Unternehmen)" },
   zahlungsbedingungLieferantId: { ...Uuid, nullable: true, description: "Zahlungsbedingung als Lieferant (dieses Unternehmen)" },
   mahnsperre: { type: "boolean", description: "true: dieser Kunde wird nicht gemahnt" },
+  sammelkontoKunde: { type: "string", pattern: "^\\d{3,6}$", nullable: true, description: "Kontonummer des Sammelkontos Debitoren für diesen Kunden; ohne Angabe oder null gilt das Standard-Sammelkonto" },
+  sammelkontoLieferant: { type: "string", pattern: "^\\d{3,6}$", nullable: true, description: "Kontonummer des Sammelkontos Kreditoren für diesen Lieferanten; ohne Angabe oder null gilt das Standard-Sammelkonto" },
 } as const;
 
 export const PartnerEingabe = {

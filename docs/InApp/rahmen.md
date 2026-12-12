@@ -47,9 +47,9 @@ Ein Klick auf den Stern neben einem Menupunkt nimmt ihn in die Favoriten auf. Ei
 
 ## rahmen.gruppen
 
-**Hauptbuch, Kundenrechnungen, …** (Bereich)
+**Hauptbuch, Debitoren, …** (Bereich)
 
-Das Menu ist nach Bereichen der Buchhaltung gegliedert. Ein Klick auf den Titel klappt einen Bereich auf oder zu. Offen ist immer der Bereich der Seite, auf der du gerade bist. Den Bereich «Einstellungen» sieht nur der Inhaber des Unternehmens.
+Das Menu ist nach Bereichen der Buchhaltung gegliedert. Ein Klick auf den Titel klappt einen Bereich auf oder zu. Offen ist immer der Bereich der Seite, auf der du gerade bist. Den Bereich «Einstellungen» sieht nur der Inhaber des Unternehmens. Die Bereiche «Debitoren» und «Kreditoren» erscheinen nur, wenn sie unter «Einstellungen › Unternehmen» aktiviert sind.
 
 ## rahmen.globale-einstellungen
 

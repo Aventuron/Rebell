@@ -254,9 +254,15 @@ export interface UnternehmenAenderung {
   uid?: string | null;
   mwstNummer?: string | null;
   mwstMethode?: "keine" | "effektiv" | "saldo";
+  /** true: die Kostenstellen-Regeln je Konto (pflicht, nicht_erlaubt) gelten beim Buchen */
+  kostenstellenAktiv?: boolean;
+  /** true: Nebenbuch Debitoren aktiv (Menugruppe sichtbar, Kunden erhalten ohne Angabe das Standard-Sammelkonto) */
+  debitorenAktiv?: boolean;
+  /** true: Nebenbuch Kreditoren aktiv (Menugruppe sichtbar, Lieferanten erhalten ohne Angabe das Standard-Sammelkonto) */
+  kreditorenAktiv?: boolean;
 }
 
-const UNTERNEHMEN_FELDER = ["id", "name", "rechtsform", "strasse", "strasse_nr", "plz", "ort", "land", "uid", "mwst_nummer", "mwst_methode", "waehrung", "eingerichtet"] as const;
+const UNTERNEHMEN_FELDER = ["id", "name", "rechtsform", "strasse", "strasse_nr", "plz", "ort", "land", "uid", "mwst_nummer", "mwst_methode", "kostenstellen_aktiv", "debitoren_aktiv", "kreditoren_aktiv", "waehrung", "eingerichtet"] as const;
 
 /**
  * Ändert Angaben des Unternehmens (nur Inhaber). Die MWST-Methode lässt sich nur wechseln, solange keine gebuchte
@@ -272,7 +278,7 @@ export async function unternehmenAendern(trx: Trx, k: Kontext, unternehmenId: st
   };
   const set: {
     name?: string; rechtsform?: Rechtsform; strasse?: string; strasse_nr?: string; plz?: string; ort?: string; land?: string;
-    uid?: string | null; mwst_nummer?: string | null; mwst_methode?: "keine" | "effektiv" | "saldo";
+    uid?: string | null; mwst_nummer?: string | null; mwst_methode?: "keine" | "effektiv" | "saldo"; kostenstellen_aktiv?: boolean; debitoren_aktiv?: boolean; kreditoren_aktiv?: boolean;
   } = {};
   if (e.name !== undefined) set.name = pflicht(e.name, "Name", 200);
   if (e.strasse !== undefined) set.strasse = pflicht(e.strasse, "Strasse", 200);
@@ -285,6 +291,9 @@ export async function unternehmenAendern(trx: Trx, k: Kontext, unternehmenId: st
   }
   if (e.uid !== undefined) set.uid = e.uid ? uidNormalisieren(e.uid) : null;
   if (e.mwstNummer !== undefined) set.mwst_nummer = e.mwstNummer || null;
+  if (e.kostenstellenAktiv !== undefined) set.kostenstellen_aktiv = e.kostenstellenAktiv === true;
+  if (e.debitorenAktiv !== undefined) set.debitoren_aktiv = e.debitorenAktiv === true;
+  if (e.kreditorenAktiv !== undefined) set.kreditoren_aktiv = e.kreditorenAktiv === true;
   const alt = await trx.selectFrom("rebell.unternehmen").select(["mwst_methode", "rechtsform", "plz", "land"]).where("id", "=", unternehmenId).executeTakeFirstOrThrow();
   // wie bei der Registrierung: in der Schweiz hat die PLZ vier Ziffern (geprüft, sobald PLZ oder Land ändern)
   if ((set.plz !== undefined || set.land !== undefined) && (set.land ?? alt.land) === "CH") {
@@ -797,8 +806,8 @@ export async function kontenListe(trx: Trx, k: Kontext, unternehmenId: string) {
   darfLesen(k, unternehmenId);
   return trx
     .selectFrom("rebell.konto")
-    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "mwst_code_id", "kostenstelle_pflicht", "mwst"])
-    // bebucht: eine Buchungszeile nennt das Konto (auch Entwurf); systemkonto: Sammelkonto oder Konto hinter aktivem MWST-Code
+    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "sammelkonto_standard", "mwst_code_id", "kostenstelle", "mwst"])
+    // bebucht: eine Buchungszeile nennt das Konto (auch Entwurf); systemkonto: Konto hinter aktivem MWST-Code
     .select(sql<boolean>`rebell.konto_bebucht(id)`.as("bebucht"))
     .select(sql<boolean>`rebell.konto_systemkonto(id)`.as("systemkonto"))
     .where("unternehmen_id", "=", unternehmenId)

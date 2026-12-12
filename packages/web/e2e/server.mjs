@@ -10,7 +10,7 @@ import path, { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Rebell, Versiegler, geschaeftsjahrEroeffnen, kontenplanEinrichten, kontoAendern, kostenstelleAnlegen, schluesselHash } from "@rebell/db";
+import { Rebell, Versiegler, geschaeftsjahrEroeffnen, kontenplanEinrichten, kontoAendern, kostenstelleAnlegen, schluesselHash, unternehmenAendern } from "@rebell/db";
 import { testDatenbank } from "@rebell/db/test";
 import { bauen, authErstellen, authPool, sitzungAus, mcpAnbinden, seitenAnbinden, DateiSpeicher, TestPost } from "@rebell/api";
 
@@ -32,7 +32,11 @@ await rebell.als({ typ: "benutzer", benutzerId: m.benutzer_id }, "api", async (t
   await geschaeftsjahrEroeffnen(trx, k, m.unternehmen_id, "2026-01-01");
   // F7: Kostenstelle und Pflicht-Kostenstelle auf dem Mietaufwand
   await kostenstelleAnlegen(trx, k, m.unternehmen_id, { nummer: "100", bezeichnung: "Verwaltung" });
-  await kontoAendern(trx, k, m.unternehmen_id, "6000", { kostenstellePflicht: true });
+  // Sprint 9: Kostenstellen und Nebenbücher aktiviert (das Aktivieren setzt Aufwand und Ertrag auf «Pflicht»).
+  // Danach gilt «Pflicht» hier nur für den Mietaufwand; die übrigen Erfolgskonten sind «optional», damit die
+  // Prüffälle F6 ohne Kostenstelle buchen.
+  await unternehmenAendern(trx, k, m.unternehmen_id, { kostenstellenAktiv: true, debitorenAktiv: true, kreditorenAktiv: true });
+  await trx.updateTable("rebell.konto").set({ kostenstelle: "optional" }).where("unternehmen_id", "=", m.unternehmen_id).where("art", "in", ["aufwand", "ertrag"]).where("nummer", "<>", "6000").execute();
   const s = await trx
     .insertInto("rebell.api_schluessel")
     .values({ mandant_id: k.mandantId, bezeichnung: "Claude", praefix: CLAUDE.slice(0, 8), hash: schluesselHash(CLAUDE), agent_name: "Claude" })
@@ -82,6 +86,8 @@ await app.listen({ host: "127.0.0.1", port: PORT });
 
 // Ein Entwurf aus Claude über MCP (wie in Sprint 1 live): Software-Abo 6570 an 1020, CHF 49.00
 const konten = await (await fetch(`${BASIS}/v1/unternehmen/${m.unternehmen_id}/konten`, { headers: { authorization: `Bearer ${CLAUDE}` } })).json();
+// Aufwandkonten verlangen eine Kostenstelle (Vorgabe seit Sprint 9), darum trägt die Soll-Zeile eine
+const kostenstellen = await (await fetch(`${BASIS}/v1/unternehmen/${m.unternehmen_id}/kostenstellen`, { headers: { authorization: `Bearer ${CLAUDE}` } })).json();
 const id = (n) => konten.find((k) => k.nummer === n).id;
 const client = new Client({ name: "Claude", version: "1" });
 await client.connect(new StreamableHTTPClientTransport(new URL(`${BASIS}/mcp`), { requestInit: { headers: { authorization: `Bearer ${CLAUDE}` } } }));
@@ -89,7 +95,7 @@ const r = await client.callTool({
   name: "buchung_erfassen",
   arguments: {
     unternehmenId: m.unternehmen_id, datum: "2026-12-01", text: "Software-Abo Dezember", idempotenzSchluessel: "e2e-claude-entwurf-1",
-    zeilen: [{ kontoId: id("6570"), seite: "S", betrag: "49.00" }, { kontoId: id("1020"), seite: "H", betrag: "49.00" }],
+    zeilen: [{ kontoId: id("6570"), seite: "S", betrag: "49.00", kostenstelleId: kostenstellen[0].id }, { kontoId: id("1020"), seite: "H", betrag: "49.00" }],
   },
 });
 if (r.isError) throw new Error(`MCP: ${JSON.stringify(r.content)}`);

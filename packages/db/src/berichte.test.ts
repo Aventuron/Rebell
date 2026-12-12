@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import { testDatenbank, type TestDb } from "./test/setup.js";
-import { Rebell, bilanz, buchungErfassen, buchungStornieren, erfolgsrechnung, geschaeftsjahrEroeffnen, kontenListe, kontenplanEinrichten, saldenliste, type Absender } from "./index.js";
+import { Rebell, bilanz, buchungErfassen, buchungStornieren, erfolgsrechnung, geschaeftsjahrEroeffnen, kontenListe, kontenplanEinrichten, saldenliste, unternehmenAendern, type Absender } from "./index.js";
 
 let t: TestDb;
 let rebell: Rebell;
@@ -24,6 +24,8 @@ beforeAll(async () => {
   u = a.unternehmen_id;
   konto = await rebell.als(inhaber, "api", async (trx, k) => {
     await kontenplanEinrichten(trx, k, u, "gmbh", "vollstaendig", "effektiv");
+    // Sprint 9: Buchungen auf Sammelkonten brauchen das aktivierte Nebenbuch
+    await unternehmenAendern(trx, k, u, { debitorenAktiv: true, kreditorenAktiv: true });
     await geschaeftsjahrEroeffnen(trx, k, u, "2025-01-01");
     await geschaeftsjahrEroeffnen(trx, k, u, "2026-01-01");
     return Object.fromEntries((await kontenListe(trx, k, u)).map((x) => [x.nummer, x.id]));

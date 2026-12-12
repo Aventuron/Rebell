@@ -20,6 +20,10 @@ export interface Unternehmen {
   /** true: der angemeldete Benutzer ist Inhaber dieses Unternehmens (sieht die Einstellungen im Menu) */
   inhaber?: boolean;
   mwst_methode: string;
+  /** true: die Kostenstellen-Regeln je Konto gelten beim Buchen */
+  kostenstellen_aktiv?: boolean;
+  debitoren_aktiv?: boolean;
+  kreditoren_aktiv?: boolean;
   waehrung: string;
   strasse?: string | null;
   strasse_nr?: string | null;
@@ -78,18 +82,21 @@ export interface Konto {
   gruppe: string | null;
   gesperrt: boolean;
   sammelkonto: string | null;
-  kostenstelle_pflicht?: boolean;
+  /** Standard-Sammelkonto seiner Art: weder sperr- noch löschbar; gilt für Kunden und Lieferanten ohne eigene Angabe */
+  sammelkonto_standard?: boolean;
+  kostenstelle?: KontoKostenstelle;
   /** ja: MWST-Code beim Buchen Pflicht; nein: nicht erlaubt; optional: beides geht */
   mwst?: KontoMwst;
   mwst_code_id?: string | null;
   /** eine Buchungszeile nennt das Konto (auch im Entwurf): Nummer und Art fest, nicht löschbar */
   bebucht?: boolean;
-  /** Sammelkonto oder Konto hinter einem aktiven MWST-Code: weder sperren noch löschen */
+  /** Konto hinter einem aktiven MWST-Code: weder sperren noch löschen */
   systemkonto?: boolean;
 }
 
 export type KontoArt = "aktiv" | "passiv" | "aufwand" | "ertrag";
 export type KontoMwst = "ja" | "nein" | "optional";
+export type KontoKostenstelle = "pflicht" | "nicht_erlaubt" | "optional";
 export interface KontoEingabe {
   nummer?: string;
   bezeichnung?: string;
@@ -97,8 +104,26 @@ export interface KontoEingabe {
   gruppe?: string;
   mwst?: KontoMwst;
   mwstCodeId?: string | null;
-  kostenstellePflicht?: boolean;
+  kostenstelle?: KontoKostenstelle;
   gesperrt?: boolean;
+  sammelkonto?: Sammelkonto | null;
+  sammelkontoStandard?: boolean;
+}
+export type Sammelkonto = "debitoren" | "kreditoren";
+export type SammelAktion = "sperren" | "aktivieren" | "loeschen" | "aendern";
+export interface SammelaktionEingabe {
+  aktion: SammelAktion;
+  nummern: string[];
+  mwst?: KontoMwst;
+  kostenstelle?: KontoKostenstelle;
+  /** true: nichts speichern, nur zeigen, was geschehen würde */
+  nurPruefen?: boolean;
+}
+export interface SammelaktionErgebnis {
+  aktion: SammelAktion;
+  nurPruefen: boolean;
+  erledigt: { nummer: string; bezeichnung: string }[];
+  uebersprungen: { nummer: string; bezeichnung: string | null; code: string; meldung: string }[];
 }
 export interface Kontengruppe { art: KontoArt; gruppe: string }
 export interface VorlageKonto { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string }
@@ -308,7 +333,7 @@ export const api = {
   favoritSetzen: (punkt: string, an: boolean) => aufruf<string[]>(an ? "PUT" : "DELETE", `/v1/favoriten/${encodeURIComponent(punkt)}`),
   unternehmenAendern: (
     uid: string,
-    b: { name?: string; rechtsform?: string; strasse?: string; strasseNr?: string; plz?: string; ort?: string; land?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: string },
+    b: { name?: string; rechtsform?: string; strasse?: string; strasseNr?: string; plz?: string; ort?: string; land?: string; uid?: string | null; mwstNummer?: string | null; kostenstellenAktiv?: boolean; debitorenAktiv?: boolean; kreditorenAktiv?: boolean; mwstMethode?: string },
   ) => aufruf<Unternehmen>("PATCH", u(uid), b, true),
   // Profil der angemeldeten Person (Sprint 5)
   profil: () => aufruf<Profil>("GET", "/v1/profil"),
@@ -321,6 +346,7 @@ export const api = {
   mwstCodes: (uid: string) => aufruf<MwstCode[]>("GET", `${u(uid)}/mwst-codes`),
   kontoAnlegen: (uid: string, b: KontoEingabe) => aufruf<unknown>("POST", `${u(uid)}/konten`, b, true),
   kontoAendern: (uid: string, nummer: string, b: KontoEingabe) => aufruf<unknown>("PATCH", `${u(uid)}/konten/${encodeURIComponent(nummer)}`, b, true),
+  kontenSammelaktion: (uid: string, b: SammelaktionEingabe) => aufruf<SammelaktionErgebnis>("POST", `${u(uid)}/konten/sammelaktion`, b, true),
   kontoLoeschen: (uid: string, nummer: string) => aufruf<void>("DELETE", `${u(uid)}/konten/${encodeURIComponent(nummer)}`),
   kontenVorlage: (uid: string) => aufruf<VorlageKonto[]>("GET", `${u(uid)}/konten/vorlage`),
   kontenErgaenzen: (uid: string, nummern: string[]) => aufruf<{ ergaenzt: number }>("POST", `${u(uid)}/konten/ergaenzen`, { nummern }, true),
