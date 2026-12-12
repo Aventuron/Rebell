@@ -64,6 +64,7 @@ function gruppen(u: string) {
       nurInhaber: true,
       punkte: [
         { id: "einstellungen-unternehmen", titel: "Unternehmen", ziel: linkOptions({ to: "/u/$u/einstellungen", params: { u } }) },
+        { id: "einstellungen-kontenplan", titel: "Kontenplan", ziel: linkOptions({ to: "/u/$u/kontenplan", params: { u } }) },
         { id: "datenuebernahme", titel: "Datenübernahme", ziel: linkOptions({ to: "/u/$u/uebernahme", params: { u } }) },
       ],
     },

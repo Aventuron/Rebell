@@ -81,6 +81,7 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `saldenliste.md` | Saldenliste |
 | `hauptbuchbelege.md` | Belegarchiv |
 | `einstellungen-unternehmen.md` | Einstellungen des Unternehmens |
+| `einstellungen-kontenplan.md` | Kontenplan |
 | `datenuebernahme.md` | Datenübernahme aus Banana |
 | `super-admin.md` | Super-Admin (nur Betreiber) |
 

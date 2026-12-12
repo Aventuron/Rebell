@@ -133,7 +133,11 @@ describe("Anmeldung und Rechte", () => {
     const neu = await app.inject({ method: "POST", url: "/v1/unternehmen", headers: ich("s5-rf-anlegen-1"), payload: { name: "Wechsel GmbH", rechtsform: "gmbh", kontenplan: "schlank" } });
     const u = neu.json().id as string;
     await app.inject({ method: "POST", url: `/v1/unternehmen/${u}/geschaeftsjahre`, headers: ich("s5-rf-gj-00001"), payload: { beginn: "2026-01-01" } });
-    const konten = async () => (await app.inject({ method: "GET", url: `/v1/unternehmen/${u}/konten`, headers: { "x-test-benutzer": inhaberId } })).json() as { nummer: string; id: string }[];
+    // «bebucht» ändert mit der Buchung unten und gehört nicht zum Vergleich
+    const konten = async () =>
+      ((await app.inject({ method: "GET", url: `/v1/unternehmen/${u}/konten`, headers: { "x-test-benutzer": inhaberId } })).json() as { nummer: string; id: string; bebucht?: boolean }[]).map(
+        ({ bebucht: _bebucht, ...k }) => k,
+      );
     const vorher = await konten();
     expect(vorher.some((k) => k.nummer === "2850")).toBe(false);
     const id = (n: string) => vorher.find((k) => k.nummer === n)!.id;
@@ -391,7 +395,7 @@ describe("F7 Geschäftspartner und Kostenstellen über REST und GraphQL", () => 
     ksId = ks.json().id;
     const doppelt = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/kostenstellen`, headers: kopf(SCHLUESSEL_DIREKT, "kost-0002"), payload: { nummer: "200", bezeichnung: "Nochmal" } });
     expect(doppelt.json().code).toBe("doppelt");
-    const pflicht = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/6000`, headers: kopf(SCHLUESSEL_DIREKT, "konto-0001"), payload: { kostenstellePflicht: true } });
+    const pflicht = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/6000`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "konto-0001" }, payload: { kostenstellePflicht: true } });
     expect(pflicht.statusCode, pflicht.body).toBe(200);
     expect(pflicht.json().kostenstellePflicht).toBe(true);
     const zeilen = (ks?: string) => [
@@ -560,16 +564,16 @@ describe("F10 Ergänzungen aus Buha über REST und GraphQL", () => {
     expect(p.statusCode).toBe(201);
     expect(p.json()).toMatchObject({ zahlungsbedingungKundeId: zb.id, mahnsperre: true });
 
-    const kt = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/3200`, headers: inhaber(neuerSchluessel()), payload: { mwstPflicht: true } });
+    const kt = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/3200`, headers: inhaber(neuerSchluessel()), payload: { mwst: "ja" } });
     expect(kt.statusCode).toBe(200);
-    expect(kt.json().mwstPflicht).toBe(true);
+    expect(kt.json().mwst).toBe("ja");
     const ohne = await app.inject({
       method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()),
       payload: { datum: "2026-07-10", belegdatum: "2026-07-01", buchen: true, zeilen: [{ kontoId: konto["1100"], seite: "S", betrag: "10.00" }, { kontoId: konto["3200"], seite: "H", betrag: "10.00" }] },
     });
     expect(ohne.statusCode).toBe(422);
     expect(ohne.json().code).toBe("mwst_code_fehlt");
-    await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/3200`, headers: inhaber(neuerSchluessel()), payload: { mwstPflicht: false } });
+    await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/3200`, headers: inhaber(neuerSchluessel()), payload: { mwst: "optional" } });
 
     const b = await app.inject({
       method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()),
@@ -584,7 +588,7 @@ describe("F10 Ergänzungen aus Buha über REST und GraphQL", () => {
         query: `query($u: ID!, $b: ID!) {
           zahlungsbedingungen(unternehmenId: $u) { kuerzel tageNetto skonto { tage prozent } raten { nr } }
           geschaeftspartner(unternehmenId: $u, suche: "F10") { name mahnsperre zahlungsbedingungKundeId }
-          konten(unternehmenId: $u) { nummer mwstPflicht }
+          konten(unternehmenId: $u) { nummer mwst bebucht systemkonto }
           buchung(id: $b) { belegdatum steuerdatum }
         }`,
         variables: { u: u1, b: b.json().id },
@@ -595,5 +599,122 @@ describe("F10 Ergänzungen aus Buha über REST und GraphQL", () => {
     expect(d.zahlungsbedingungen[0]).toMatchObject({ kuerzel: "30-2-10", skonto: [{ tage: 10, prozent: "2.00" }] });
     expect(d.geschaeftspartner[0]).toMatchObject({ mahnsperre: true, zahlungsbedingungKundeId: zb.id });
     expect(d.buchung).toEqual({ belegdatum: "2026-07-01", steuerdatum: "2026-07-01" });
+  });
+});
+
+describe("Sprint 7: Kontenplan über die API", () => {
+  const inhaber = (idem?: string) => ({ "x-test-benutzer": inhaberId, ...(idem ? { "idempotency-key": idem } : {}) });
+  const konten = async () => Object.fromEntries((await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/konten`, headers: inhaber() })).json().map((x: { nummer: string }) => [x.nummer, x]));
+  const basis = () => `/v1/unternehmen/${u1}/konten`;
+  const neu = { nummer: "6588", bezeichnung: "Cloud-Dienste", art: "aufwand", gruppe: "65 Verwaltungs- und Informatikaufwand" };
+
+  it("AK1/AK11: die Liste zeigt MWST, Status und die Kennzeichen bebucht und systemkonto; Kontengruppen abrufbar", async () => {
+    const k = await konten();
+    expect(k["1020"]).toMatchObject({ nummer: "1020", art: "aktiv", gruppe: "100 Flüssige Mittel", mwst: "optional", gesperrt: false, systemkonto: false, kostenstelle_pflicht: false });
+    expect(k["1100"]).toMatchObject({ sammelkonto: "debitoren", systemkonto: true });
+    expect(k["2200"]).toMatchObject({ systemkonto: true });
+    expect(k["1000"].bebucht).toBe(true);
+    const g = await app.inject({ method: "GET", url: "/v1/kontengruppen", headers: inhaber() });
+    expect(g.statusCode).toBe(200);
+    expect(g.json()).toContainEqual({ art: "aktiv", gruppe: "100 Flüssige Mittel" });
+    expect((await app.inject({ method: "GET", url: "/v1/kontengruppen" })).statusCode).toBe(401);
+  });
+
+  it("AK2: anlegen (201), vergebene Nummer (409), ungültige Eingaben (400), Idempotency-Key Pflicht", async () => {
+    expect((await app.inject({ method: "POST", url: basis(), headers: inhaber(), payload: neu })).json().code).toBe("idempotenz_schluessel_fehlt");
+    const r = await app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload: neu });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ ...neu, bezeichnung: { de: "Cloud-Dienste" }, mwst: "optional", gesperrt: false, bebucht: false, systemkonto: false });
+    const doppelt = await app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload: neu });
+    expect(doppelt.statusCode).toBe(409);
+    expect(doppelt.json().code).toBe("konto_nummer_vergeben");
+    for (const falsch of [{ ...neu, nummer: "65" }, { ...neu, nummer: "6589", art: "anders" }, { ...neu, nummer: "6589", gruppe: "100 Flüssige Mittel" }, { ...neu, nummer: "6589", mwst: "vielleicht" }, { nummer: "6589", bezeichnung: "x" }, { ...neu, nummer: "6589", sammelkonto: "debitoren" }]) {
+      expect((await app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload: falsch })).statusCode).toBe(400);
+    }
+  });
+
+  it("AK3/AK4/AK4a: ändern; nach der ersten Buchung sind Nummer und Art fest; MWST ja/nein wirkt beim Buchen", async () => {
+    const um = await app.inject({ method: "PATCH", url: `${basis()}/6588`, headers: inhaber(neuerSchluessel()), payload: { nummer: "6589", bezeichnung: "Cloud und Hosting" } });
+    expect(um.statusCode).toBe(200);
+    expect(um.json()).toMatchObject({ nummer: "6589", bezeichnung: { de: "Cloud und Hosting" } });
+    const id = um.json().id;
+    const buchen = (mwstCodeId?: string) =>
+      app.inject({
+        method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()),
+        payload: { datum: "2026-08-03", buchen: true, zeilen: [{ kontoId: id, seite: "S", betrag: "20.00", ...(mwstCodeId ? { mwstCodeId } : {}) }, { kontoId: konto["1020"], seite: "H", betrag: "20.00" }] },
+      });
+    expect((await buchen()).statusCode).toBe(201);
+    const fest = await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { nummer: "6590" } });
+    expect(fest.statusCode).toBe(409);
+    expect(fest.json().code).toBe("konto_bebucht");
+    expect((await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { art: "ertrag", gruppe: "36 Übrige Erlöse aus Lieferungen und Leistungen" } })).json().code).toBe("konto_bebucht");
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/6589`, headers: inhaber() })).json().code).toBe("konto_bebucht");
+
+    const codes = (await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/mwst-codes`, headers: inhaber() })).json() as { id: string; kuerzel: string }[];
+    const vn = codes.find((c) => c.kuerzel === "VN")!.id;
+    const ja = await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { mwst: "ja", mwstCodeId: vn, gruppe: "67 Sonstiger betrieblicher Aufwand", kostenstellePflicht: false } });
+    expect(ja.json()).toMatchObject({ mwst: "ja", mwstCodeId: vn, gruppe: "67 Sonstiger betrieblicher Aufwand", bebucht: true });
+    expect((await buchen()).json().code).toBe("mwst_code_fehlt");
+    expect((await buchen(vn)).statusCode).toBe(201);
+    const nein = await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { mwst: "nein" } });
+    expect(nein.json()).toMatchObject({ mwst: "nein", mwstCodeId: null });
+    const mit = await buchen(vn);
+    expect(mit.statusCode).toBe(422);
+    expect(mit.json().code).toBe("mwst_code_nicht_erlaubt");
+    expect((await buchen()).statusCode).toBe(201);
+  });
+
+  it("AK5/AK6/AK7: sperren, aktivieren; gesperrt ist nichts änderbar und nichts buchbar; Systemkonten geschützt", async () => {
+    const id = (await konten())["6589"].id;
+    const sperren = await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { gesperrt: true } });
+    expect(sperren.json().gesperrt).toBe(true);
+    const aendern = await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { bezeichnung: "geht nicht" } });
+    expect(aendern.statusCode).toBe(422);
+    expect(aendern.json().code).toBe("konto_gesperrt");
+    const entwurf = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_ENTWURF, neuerSchluessel()),
+      payload: { datum: "2026-08-04", zeilen: [{ kontoId: id, seite: "S", betrag: "5.00" }, { kontoId: konto["1020"], seite: "H", betrag: "5.00" }] },
+    });
+    expect(entwurf.json().code).toBe("konto_gesperrt");
+    expect((await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { gesperrt: false } })).json().gesperrt).toBe(false);
+    for (const nummer of ["1100", "2000", "2200", "1170"]) {
+      const r = await app.inject({ method: "PATCH", url: `${basis()}/${nummer}`, headers: inhaber(neuerSchluessel()), payload: { gesperrt: true } });
+      expect(r.statusCode).toBe(409);
+      expect(r.json().code).toBe("konto_systemkonto");
+      expect((await app.inject({ method: "DELETE", url: `${basis()}/${nummer}`, headers: inhaber() })).json().code).toBe("konto_systemkonto");
+    }
+  });
+
+  it("AK8: löschen nur unbebucht (204), danach 404", async () => {
+    await app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload: { ...neu, nummer: "6595" } });
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/6595`, headers: inhaber() })).statusCode).toBe(204);
+    expect((await konten())["6595"]).toBeUndefined();
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/6595`, headers: inhaber() })).statusCode).toBe(404);
+  });
+
+  it("AK10: nur der Inhaber; ein Schlüssel (Buchhalter) liest, ändert aber nicht; fremder Mandant sieht nichts", async () => {
+    expect((await app.inject({ method: "GET", url: basis(), headers: kopf(SCHLUESSEL_ENTWURF) })).statusCode).toBe(200);
+    for (const r of [
+      await app.inject({ method: "POST", url: basis(), headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { ...neu, nummer: "6596" } }),
+      await app.inject({ method: "PATCH", url: `${basis()}/6500`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { gesperrt: true } }),
+      await app.inject({ method: "DELETE", url: `${basis()}/6589`, headers: kopf(SCHLUESSEL_DIREKT) }),
+      await app.inject({ method: "GET", url: basis(), headers: kopf(SCHLUESSEL_FREMD) }),
+      await app.inject({ method: "PATCH", url: `${basis()}/6500`, headers: kopf(SCHLUESSEL_FREMD, neuerSchluessel()), payload: { bezeichnung: "fremd" } }),
+    ]) {
+      expect(r.statusCode).toBe(403);
+      expect(r.json().code).toBe("keine_berechtigung");
+    }
+    expect((await konten())["6500"]).toMatchObject({ gesperrt: false });
+  });
+
+  it("AK11: GraphQL liefert die neuen Felder (lesend)", async () => {
+    const g = await app.inject({
+      method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_ENTWURF),
+      payload: { query: `query($u: ID!) { konten(unternehmenId: $u) { nummer bezeichnung art gruppe gesperrt mwst mwstCodeId bebucht systemkonto } }`, variables: { u: u1 } },
+    });
+    expect(g.json().errors).toBeUndefined();
+    const k = Object.fromEntries(g.json().data.konten.map((x: { nummer: string }) => [x.nummer, x]));
+    expect(k["6589"]).toMatchObject({ bezeichnung: "Cloud und Hosting", mwst: "nein", mwstCodeId: null, bebucht: true, systemkonto: false, gesperrt: false });
+    expect(k["2200"]).toMatchObject({ systemkonto: true });
   });
 });

@@ -146,7 +146,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       title: "Konto abfragen",
       description:
         "Saldo eines Kontos (Summe Soll, Summe Haben, Saldo in CHF) aus gebuchten Buchungen, optional bis zu einem Datum. " +
-        "Ohne Kontonummer: der ganze Kontenplan.",
+        "Ohne Kontonummer: der ganze Kontenplan mit Art, Gruppe, MWST (ja, nein, optional), Status (gesperrt) und den Kennzeichen bebucht und systemkonto.",
       inputSchema: {
         unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
         kontonummer: z.string().regex(/^\d{3,6}$/).optional().describe("z. B. 1020 für die Bank"),
@@ -159,6 +159,91 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
         ? await aufruf("GET", `/v1/unternehmen/${unternehmenId}/konten/${kontonummer}/saldo${bis ? `?bis=${bis}` : ""}`)
         : await aufruf("GET", `/v1/unternehmen/${unternehmenId}/konten`);
       return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  const kontoEingabe = {
+    bezeichnung: z.string().min(1).max(120).optional(),
+    gruppe: z.string().min(1).max(120).optional().describe("Kontengruppe des KMU-Kontenrahmens, passend zur Art, z. B. «100 Flüssige Mittel»"),
+    mwst: z.enum(["ja", "nein", "optional"]).optional().describe("ja: MWST-Code beim Buchen Pflicht; nein: MWST-Code wird abgelehnt; optional: beides geht"),
+    mwstCodeId: z.string().uuid().nullable().optional().describe("Vorgeschlagener MWST-Code; null entfernt ihn"),
+    kostenstellePflicht: z.boolean().optional(),
+  };
+  const kontoNummer = z.string().regex(/^\d{3,6}$/);
+  const kontoArt = z.enum(["aktiv", "passiv", "aufwand", "ertrag"]);
+
+  server.registerTool(
+    "konto_anlegen",
+    {
+      title: "Konto anlegen",
+      description:
+        "Legt ein eigenes Konto im Kontenplan an (CHF). Nur der Inhaber darf das. Pflicht: Nummer (3 bis 6 Ziffern, eindeutig), Bezeichnung, Art und Gruppe. " +
+        "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        nummer: kontoNummer.describe("z. B. 1021"),
+        ...kontoEingabe,
+        bezeichnung: z.string().min(1).max(120),
+        art: kontoArt,
+        gruppe: z.string().min(1).max(120).describe("Kontengruppe des KMU-Kontenrahmens, passend zur Art, z. B. «100 Flüssige Mittel»"),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/konten`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Konto angelegt.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "konto_aendern",
+    {
+      title: "Konto ändern, sperren oder aktivieren",
+      description:
+        "Ändert ein Konto; nur die angegebenen Felder ändern sich. Nur der Inhaber darf das. " +
+        "Bebuchtes Konto (eine Buchungszeile nennt es, auch im Entwurf): Nummer und Art bleiben fest. " +
+        "gesperrt true sperrt das Konto: es lässt sich danach weder bebuchen noch ändern, nur mit gesperrt false wieder aktivieren. " +
+        "Sammelkonten und Konten hinter aktiven MWST-Codes lassen sich nicht sperren. " +
+        "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        kontonummer: kontoNummer.describe("heutige Nummer des Kontos"),
+        nummer: kontoNummer.optional().describe("neue Nummer (nur solange das Konto nicht bebucht ist)"),
+        art: kontoArt.optional().describe("nur solange das Konto nicht bebucht ist"),
+        ...kontoEingabe,
+        gesperrt: z.boolean().optional(),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, kontonummer, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      if (!Object.keys(rest).length) return fehler({ code: "ungueltige_eingabe", title: "Mindestens ein Feld angeben" });
+      const r = await aufruf("PATCH", `/v1/unternehmen/${unternehmenId}/konten/${kontonummer}`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Konto geändert.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "konto_loeschen",
+    {
+      title: "Konto löschen",
+      description:
+        "Löscht ein Konto aus dem Kontenplan. Geht nur, wenn das Konto nie bebucht wurde (auch kein Entwurf), nicht gesperrt und kein Systemkonto ist " +
+        "(Sammelkonto, Konto hinter einem MWST-Code). Sonst das Konto sperren. Nur der Inhaber darf das. " +
+        "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        kontonummer: kontoNummer,
+      },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ unternehmenId, kontonummer }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("DELETE", `/v1/unternehmen/${unternehmenId}/konten/${kontonummer}`);
+      return r.ok ? text({ geloescht: kontonummer }, "Konto gelöscht.") : fehler(r.daten);
     },
   );
 
@@ -216,7 +301,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
               kontoId: z.string().uuid(),
               seite: z.enum(["S", "H"]),
               betrag: z.string().regex(/^\d{1,17}\.\d{2}$/),
-              mwstCodeId: z.string().uuid().optional().describe("MWST-Code; Pflicht bei Konten mit MWST-Pflicht (siehe konto_abfragen, Feld mwst_pflicht)"),
+              mwstCodeId: z.string().uuid().optional().describe("MWST-Code; Pflicht bei Konten mit MWST «ja», nicht erlaubt bei «nein» (siehe konto_abfragen, Feld mwst)"),
               kostenstelleId: z.string().uuid().optional().describe("Kostenstelle; Pflicht bei Konten mit Pflicht-Kostenstelle (siehe kostenstellen_auflisten)"),
               geschaeftspartnerId: z.string().uuid().optional().describe("Kunde oder Lieferant (siehe geschaeftspartner_suchen)"),
             }),

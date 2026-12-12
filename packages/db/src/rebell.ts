@@ -408,6 +408,20 @@ export async function kontenErgaenzen(trx: Trx, k: Kontext, unternehmenId: strin
   return neu.length;
 }
 
+/** Konten des vollständigen KMU-Kontenrahmens (für die Rechtsform), die im Unternehmen noch fehlen */
+export async function kontenVorlageFehlend(trx: Trx, k: Kontext, unternehmenId: string) {
+  darfLesen(k, unternehmenId);
+  const u = await trx.selectFrom("rebell.unternehmen").select("rechtsform").where("id", "=", unternehmenId).executeTakeFirst();
+  if (!u) throw new FachFehler("nicht_gefunden", "Unternehmen");
+  if (!u.rechtsform) throw new FachFehler("nicht_eingerichtet");
+  const vorhanden = new Set(
+    (await trx.selectFrom("rebell.konto").select("nummer").where("unternehmen_id", "=", unternehmenId).execute()).map((r) => r.nummer),
+  );
+  return kontenFuer(u.rechtsform, "vollstaendig")
+    .filter((kt) => !vorhanden.has(kt.nummer))
+    .map((kt) => ({ nummer: kt.nummer, bezeichnung: kt.bezeichnung, art: kt.art, gruppe: kt.gruppe }));
+}
+
 function monatsEnde(jahr: number, monat: number): string {
   const d = new Date(Date.UTC(jahr, monat, 0));
   return d.toISOString().slice(0, 10);
@@ -772,7 +786,10 @@ export async function kontenListe(trx: Trx, k: Kontext, unternehmenId: string) {
   darfLesen(k, unternehmenId);
   return trx
     .selectFrom("rebell.konto")
-    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "mwst_code_id", "kostenstelle_pflicht", "mwst_pflicht"])
+    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "mwst_code_id", "kostenstelle_pflicht", "mwst"])
+    // bebucht: eine Buchungszeile nennt das Konto (auch Entwurf); systemkonto: Sammelkonto oder Konto hinter aktivem MWST-Code
+    .select(sql<boolean>`rebell.konto_bebucht(id)`.as("bebucht"))
+    .select(sql<boolean>`rebell.konto_systemkonto(id)`.as("systemkonto"))
     .where("unternehmen_id", "=", unternehmenId)
     .orderBy("nummer")
     .execute();

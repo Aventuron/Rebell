@@ -15,9 +15,9 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | keine_periode | 422 | Für das Datum gibt es kein Geschäftsjahr | Geschäftsjahr eröffnen oder Datum prüfen. |
 | buchung_unveraenderbar | 409 | Gebuchte Buchung soll geändert/gelöscht werden | Korrektur nur per Storno und neuer Buchung. |
 | buchung_nicht_stornierbar | 409 | Entwurf oder bereits storniert | Entwürfe ändern oder löschen; Storni nicht erneut stornieren. |
-| konto_gesperrt | 422 | Konto ist gesperrt | Anderes Konto verwenden oder Sperre durch Berechtigte aufheben lassen. |
+| konto_gesperrt | 422 | Konto ist gesperrt: Buchung, neue Entwurfszeile oder Änderung am Konto | Anderes Konto verwenden, oder der Inhaber aktiviert das Konto unter «Einstellungen › Kontenplan». |
 | konto_fremd / mwst_code_fremd | 422 | Konto/Code gehört zu anderem Unternehmen | IDs des richtigen Unternehmens verwenden. |
-| konto_hat_bewegungen | 409 | Konto mit Bewegungen soll gelöscht werden | Konto sperren statt löschen. |
+| konto_bebucht (früher konto_hat_bewegungen) | 409 | Bebuchtes Konto soll gelöscht werden, oder Nummer oder Art sollen ändern | Konto sperren statt löschen. Nummer und Art bleiben nach der ersten Buchung fest (auch ein Entwurf zählt). |
 | idempotenz_konflikt | 409 | Gleicher Idempotency-Key mit anderem Inhalt | Für jede neue Buchung einen neuen Schlüssel verwenden. |
 | idempotenz_schluessel_fehlt | 400 | Kopf Idempotency-Key fehlt | Bei schreibenden Aufrufen immer mitschicken. |
 | keine_berechtigung | 403 | Rolle reicht nicht oder fremdes Unternehmen | Rolle beim Inhaber prüfen lassen; Lese-Zugänge können nicht schreiben; API-Schlüssel buchen standardmässig nur Entwürfe. |
@@ -34,7 +34,8 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | uebernahme_nicht_leer | 409 | Das Geschäftsjahr hat schon Buchungen | Saldovorträge nur in ein leeres Geschäftsjahr; anderes Geschäftsjahr wählen. Bei einer Wiederholung mit demselben Schlüssel kommt das erste Ergebnis. |
 | konflikt | 409 | Gleichzeitige Änderung | Wiederholen. |
 | kostenstelle_fehlt | 422 | Das Konto verlangt eine Kostenstelle | Kostenstelle in der Zeile angeben (Oberfläche: Feld «Kostenstelle»). |
-| mwst_code_fehlt | 422 | Das Konto verlangt einen MWST-Code | MWST-Code in der Zeile angeben, oder beim Konto die MWST-Pflicht ausschalten, falls das Konto ohne MWST bebucht wird. Gilt nur für Unternehmen mit MWST. |
+| mwst_code_fehlt | 422 | Das Konto hat MWST «Ja» und verlangt einen MWST-Code | MWST-Code in der Zeile angeben, oder der Inhaber stellt das Konto im Kontenplan auf «Optional». Gilt nur für Unternehmen mit MWST. |
+| mwst_code_nicht_erlaubt | 422 | Das Konto hat MWST «Nein», die Zeile trägt aber einen MWST-Code | MWST-Code aus der Zeile entfernen, oder der Inhaber stellt das Konto im Kontenplan auf «Optional» oder «Ja». |
 | zahlungsbedingung_ungueltig | 422 | Zahlungsbedingung ungültig | Skonto: höchstens zwei Stufen, Stufe 2 später und mit kleinerem Satz, beide innerhalb der Zahlungsfrist, Satz über 0 und unter 100 %. Raten: zusammen genau 100 %, Fälligkeiten aufsteigend, höchstens 12. Vorauszahlung: 0 Tage, ohne Skonto. |
 | kostenstelle_inaktiv | 422 | Kostenstelle deaktiviert | Aktive Kostenstelle wählen oder sie wieder aktivieren. |
 | bezug_fremd | 422 | Kostenstelle oder Partner gehört zu einem anderen Unternehmen | Kostenstelle bzw. Partner des richtigen Unternehmens wählen. |
@@ -109,3 +110,17 @@ Der Support-Agent ändert weder Unternehmensangaben noch Profil oder E-Mail-Adre
 
 Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registriert ist, und kann Registrierungen weder genehmigen noch ablehnen.
 
+## Kontenplan (Sprint 7)
+
+| Meldung oder Frage | Ursache | Lösung |
+| --- | --- | --- |
+| «Wo sehe und ändere ich den Kontenplan?» | – | Menu links «Einstellungen › Kontenplan». Den Bereich sieht nur der Inhaber des Unternehmens. |
+| keine_berechtigung (403) beim Anlegen, Ändern, Sperren oder Löschen eines Kontos | Der Zugang ist nicht Inhaber (Buchhalter, Lesend oder API-Schlüssel) | Der Inhaber ändert den Kontenplan selbst. |
+| konto_nummer_vergeben (409) | Die Kontonummer gibt es im Unternehmen schon | Eine freie Nummer wählen. |
+| «Löschen» ist nicht anwählbar, oder konto_bebucht (409) | Eine Buchung nennt das Konto, auch nur ein Entwurf oder eine stornierte Buchung | Konto sperren. Soll es doch gelöscht werden: Entwürfe mit dem Konto zuerst ändern oder löschen. Gebuchtes und Storniertes bleibt, dann ist Löschen nie möglich. |
+| «Nummer» und «Art» sind beim Bearbeiten grau | Das Konto ist bebucht | Nummer und Art bleiben fest. Für eine andere Nummer ein neues Konto anlegen und das alte sperren. |
+| «Sperren» ist nicht anwählbar, oder konto_systemkonto (409) | Sammelkonto Debitoren oder Kreditoren, oder ein MWST-Code bucht auf das Konto | Diese Konten lassen sich weder sperren noch löschen. |
+| «Bearbeiten» und «Löschen» sind grau, Status «Gesperrt» | Gesperrte Konten lassen sich nicht ändern | Zuerst «Aktivieren», dann ändern oder löschen. |
+| Ein Entwurf lässt sich nicht freigeben: konto_gesperrt | Das Konto wurde gesperrt, nachdem der Entwurf entstand | Konto aktivieren oder im Entwurf ein anderes Konto wählen. |
+| Ein Konto fehlt beim Erfassen in den Vorschlägen | Das Konto ist gesperrt | Der Inhaber aktiviert es im Kontenplan. |
+| Die gewünschte Gruppe fehlt in der Auswahl | Die Auswahl zeigt nur die Gruppen des KMU-Kontenrahmens, die zur Art passen | Zuerst die richtige Art wählen. Eigene Gruppen gibt es nicht. |
