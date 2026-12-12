@@ -70,6 +70,6 @@ Modell und Version der Anweisungen werden pro Handlung protokolliert. Jeder Mode
 - PDF/A-Umwandlung eingehender Belege ohne AGPL (Spike Sprint 1 oder Entscheid jetzt)
 - ~~Better Auth gegen die Anforderungen prüfen~~ Geprüft im Sprint 1 (6.12.2026): Better Auth 1.7 (MIT) deckt Passwort, Zwei-Faktor (TOTP, Passkeys als Plugin), Sitzungen und OAuth 2.1 mit dynamischer Client-Registrierung für MCP ab; Telemetrie ausgeschaltet. Rollen pro Unternehmen und API-Schlüssel bleiben bewusst in der eigenen Datenbank (Row-Level Security), Better Auth verwaltet nur die Identität. Konten nur für eingeladene Benutzer. Keycloak ist nicht nötig.
 - Bedrock EU: verfügbare Modelle
-- Anbieter Zahlungen, E-Mail, Zeitstempel (in 06-Abklaerungen.md)
+- Anbieter Zahlungen, E-Mail, Zeitstempel (in 05-Abklaerungen.md)
 
 Quellen: [Node.js, neuer Release-Rhythmus](https://nodejs.org/en/blog/announcements/evolving-the-nodejs-release-schedule), [eCH-0217 E-MWST](https://www.ech.ch/sites/default/files/imce/eCH-Dossier/eCH-Dossier_PDF_Publikationen/Hauptdokument/STAN_d_REP_2024_02_09_eCH-0217_V1.0.1_E-MWST.pdf)

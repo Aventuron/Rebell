@@ -36,5 +36,5 @@ Grundlage: Grobkonzept, Abschnitt Produkt ("Admin-Panel für Reto"). Das Admin-P
 
 ## Offene Punkte
 
-- Zahlungsanbieter (für A5 und die Abo-Abrechnung) wird in 07-Abklaerungen.md gewählt.
+- Zahlungsanbieter (für A5 und die Abo-Abrechnung) wird in 05-Abklaerungen.md gewählt.
 - Kennzahlen über alle Kunden (Auswertungen) sind laut Grobkonzept "später".
