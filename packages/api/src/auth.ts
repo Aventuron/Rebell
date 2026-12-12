@@ -6,7 +6,7 @@ import { APIError } from "better-auth/api";
 import type { Post } from "./post.js";
 
 /**
- * Anmeldung mit Better Auth (Abklärung Sprint 1, feinkonzept/01-Technologie-Stack.md):
+ * Anmeldung mit Better Auth (feinkonzept/01-Technologie-Stack.md):
  * Better Auth übernimmt nur die Identität (Passwort, Zwei-Faktor, Sitzungen, OAuth 2.1 für MCP).
  * Rollen pro Unternehmen und API-Schlüssel bleiben in der eigenen Datenbank unter Row-Level Security.
  * Konten entstehen nur für eingeladene Benutzer (E-Mail muss in rebell.benutzer stehen).
