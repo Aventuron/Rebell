@@ -65,12 +65,29 @@ describe("F5 MCP-Server", () => {
     expect(meta.authorization_servers[0]).toContain("/v1/auth");
   });
 
+  it("Sprint 5: unternehmen_aendern und Profil gehen über dieselben Rechte wie die API (ein Schlüssel ist kein Inhaber und keine Person)", async () => {
+    const c = await verbinden(ENTWURF);
+    const r = await c.callTool({ name: "unternehmen_aendern", arguments: { unternehmenId: u1, ort: "Bern", idempotenzSchluessel: "mcp-s5-0001" } });
+    expect(r.isError).toBe(true);
+    expect(inhalt(r)).toContain("keine_berechtigung");
+    const fremd = await c.callTool({ name: "unternehmen_aendern", arguments: { unternehmenId: u2, ort: "Bern", idempotenzSchluessel: "mcp-s5-0002" } });
+    expect(fremd.isError).toBe(true);
+    const leer = await c.callTool({ name: "unternehmen_aendern", arguments: { unternehmenId: u1, idempotenzSchluessel: "mcp-s5-0003" } });
+    expect(inhalt(leer)).toContain("ungueltige_eingabe");
+    const p = await c.callTool({ name: "profil_abrufen", arguments: {} });
+    expect(p.isError).toBe(true);
+    expect(inhalt(p)).toContain("keine_berechtigung");
+    const liste = JSON.parse(inhalt(await c.callTool({ name: "unternehmen_auflisten", arguments: {} })));
+    expect(liste[0].ort).toBeNull();
+    await c.close();
+  });
+
   it("bietet die Werkzeuge an", async () => {
     const c = await verbinden(ENTWURF);
     const { tools } = await c.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
       "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
-      "konto_abfragen", "kostenstelle_anlegen", "kostenstellen_auflisten", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_auflisten",
+      "konto_abfragen", "kostenstelle_anlegen", "kostenstellen_auflisten", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
       "zahlungsbedingung_anlegen", "zahlungsbedingungen_auflisten",
     ]);
     await c.close();

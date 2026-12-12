@@ -70,6 +70,8 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `passwort-neu.md` | Neues Passwort setzen |
 | `einrichten.md` | Unternehmen einrichten |
 | `unternehmen-waehlen.md` | Unternehmen wählen |
+| `profil.md` | Profil (Vorname, Name, E-Mail-Adresse) |
+| `profil-email-bestaetigen.md` | Neue E-Mail-Adresse bestätigen |
 | `sicherheit.md` | Sicherheit (Zwei-Faktor-Anmeldung) |
 | `journal.md` | Journal |
 | `buchung-erfassen.md` | Buchung erfassen |

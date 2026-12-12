@@ -27,6 +27,14 @@ export interface Unternehmen {
 }
 
 /** Rechtsformen zur Auswahl; «Andere» behandelt Rebell wie eine GmbH */
+export interface Profil {
+  vorname: string;
+  name: string;
+  email: string;
+  /** neue Adresse, die noch auf die Bestätigung wartet */
+  emailNeu: string | null;
+}
+
 export const RECHTSFORMEN = [
   { wert: "einzelfirma", name: "Einzelfirma" },
   { wert: "gmbh", name: "GmbH" },
@@ -269,8 +277,15 @@ export const api = {
   // Favoriten im Menu, pro Benutzer (Sprint 4)
   favoriten: () => aufruf<string[]>("GET", "/v1/favoriten"),
   favoritSetzen: (punkt: string, an: boolean) => aufruf<string[]>(an ? "PUT" : "DELETE", `/v1/favoriten/${encodeURIComponent(punkt)}`),
-  unternehmenAendern: (uid: string, b: { name?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: string }) =>
-    aufruf<Unternehmen>("PATCH", u(uid), b, true),
+  unternehmenAendern: (
+    uid: string,
+    b: { name?: string; rechtsform?: string; strasse?: string; strasseNr?: string; plz?: string; ort?: string; land?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: string },
+  ) => aufruf<Unternehmen>("PATCH", u(uid), b, true),
+  // Profil der angemeldeten Person (Sprint 5)
+  profil: () => aufruf<Profil>("GET", "/v1/profil"),
+  profilAendern: (b: { vorname: string; name: string }) => aufruf<Profil>("PUT", "/v1/profil", b),
+  emailAendern: (b: { email: string; passwort: string }) => aufruf<{ status: string; email: string }>("POST", "/v1/profil/email", b),
+  emailWechselBestaetigen: (token: string) => aufruf<{ status: string; email: string }>("POST", "/v1/profil/email/bestaetigen", { token }),
   konten: (uid: string) => aufruf<Konto[]>("GET", `${u(uid)}/konten`),
   kostenstellen: (uid: string) => aufruf<Kostenstelle[]>("GET", `${u(uid)}/kostenstellen`),
   journal: (uid: string, f: { status?: Status; nach?: string } = {}) => {

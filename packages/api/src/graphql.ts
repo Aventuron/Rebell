@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import mercurius from "mercurius";
 import { FachFehler } from "@rebell/domain";
-import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, kostenstellenListe, partnerListe, zahlungsbedingungenListe, protokollBuchung, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
+import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, kostenstellenListe, partnerListe, zahlungsbedingungenListe, protokollBuchung, profilLesen, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
 
 /**
  * GraphQL, nur lesend (F5): dieselben Rechte wie REST und MCP, weil jede Abfrage im Kontext
@@ -24,7 +24,13 @@ const schema = /* GraphQL */ `
   enum Status { entwurf gebucht storniert }
   enum Seite { S H }
 
-  type Unternehmen { id: ID! name: String! rechtsform: String mwstMethode: String! waehrung: String! }
+  type Unternehmen {
+    id: ID! name: String! rechtsform: String
+    strasse: String strasseNr: String plz: String ort: String "ISO 3166-1, zweistellig" land: String
+    uid: String mwstNummer: String mwstMethode: String! waehrung: String!
+  }
+  "Profil des angemeldeten Benutzers"
+  type Profil { vorname: String! name: String! email: String! "neue Adresse, die auf die Bestätigung wartet" emailNeu: String }
   type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String kostenstellePflicht: Boolean! mwstPflicht: Boolean! }
   type Kostenstelle { id: ID! nummer: String! bezeichnung: String! aktiv: Boolean! }
   type Geschaeftspartner {
@@ -69,6 +75,8 @@ const schema = /* GraphQL */ `
   type Query {
     "Unternehmen, für die der Zugang eine Rolle hat"
     unternehmen: [Unternehmen!]!
+    "Vorname, Name und E-Mail-Adresse des angemeldeten Benutzers (nicht für API-Schlüssel)"
+    profil: Profil!
     konten(unternehmenId: ID!): [Konto!]!
     saldo(unternehmenId: ID!, kontonummer: String!, bis: Datum): Saldo!
     buchungen(unternehmenId: ID!, status: Status, von: Datum, bis: Datum, nach: ID, anzahl: Int): Buchungsseite!
@@ -108,10 +116,11 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
       Query: {
         unternehmen: (_: unknown, __: unknown, { req }: Ctx) =>
           ausfuehren(req, async (trx) =>
-            (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "mwst_methode", "waehrung"]).orderBy("name").execute()).map(
-              (u) => ({ ...u, mwstMethode: u.mwst_methode }),
+            (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "strasse", "strasse_nr", "plz", "ort", "land", "uid", "mwst_nummer", "mwst_methode", "waehrung"]).orderBy("name").execute()).map(
+              (u) => ({ ...u, strasseNr: u.strasse_nr, mwstNummer: u.mwst_nummer, mwstMethode: u.mwst_methode }),
             ),
           ),
+        profil: (_: unknown, __: unknown, { req }: Ctx) => ausfuehren(req, (trx, k) => profilLesen(trx, k)),
         konten: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) =>
           ausfuehren(req, async (trx, k) =>
             (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung), kostenstellePflicht: kt.kostenstelle_pflicht, mwstPflicht: kt.mwst_pflicht })),

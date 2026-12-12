@@ -41,6 +41,8 @@ export const FEHLER = {
   zwei_faktor_noetig: { status: 403, titel: "Diese Seite verlangt Zwei-Faktor: bitte unter «Sicherheit» einschalten" },
   nicht_eingerichtet: { status: 409, titel: "Das Unternehmen ist noch nicht eingerichtet (Rechtsform und Kontenplan wählen)" },
   bereits_eingerichtet: { status: 409, titel: "Das Unternehmen ist bereits eingerichtet" },
+  email_vergeben: { status: 409, titel: "Diese E-Mail-Adresse ist bei Rebell bereits vergeben" },
+  passwort_falsch: { status: 403, titel: "Das Passwort stimmt nicht" },
   link_ungueltig: { status: 410, titel: "Der Link ist ungültig, abgelaufen oder wurde schon verwendet" },
   zu_viele_anfragen: { status: 429, titel: "Zu viele Anfragen; bitte später nochmals versuchen" },
   post_fehler: { status: 503, titel: "Der E-Mail-Versand ist nicht erreichbar; bitte später nochmals versuchen" },

@@ -2,7 +2,7 @@
 art: baustein
 kennung: rahmen
 titel: Kopfzeile und Menus
-stand: Sprint 4
+stand: Sprint 5
 ---
 
 # Kopfzeile und Menus
@@ -49,7 +49,7 @@ Einstellungen, die für alle deine Unternehmen gelten. Du siehst diesen Punkt nu
 
 **Dein Name** (Auswahl)
 
-Unter deinem Namen findest du «Sicherheit» (Zwei-Faktor-Anmeldung) und «Abmelden».
+Unter deinem Namen findest du «Profil» (Vorname, Name, E-Mail-Adresse), «Sicherheit» (Zwei-Faktor-Anmeldung) und «Abmelden».
 
 ## rahmen.abmelden
 

@@ -10,7 +10,7 @@ export function Rahmen() {
   const sitzung = useQuery({ queryKey: ["sitzung"], queryFn: api.sitzung });
   // Registrieren und der Link aus der Bestätigungsmail brauchen keine Anmeldung (F11)
   const pfad = useLocation({ select: (l) => l.pathname });
-  if (pfad === "/registrieren" || pfad.startsWith("/registrieren/") || pfad === "/passwort-vergessen" || pfad === "/passwort-neu") return <Outlet />;
+  if (pfad === "/registrieren" || pfad.startsWith("/registrieren/") || pfad === "/passwort-vergessen" || pfad === "/passwort-neu" || pfad === "/profil/email-bestaetigen") return <Outlet />;
   if (sitzung.isPending) return <p className="hinweis">Laden …</p>;
   if (sitzung.isError) return <p className="fehler">{sitzung.error.message}</p>;
   if (!sitzung.data) return <Anmelden />;
@@ -22,7 +22,7 @@ function Angemeldet({ name, pfad }: { name: string; pfad: string }) {
   // nur «Sicherheit» bleibt erreichbar.
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const { u } = useParams({ strict: false }) as { u?: string };
-  const neu = pfad === "/sicherheit" ? undefined : unternehmen.data?.find((x) => x.eingerichtet === false);
+  const neu = pfad === "/sicherheit" || pfad === "/profil" ? undefined : unternehmen.data?.find((x) => x.eingerichtet === false);
   return (
     <>
       <Kopf name={name} />

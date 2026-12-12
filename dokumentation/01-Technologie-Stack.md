@@ -34,7 +34,7 @@ Die genauen Versionen stehen in den `package.json`-Dateien, im `Dockerfile` und 
 | Anmeldung | Better Auth 1.7: Passwort (mindestens 12 Zeichen), Zwei-Faktor mit TOTP, Sitzungen, «Passwort vergessen», OAuth 2.1 für MCP. Konten nur für eingeladene oder genehmigte Benutzer. Rollen und API-Schlüssel pro Mandant liegen in der eigenen Datenbank unter Row-Level Security. | MIT |
 | MCP-Server | Offizielles MCP TypeScript SDK, Streamable HTTP, im selben Dienst wie die API | MIT |
 | Modell-Gateway | Eigenes Paket mit Anthropic SDK, einzige Stelle für KI-Aufrufe; protokolliert Modell, Tokens und Kosten, hält ein Monatslimit ein | MIT |
-| E-Mail | nodemailer über SMTP (Brevo): Registrierung, Passwort vergessen, Alarme | MIT-0 |
+| E-Mail | nodemailer über SMTP (Brevo): Registrierung, Passwort vergessen, Wechsel der E-Mail-Adresse, Alarme | MIT-0 |
 | PDF erzeugen | pdfkit (Berichte) | MIT |
 | Berichte exportieren | CSV und PDF | – |
 | Belegarchiv | S3-Schnittstelle (AWS SDK v3) auf Hetzner Object Storage mit Objektsperre, SHA-256 pro Beleg, Hash-Kette mit Ed25519-Siegel | Apache 2.0 |

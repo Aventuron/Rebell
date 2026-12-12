@@ -102,7 +102,7 @@ Sämtliche E-Mails gehen per SMTP über Brevo (`smtp-relay.brevo.com`, Port 587,
 
 | Absender | Was |
 | --- | --- |
-| `api-test` (nodemailer) | Registrierung (Bestätigung der E-Mail-Adresse, Genehmigung), «Passwort vergessen» |
+| `api-test` (nodemailer) | Registrierung (Bestätigung der E-Mail-Adresse, Genehmigung), «Passwort vergessen», Wechsel der E-Mail-Adresse im Profil (Bestätigung, Hinweise) |
 | `alertmanager` | Alarme des Monitorings an den Betrieb (Reto) |
 
 Beide nutzen dasselbe SMTP-Konto. Die Absenderadressen liegen unter `alpaca-consulting.ch` und sind bei Brevo freigegeben. Brevo nimmt Einlieferungen für dieses Konto nur von der Adresse des Servers an (IP-Sperre). Ohne hinterlegte SMTP-Werte ist die Registrierung ausgeschaltet, und der Alertmanager läuft ohne Versand.
