@@ -1,6 +1,6 @@
 # Sprint 6: Sofortige Versiegelung
 
-Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · Abnahme durch Reto offen
+Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · von Reto abgenommen am 12.12.2026
 
 | | |
 | --- | --- |
@@ -41,7 +41,7 @@ Festlegungen von Claude, von Reto am 12.12.2026 mit dem Vorschlag bestätigt («
 4. Vorgänge am Archiv eines Mandanten laufen nacheinander und dauern je einen Schreibvorgang im Speicher länger.
 5. Der Listenabruf der Belege bleibt kein Glied der Kette.
 
-Festlegungen von Claude beim Bauen (Reto noch vorzulegen):
+Festlegungen von Claude beim Bauen (Reto am 12.12.2026 mit der Checkliste vorgelegt, mit der Abnahme «mergen» ohne Einwand übernommen):
 
 1. Scheitert das Nachtragen beim Start (z. B. Speicher nicht erreichbar), startet die API trotzdem; die Nachtprüfung meldet dann «Glied ohne Siegel».
 2. Zusätzlicher Alarm `VersiegelungNichtBereit`, wenn die API nicht erreichbar ist oder Schlüssel bzw. Speicher fehlen.
@@ -97,10 +97,12 @@ Testumgebung 12.12.2026 (Commit 24cf15e, echter Bucket `rebell-belege-test`): 4 
 
 ## Checkliste vor Abschluss
 
-- [ ] Technologie-Stack: unverändert (siehe oben)
-- [ ] `dokumentation/`: `01-Technologie-Stack.md` (Zeile Belegarchiv), `02-Infrastruktur.md` (Netze, Timer, Alarme zum Belegarchiv, Bucket), `03-Datenmodell.md` (`archiv_anker`, sofortige Versiegelung), `05-API-und-MCP.md` (Abschnitt «Belegarchiv: sofortige Versiegelung»). `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md`: geprüft, keine Änderung nötig.
-- [ ] `docs/`: `docs/kunden/erste-schritte.md`, `docs/support/wissensbasis.md` (Fehlercode, zwei Einträge), `docs/InApp/hauptbuchbelege.md`
-- [ ] `sprints/`: dieses Dokument
+Reto am 12.12.2026 vorgelegt; Abnahme und Auftrag zum Merge mit «mergen».
+
+- [x] Technologie-Stack: unverändert (siehe oben)
+- [x] `dokumentation/`: `01-Technologie-Stack.md` (Zeile Belegarchiv), `02-Infrastruktur.md` (Netze, Timer, Alarme zum Belegarchiv, Bucket), `03-Datenmodell.md` (`archiv_anker`, sofortige Versiegelung), `05-API-und-MCP.md` (Abschnitt «Belegarchiv: sofortige Versiegelung»). `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md`: geprüft, keine Änderung nötig.
+- [x] `docs/`: `docs/kunden/erste-schritte.md`, `docs/support/wissensbasis.md` (Fehlercode, zwei Einträge), `docs/InApp/hauptbuchbelege.md`
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
