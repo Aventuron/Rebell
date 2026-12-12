@@ -223,6 +223,10 @@ test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async (
   await page.getByRole("button", { name: "Archiv prüfen" }).click();
   await expect(page.getByRole("status")).toContainText("Archiv unverändert");
   await expect(page.getByRole("status")).toContainText("1 Belege mit ihrem Prüfwert verglichen");
+  // Sprint 6: jedes Glied ist sofort versiegelt und wird mit dem gesperrten Speicher verglichen
+  await expect(page.getByRole("status")).toContainText(/[1-9]\d* versiegelte Glieder mit dem gesperrten Speicher verglichen, letztes Siegel vom/);
+  await expect(page.getByText("jeder Eintrag wird sofort versiegelt")).toBeVisible();
+  if (process.env.E2E_BILDER) await page.screenshot({ path: `${process.env.E2E_BILDER}/sprint-06-archiv-pruefen.png`, fullPage: true });
 });
 
 test("K8: Banana-Export wählen, Rückfrage entscheiden, Geschäftsjahr eröffnen, übernehmen; Abstimmung ohne Differenz", async () => {

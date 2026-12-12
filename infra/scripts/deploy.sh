@@ -26,7 +26,10 @@ docker compose up -d --remove-orphans
 echo "== Warten auf die Datenbanken"
 for svc in pg-test pg-beta; do
   for _ in $(seq 1 30); do
-    [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$svc")")" = healthy ] && break
+    [ "$(docker inspect -f '{{.State.Health.Status}}' "$(echo "== Prometheus-Konfiguration neu laden (Abrufziele und Alarmregeln; SIGHUP, ohne Unterbruch)"
+docker compose kill -s HUP prometheus
+
+docker compose ps -q "$svc")")" = healthy ] && break
     sleep 2
   done
 done
@@ -42,5 +45,8 @@ docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 
 echo "== Alertmanager-Konfiguration neu laden (Datei kann sich geaendert haben, Container nicht)"
 curl -fsS -X POST http://127.0.0.1:9093/-/reload
+
+echo "== Prometheus-Konfiguration neu laden (Abrufziele und Alarmregeln; SIGHUP, ohne Unterbruch)"
+docker compose kill -s HUP prometheus
 
 docker compose ps

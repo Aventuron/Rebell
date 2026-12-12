@@ -1,4 +1,4 @@
-import { speicherAusUmgebung } from "./speicher.js";
+import { speicherAusUmgebung, versieglerAusUmgebung } from "./speicher.js";
 import pg from "pg";
 import { Rebell } from "@rebell/db";
 import { bauen } from "./app.js";
@@ -22,13 +22,15 @@ const url = pflicht("DATABASE_URL");
 const basisUrl = pflicht("BASIS_URL");
 const geheimnis = pflicht("AUTH_SECRET");
 
-const rebell = new Rebell(new pg.Pool({ connectionString: url, max: 20 }));
 const pool = authPool(url);
 const post = postAusUmgebung();
 if (!post) console.warn("Kein E-Mail-Versand (SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_ABSENDER): Registrierung und «Passwort vergessen» sind nicht verfügbar");
 const auth = authErstellen({ pool, basisUrl, geheimnis, ...(post ? { post } : {}) });
 const speicher = speicherAusUmgebung();
 if (!speicher) console.warn("Kein Belegspeicher (ARCHIV_S3_BUCKET oder ARCHIV_ORDNER): Beleg-Endpunkte antworten mit 503");
+const versiegler = versieglerAusUmgebung(speicher);
+if (speicher && !versiegler) console.warn("Kein Siegelschlüssel (ARCHIV_SIEGEL_SCHLUESSEL): Beleg-Endpunkte antworten mit 503 (versiegelung_fehler)");
+const rebell = new Rebell(new pg.Pool({ connectionString: url, max: 20 }), versiegler);
 const sperreTage = process.env.ARCHIV_SPERRE_TAGE ? Number(process.env.ARCHIV_SPERRE_TAGE) : undefined;
 const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), logger: true, ...(speicher ? { speicher } : {}), ...(sperreTage ? { archivSperreTage: sperreTage } : {}), ...(post ? { post } : {}) });
 await mcpAnbinden(app, { basisUrl, auth, pool });

@@ -66,7 +66,7 @@ Absicherung des Servers (`infra/scripts/bootstrap-server.sh`):
 | `node-exporter`, `cadvisor` | Kennzahlen von Server und Containern | Nein |
 | `pg-exporter-test`, `pg-exporter-beta` | Kennzahlen der beiden Datenbanken | Nein |
 
-Netze: `edge` (Caddy, öffentlich), `test` und `beta` (abgeschottet, ohne Verbindung nach aussen), `monitoring` (intern) und `ausgang`. Über `ausgang` erreicht `api-test` die externen Dienste (Object Storage, E-Mail); Ports sind dort keine veröffentlicht.
+Netze: `edge` (Caddy, öffentlich), `test` und `beta` (abgeschottet, ohne Verbindung nach aussen), `monitoring` (intern) und `ausgang`. Über `ausgang` erreicht `api-test` die externen Dienste (Object Storage, E-Mail); Ports sind dort keine veröffentlicht. `api-test` hängt zusätzlich am Netz `monitoring`: Prometheus liest dort die Kennzahlen zur Versiegelung des Belegarchivs (`/kennzahlen`, von aussen nicht erreichbar).
 
 ### Zeitgesteuerte Aufgaben (systemd-Timer)
 
@@ -77,7 +77,20 @@ Alle Zeiten in Zürcher Zeit.
 | Vollsicherung der Datenbank | Sonntag 02:00 | test, beta |
 | Differenzsicherung der Datenbank | Montag bis Samstag 02:00 | test, beta |
 | Wiederherstellungstest | Sonntag 05:00 | test, beta |
-| Versiegelung des Belegarchivs | täglich 00:15 | test |
+| Nachtprüfung des Belegarchivs (alle Mandanten: Kette, Siegel, Vergleich mit dem gesperrten Speicher) | täglich 00:15 | test |
+
+### Alarme zum Belegarchiv
+
+Jedes Glied der Prüfwert-Kette wird beim Eintrag sofort versiegelt (signiert und im Bucket mit Objektsperre abgelegt). Ein tägliches Siegel gibt es nicht mehr.
+
+| Alarm | Auslöser |
+| --- | --- |
+| `VersiegelungFehlgeschlagen` | Ein Versiegeln ist in den letzten 10 Minuten fehlgeschlagen; der Vorgang am Archiv wurde abgelehnt |
+| `VersiegelungNichtBereit` | API seit 5 Minuten nicht erreichbar, oder Siegelschlüssel bzw. Speicher nicht eingerichtet |
+| `ArchivpruefungAbweichung` | Die Nachtprüfung hat eine Abweichung zwischen Datenbank und gesperrtem Speicher gefunden |
+| `ArchivpruefungZuAlt`, `ArchivpruefungFehlt` | Seit 26 Stunden keine vollständige Nachtprüfung |
+
+Beim Start des Containers `api-test` werden nach den Migrationen Glieder nachgetragen, die noch kein Siegel haben (einmalig nötig für die Glieder aus der Zeit der täglichen Versiegelung; danach ohne Wirkung).
 
 ### Hetzner Object Storage
 
@@ -86,7 +99,7 @@ Der Object Storage liegt in Falkenstein und damit an einem anderen Standort als 
 | Bucket | Inhalt | Objektsperre |
 | --- | --- | --- |
 | `rebell-backup` | Sicherungen von pgBackRest für test und beta: fortlaufend jedes WAL-Segment (spätestens nach 60 Sekunden), dazu Voll- und Differenzsicherungen. Verschlüsselt mit einem eigenen Passwort je Umgebung. Aufbewahrung 4 Vollsicherungen. | 14 Tage |
-| `rebell-belege-test` | Belege der Testumgebung, vom Belegarchiv geschrieben | 365 Tage (Testwert) |
+| `rebell-belege-test` | Belege der Testumgebung und die versiegelten Glieder der Prüfwert-Kette (`<Mandant>/kette/…`), vom Belegarchiv geschrieben | 365 Tage (Testwert) |
 
 Die Objektsperre verhindert, dass gesicherte Daten und Belege vor Ablauf der Frist gelöscht oder überschrieben werden, auch mit gültigem Zugang. Für die Beta-Umgebung gibt es noch keinen Beleg-Bucket.
 

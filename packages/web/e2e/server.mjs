@@ -3,13 +3,14 @@
  * echte API mit Better Auth und MCP, dazu die gebaute Oberfläche aus dist/ auf derselben Herkunft
  * (wie im Betrieb hinter Caddy). Nur Testdaten.
  */
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path, { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Rebell, geschaeftsjahrEroeffnen, kontenplanEinrichten, kontoEinstellen, kostenstelleAnlegen, schluesselHash } from "@rebell/db";
+import { Rebell, Versiegler, geschaeftsjahrEroeffnen, kontenplanEinrichten, kontoEinstellen, kostenstelleAnlegen, schluesselHash } from "@rebell/db";
 import { testDatenbank } from "@rebell/db/test";
 import { bauen, authErstellen, authPool, sitzungAus, mcpAnbinden, seitenAnbinden, DateiSpeicher, TestPost } from "@rebell/api";
 
@@ -22,7 +23,9 @@ const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
 
 const t = await testDatenbank();
 const m = (await t.admin.query("select * from rebell.mandant_eroeffnen('Reto Test', 'Muster GmbH', 'gmbh', 'Reto Test', $1)", [EMAIL])).rows[0];
-const rebell = new Rebell(t.api);
+const archiv = await mkdtemp(path.join(tmpdir(), "rebell-e2e-archiv-"));
+const belegSpeicher = new DateiSpeicher(archiv);
+const rebell = new Rebell(t.api, new Versiegler(generateKeyPairSync("ed25519").privateKey, belegSpeicher));
 await rebell.als({ typ: "benutzer", benutzerId: m.benutzer_id }, "api", async (trx, k) => {
   await trx.updateTable("rebell.unternehmen").set({ mwst_methode: "effektiv" }).where("id", "=", m.unternehmen_id).execute();
   await kontenplanEinrichten(trx, k, m.unternehmen_id, "gmbh", "schlank", "effektiv");
@@ -43,8 +46,7 @@ const pool = authPool(u.toString());
 // F11: E-Mails werden gesammelt statt versendet; die Tests lesen sie unter /_test/post
 const post = new TestPost();
 const auth = authErstellen({ pool, basisUrl: BASIS, geheimnis: "e2e-geheimnis-".repeat(4), ratenbegrenzung: false, post });
-const archiv = await mkdtemp(path.join(tmpdir(), "rebell-e2e-archiv-"));
-const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), speicher: new DateiSpeicher(archiv), post, registrierungGrenze: 1000 });
+const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), speicher: belegSpeicher, post, registrierungGrenze: 1000 });
 app.get("/_test/post", { schema: { hide: true } }, async () => post.gesendet);
 await mcpAnbinden(app, { basisUrl: BASIS, auth, pool });
 seitenAnbinden(app);

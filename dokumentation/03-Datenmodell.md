@@ -71,9 +71,12 @@ Gespeichert wird jede Buchung als Kopf mit mindestens zwei Zeilen; damit sind au
 | --- | --- | --- |
 | `beleg` | Dateiname, Dateityp (PDF, JPEG, PNG), Grösse, SHA-256, Schlüssel im Objektspeicher, gesperrt bis, Eingangskanal, Absender, Eingangszeitpunkt | Unveränderbar; Inhalt liegt im Objektspeicher mit Objektsperre |
 | `beleg_verknuepfung` | Beleg, Buchung, Aktion (verknüpfen, lösen), Zeitpunkt | Nur anfügen; der aktuelle Stand ergibt sich aus der letzten Aktion |
-| `archiv_kette` | Laufnummer pro Mandant, Art (Beleg, Zugriff, verknüpfen, lösen, Siegel), Inhalt, Prüfwert des Vorgängers, eigener Prüfwert | Unveränderbar; jeder Eingang, jeder Abruf und jede Verknüpfung ist ein Glied |
+| `archiv_kette` | Laufnummer pro Mandant, Art (Beleg, Zugriff, verknüpfen, lösen, Siegel), Inhalt, Prüfwert des Vorgängers, eigener Prüfwert | Unveränderbar; jeder Eingang, jeder Abruf und jede Verknüpfung ist ein Glied. Glieder der Art Siegel stammen aus der täglichen Versiegelung bis Sprint 6; neue entstehen nicht mehr |
 | `archiv_kopf` | Letzte Laufnummer und letzter Prüfwert pro Mandant | |
-| `siegel_schluessel` | Öffentlicher Schlüssel (Ed25519) | Unveränderbar; das Siegel wird täglich um 00:15 als Glied in die Kette eingetragen |
+| `archiv_anker` | Je Glied: Signatur (Ed25519), Kennung des Schlüssels, Ablageort im Objektspeicher, gesperrt bis, Zeitpunkt der Versiegelung, Vermerk «nachgetragen» | Unveränderbar; die Datenbank schliesst keine Transaktion ab, die ein Glied ohne Anker hinterlässt |
+| `siegel_schluessel` | Öffentlicher Schlüssel (Ed25519) | Unveränderbar |
+
+**Sofortige Versiegelung.** Die Datenbank bildet jedes Glied selbst (Trigger). Vor dem Abschluss der Transaktion signiert die API das Glied (Mandant, Nummer, Prüfwert, Zeitpunkt der Versiegelung) mit Ed25519 und legt es als Objekt `<Mandant>/kette/<Nummer>-<Prüfwert>.json` im Speicher mit Objektsperre ab; der Anker hält Signatur und Ablageort fest. Fehlt der Anker, verweigert die Datenbank den Abschluss (`versiegelung_fehler`): ohne Siegel kein Glied, kein Beleg, kein Abruf. Die Sperrfrist der Glieder ist dieselbe wie bei Belegen (10 Jahre ab Ende des Geschäftsjahres des Eintrags).
 
 ## Protokolle
 

@@ -465,7 +465,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     "archiv_pruefen",
     {
       title: "Belegarchiv prüfen",
-      description: "Rechnet die Prüfwert-Kette nach, prüft die Siegel und vergleicht jeden Beleg im Speicher mit seinem Prüfwert. Liefert ok und allfällige Befunde.",
+      description: "Rechnet die Prüfwert-Kette nach, prüft das Siegel jedes Glieds und vergleicht jedes Glied und jeden Beleg mit dem gesperrten Speicher. Liefert ok, allfällige Befunde und unter versiegelung die Zahl der versiegelten Glieder.",
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },

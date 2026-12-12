@@ -222,6 +222,8 @@ export const Beleg = {
         properties: {
           nr: { type: "integer" }, art: { type: "string" }, zeit: { type: "string" }, weg: { type: "string" }, zweck: { type: "string" },
           buchung: Uuid, pruefwert: { type: "string" },
+          versiegeltAm: { type: ["string", "null"], description: "Zeitpunkt, zu dem das Glied signiert und im gesperrten Speicher abgelegt wurde" },
+          nachgetragen: { type: "boolean", description: "true: Glied aus der Zeit vor der sofortigen Versiegelung, bei der Umstellung nachträglich versiegelt" },
           absender: { type: "object", properties: { typ: { type: "string" }, id: { type: ["string", "null"] }, name: { type: ["string", "null"] } } },
         },
       },
@@ -237,7 +239,17 @@ export const Pruefbericht = {
     glieder: { type: "integer" },
     pruefwert: { type: ["string", "null"], description: "Prüfwert des letzten Glieds (Kopf der Kette)" },
     befunde: { type: "array", items: { type: "object", properties: { nr: { type: ["integer", "null"] }, befund: { type: "string" } } } },
-    siegel: { type: "object", properties: { anzahl: { type: "integer" }, letztes: { type: ["string", "null"] }, letztesBisNr: { type: ["integer", "null"] } } },
+    siegel: { type: "object", description: "Tagessiegel aus der Zeit vor der sofortigen Versiegelung", properties: { anzahl: { type: "integer" }, letztes: { type: ["string", "null"] }, letztesBisNr: { type: ["integer", "null"] } } },
+    versiegelung: {
+      type: "object",
+      description: "Sofortige Versiegelung: jedes Glied ist signiert (Ed25519) und im Speicher mit Objektsperre abgelegt",
+      properties: {
+        glieder: { type: "integer", description: "Glieder mit Siegel" },
+        nachgetragen: { type: "integer", description: "davon bei der Umstellung nachgetragen" },
+        letzteAm: { type: ["string", "null"], description: "Zeitpunkt des jüngsten Siegels" },
+        imSpeicherGeprueft: { type: "integer", description: "Glieder, die mit dem Objekt im Speicher verglichen wurden (nur mit inhalte=true)" },
+      },
+    },
     belege: { type: "object", properties: { geprueft: { type: "integer" }, ohneInhalt: { type: "integer" } } },
   },
 } as const;

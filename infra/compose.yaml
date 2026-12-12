@@ -108,8 +108,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_ABSENDER: ${MAIL_ABSENDER_TEST:-${ALERT_FROM:-}}
-    # test ist abgeschottet (internal); fuer den Belegspeicher (S3) und die Anthropic-API braucht die App einen Ausgang
-    networks: [test, ausgang]
+    # test ist abgeschottet (internal); fuer den Belegspeicher (S3) und die Anthropic-API braucht die App einen Ausgang.
+    # monitoring: Prometheus liest /kennzahlen (Alarm bei fehlgeschlagener Versiegelung)
+    networks: [test, ausgang, monitoring]
 
   web-test:
     build: { context: .., target: web }
