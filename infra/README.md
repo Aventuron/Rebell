@@ -28,13 +28,27 @@ Interne Oberflächen öffnen: `ssh -L 3000:127.0.0.1:3000 -L 3001:127.0.0.1:3001
 
 `monitoring/prometheus/alerts.yml`: Dienst oder Datenbank nicht erreichbar, WAL-Archivierung fehlerhaft, Sicherung älter als 26 Stunden, Wiederherstellungstest älter als 8 Tage, Speicher oder Arbeitsspeicher knapp. Versand per E-Mail über Alertmanager; später zusätzlich an den Betriebs-Agenten.
 
+## Ausrollen
+
+`scripts/deploy.sh` verlangt ein Ziel:
+
+| Aufruf | Wirkung |
+| --- | --- |
+| `deploy.sh test` | Baut die Abbilder und startet die Testumgebung und die gemeinsamen Dienste (Caddy, Monitoring). Kein Dienst der Beta-Umgebung wird angefasst. |
+| `deploy.sh beta` | Startet nur die Dienste der Beta-Umgebung. Baut nichts: Beta bekommt das Abbild, das zuletzt mit `test` gebaut wurde. |
+| `deploy.sh alle` | Beides, für die Erstinstallation. Entfernt auch Container, die es in `compose.yaml` nicht mehr gibt. |
+
+- Zur Beta-Umgebung gehört jeder Dienst, dessen Name auf `-beta` endet. Neue Dienste entsprechend benennen.
+- Das PostgreSQL-Abbild `rebell/postgres:18` wird nur beim Dienst `pg-test` gebaut; `pg-beta` nutzt dasselbe Etikett ohne eigenen Build. Ändert sich das Abbild, läuft `pg-beta` bis zum nächsten `deploy.sh beta` mit dem bisherigen weiter.
+- Gebaut wird ohne Herkunftsbescheinigung (`BUILDX_NO_DEFAULT_ATTESTATIONS=1`), damit ein unverändertes Abbild seine Kennung behält und Compose den Container nicht neu erstellt.
+
 ## Ablauf Einrichtung
 
 1. Server in der Console bestellen (Reto), SSH-Schlüssel `claude-rebell` hinterlegen.
 2. Repository nach `/opt/rebell` klonen, `sudo infra/scripts/bootstrap-server.sh rebell`.
 3. age-Schlüssel auf dem Server erzeugen (`age-keygen -o ~/.config/sops/age/keys.txt`), öffentlichen Teil in `.sops.yaml` eintragen; privaten Teil zusätzlich bei Reto ablegen (sonst sind die Geheimnisse bei Verlust des Servers weg).
 4. `secrets/hetzner.env.sops` aus der Vorlage erstellen.
-5. `infra/scripts/deploy.sh`.
+5. `infra/scripts/deploy.sh alle` (Erstinstallation; danach je Umgebung, siehe «Ausrollen»).
 6. Timer einschalten:
    ```
    sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload

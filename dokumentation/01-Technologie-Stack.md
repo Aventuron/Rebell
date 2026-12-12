@@ -59,6 +59,6 @@ Die genauen Versionen stehen in den `package.json`-Dateien, im `Dockerfile` und 
 | Server | Ein Hetzner-Server (Helsinki), Docker Compose, Umgebung «test» läuft, Datenbank für «beta» steht bereit | Apache 2.0 |
 | Webserver | Caddy, HTTPS automatisch, öffentlich offen nur 80 und 443 | Apache 2.0 |
 | Sicherung | pgBackRest verschlüsselt auf Hetzner Object Storage, täglich um 02:00 (sonntags voll, sonst differenziell), Wiederherstellungstest jeden Sonntag um 05:00, gesteuert über systemd-Timer | MIT |
-| Ausrollen | Skript `infra/scripts/deploy.sh` auf dem Server, baut die Container aus dem Repository | – |
+| Ausrollen | Skript `infra/scripts/deploy.sh` auf dem Server (Ziel `test`, `beta` oder `alle`), baut die Container aus dem Repository | – |
 | Monitoring | Prometheus, Alertmanager (Alarme per E-Mail), Grafana, Uptime Kuma, node-exporter, cAdvisor, postgres-exporter; alles nur per SSH-Tunnel erreichbar | Apache 2.0, AGPL (Grafana, nur intern und unverändert), MIT |
 | Geheimnisse | SOPS mit age, verschlüsselt im Repository | MPL 2.0, BSD |

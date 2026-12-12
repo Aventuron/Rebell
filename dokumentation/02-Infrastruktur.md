@@ -136,7 +136,7 @@ Bei Anthropic besteht der Workspace «Rebell» mit einem Ausgabenlimit; der Schl
 | GitHub Actions | Prüfung bei jedem Pull Request und auf `main`: Bauen, Tests, Oberflächentests, Infrastruktur prüfen, Stückliste (SBOM), Lizenzprüfung |
 | Dependabot | Wöchentliche Updates für npm-Bibliotheken, GitHub Actions und Docker-Images |
 
-Der Server holt den Code mit einem Deploy-Schlüssel, der nur lesen darf. Ausgerollt wird von Hand mit `infra/scripts/deploy.sh` auf dem Server; GitHub hat keinen Zugang zum Server.
+Der Server holt den Code mit einem Deploy-Schlüssel, der nur lesen darf. Ausgerollt wird von Hand mit `infra/scripts/deploy.sh` auf dem Server; GitHub hat keinen Zugang zum Server. Das Skript verlangt ein Ziel: `test` (Testumgebung und gemeinsame Dienste wie Caddy und Monitoring), `beta` (nur die Dienste der Beta-Umgebung, Name endet auf `-beta`) oder `alle` (Erstinstallation). Ein Ausrollen auf Test fasst die Beta-Datenbank nicht an. Das PostgreSQL-Abbild wird nur einmal gebaut (beim Dienst `pg-test`); Beta übernimmt es beim Ausrollen auf Beta.
 
 ### Container-Register und Paketquellen
 
