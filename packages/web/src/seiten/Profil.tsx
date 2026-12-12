@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api.js";
+import { ANSICHTEN, ANSICHT_TITEL, DICHTEN, DICHTE_TITEL, type Ansicht, type Dichte } from "../darstellung.js";
+import { useDarstellung } from "./Darstellung.js";
 
 /**
  * Profil der angemeldeten Person (Sprint 5): Vorname, Name und E-Mail-Adresse aus der Registrierung.
@@ -73,6 +75,8 @@ export function Profil() {
           {fehler}
         </p>
       </form>
+
+      <DarstellungWahl />
 
       <h2>E-Mail-Adresse</h2>
       <form onSubmit={emailAendern} className="formular">
@@ -153,5 +157,42 @@ export function EmailWechselBestaetigen() {
         <a href="/">Zu Rebell</a>
       </p>
     </main>
+  );
+}
+
+/** Ansicht und Dichte der Oberfläche (Sprint 8): wirkt sofort und gilt für diese Person auf jedem Gerät */
+function DarstellungWahl() {
+  const { darstellung, waehlen, fehler } = useDarstellung();
+  return (
+    <>
+      <h2>Darstellung</h2>
+      <div className="formular">
+        <div className="paar">
+          <label>
+            Ansicht{" "}
+            <select value={darstellung.ansicht} onChange={(e) => waehlen({ ansicht: e.target.value as Ansicht })}>
+              {ANSICHTEN.map((a) => (
+                <option key={a} value={a}>
+                  {ANSICHT_TITEL[a]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Dichte{" "}
+            <select value={darstellung.dichte} onChange={(e) => waehlen({ dichte: e.target.value as Dichte })}>
+              {DICHTEN.map((d) => (
+                <option key={d} value={d}>
+                  {DICHTE_TITEL[d]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="fehler" role="alert">
+          {fehler ? "Die Darstellung liess sich nicht speichern." : ""}
+        </p>
+      </div>
+    </>
   );
 }

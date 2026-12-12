@@ -52,7 +52,7 @@ export function BuchungSeite() {
       <BelegeZurBuchung u={u} buchungId={x.id} />
 
       <h2>Änderungsprotokoll</h2>
-      <table className="raster" aria-label="Änderungsprotokoll">
+      <div className="tabellenbereich"><table className="raster" aria-label="Änderungsprotokoll">
         <thead>
           <tr>
             <th>Zeitpunkt</th>
@@ -73,7 +73,7 @@ export function BuchungSeite() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }
@@ -89,7 +89,7 @@ function Ansicht({ x, konten }: { x: Buchung; konten: Konten }) {
         <dt>Text</dt>
         <dd>{x.text}</dd>
       </dl>
-      <table className="raster" aria-label="Zeilen">
+      <div className="tabellenbereich"><table className="raster" aria-label="Zeilen">
         <thead>
           <tr>
             <th>Konto</th>
@@ -110,7 +110,7 @@ function Ansicht({ x, konten }: { x: Buchung; konten: Konten }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }
@@ -222,7 +222,7 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
           Text <input value={text} onChange={(e) => (setGeaendert(true), setText(e.target.value))} maxLength={500} />
         </label>
       </div>
-      <table className="raster" aria-label="Zeilen">
+      <div className="tabellenbereich"><table className="raster" aria-label="Zeilen">
         <thead>
           <tr>
             <th>Konto</th>
@@ -272,7 +272,7 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
             <td colSpan={3}>{sollSumme === habenSumme ? "ausgeglichen" : <span className="fehler">Soll und Haben sind nicht gleich</span>}</td>
           </tr>
         </tfoot>
-      </table>
+      </table></div>
       <KontoListe konten={konten.liste} />
       <KostenstellenListe liste={kst.liste} />
       <div className="aktionen">

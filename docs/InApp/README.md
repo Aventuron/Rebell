@@ -61,7 +61,7 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 
 | Datei | Seite oder Baustein |
 | --- | --- |
-| `rahmen.md` | Baustein: Kopfzeile, Unternehmens-Menu, Favoriten, Kunden-Menu |
+| `rahmen.md` | Baustein: Kopfzeile, Unternehmens-Menu, Favoriten, Kunden-Menu, Ansicht und Dichte, Kurzbefehle |
 | `erfassung.md` | Baustein: Erfassungszeile für Buchungen |
 | `anmelden.md` | Anmelden |
 | `registrieren.md` | Registrieren |
@@ -70,7 +70,7 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `passwort-neu.md` | Neues Passwort setzen |
 | `einrichten.md` | Unternehmen einrichten |
 | `unternehmen-waehlen.md` | Unternehmen wählen |
-| `profil.md` | Profil (Vorname, Name, E-Mail-Adresse) |
+| `profil.md` | Profil (Vorname, Name, E-Mail-Adresse, Ansicht und Dichte) |
 | `profil-email-bestaetigen.md` | Neue E-Mail-Adresse bestätigen |
 | `sicherheit.md` | Sicherheit (Zwei-Faktor-Anmeldung) |
 | `journal.md` | Journal |
@@ -85,4 +85,4 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `datenuebernahme.md` | Datenübernahme aus Banana |
 | `super-admin.md` | Super-Admin (nur Betreiber) |
 
-Noch ohne Hilfe, weil erst Platzhalter: Home, Debitoren-, Kreditoren- und Bankbuchhaltung, Mehrwertsteuer, Jahresrechnung, Debitoren-, Kreditoren- und Bankbelege, Abo, Zahlungsmethoden.
+Noch ohne Hilfe, weil erst Platzhalter: Home, Kundenrechnungen, Lieferantenrechnungen, Bank & Kasse, Mehrwertsteuer, Jahresrechnung, Debitoren-, Kreditoren- und Bankbelege, Abo, Zahlungsmethoden.

@@ -254,9 +254,9 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
   await expect(links.getByRole("link").first()).toHaveText("Home");
   const erwartet: Record<string, string[]> = {
     Hauptbuch: ["Journal", "Buchung erfassen"],
-    Debitorenbuchhaltung: ["Buchung erfassen", "Offene Posten", "Mahnlauf"],
-    Kreditorenbuchhaltung: ["Buchung erfassen", "Offene Posten"],
-    Bankbuchhaltung: ["Bankbelege erfassen"],
+    Kundenrechnungen: ["Buchung erfassen", "Offene Posten", "Mahnlauf"],
+    Lieferantenrechnungen: ["Buchung erfassen", "Offene Posten"],
+    "Bank & Kasse": ["Bankbelege erfassen"],
     Mehrwertsteuer: ["MwSt. Abrechnung", "Vergangene MwSt. Abrechnungen", "MwSt. Umsatzabstimmung"],
     Berichtswesen: ["Bilanz", "Erfolgsrechnung", "Saldenliste", "Jahresrechnung"],
     Dokumentenarchiv: ["Hauptbuchbelege", "Debitorenbelege", "Kreditorenbelege", "Bankbelege"],
@@ -276,11 +276,11 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
   await links.locator("summary", { hasText: "Berichtswesen" }).click();
   await links.getByRole("button", { name: "Favorit: Bilanz" }).click();
   await expect(favoriten.getByRole("link")).toHaveText(["Bilanz"]);
-  await links.locator("summary", { hasText: "Kreditorenbuchhaltung" }).click();
-  await links.getByRole("button", { name: "Favorit: Offene Posten (Kreditorenbuchhaltung)" }).click();
-  await expect(favoriten.getByRole("link")).toHaveText(["Offene Posten (Kreditorenbuchhaltung)", "Bilanz"]);
+  await links.locator("summary", { hasText: "Lieferantenrechnungen" }).click();
+  await links.getByRole("button", { name: "Favorit: Offene Posten (Lieferantenrechnungen)" }).click();
+  await expect(favoriten.getByRole("link")).toHaveText(["Offene Posten (Lieferantenrechnungen)", "Bilanz"]);
   await page.reload();
-  await expect(links.locator('ul[aria-label="Favoriten"] a')).toHaveText(["Offene Posten (Kreditorenbuchhaltung)", "Bilanz"]);
+  await expect(links.locator('ul[aria-label="Favoriten"] a')).toHaveText(["Offene Posten (Lieferantenrechnungen)", "Bilanz"]);
   await links.locator("summary", { hasText: "Favoriten" }).click();
   await favoriten.getByRole("link", { name: "Bilanz" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Bilanz" })).toBeVisible();
@@ -294,7 +294,7 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
 
   await links.getByRole("link", { name: "Home" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Muster GmbH" })).toBeVisible();
-  await menuPunkt("Debitorenbuchhaltung", "Mahnlauf");
+  await menuPunkt("Kundenrechnungen", "Mahnlauf");
   await expect(page.getByRole("heading", { level: 1, name: "Mahnlauf" })).toBeVisible();
   await expect(page.getByRole("main")).toContainText("Platzhalter");
   await menuPunkt("Hauptbuch", "Buchung erfassen");

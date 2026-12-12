@@ -30,7 +30,7 @@ const schema = /* GraphQL */ `
     uid: String mwstNummer: String mwstMethode: String! waehrung: String!
   }
   "Profil des angemeldeten Benutzers"
-  type Profil { vorname: String! name: String! email: String! "neue Adresse, die auf die Bestätigung wartet" emailNeu: String }
+  type Profil { vorname: String! name: String! email: String! "neue Adresse, die auf die Bestätigung wartet" emailNeu: String "Ansicht der Oberfläche: system, hell oder retro" ansicht: String! "Dichte der Seiten: uebersichtlich oder kompakt" dichte: String! }
   type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String kostenstellePflicht: Boolean! mwst: String! mwstCodeId: ID bebucht: Boolean! systemkonto: Boolean! }
   type Kostenstelle { id: ID! nummer: String! bezeichnung: String! aktiv: Boolean! }
   type Geschaeftspartner {

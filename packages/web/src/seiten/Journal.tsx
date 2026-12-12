@@ -37,7 +37,7 @@ export function Journal() {
         {journal.data?.weiter && <span className="hinweis">Es werden die ersten 200 Buchungen angezeigt.</span>}
       </div>
       {journal.isError && <p className="fehler">{journal.error.message}</p>}
-      <table className="raster" aria-label="Buchungen">
+      <div className="tabellenbereich"><table className="raster" aria-label="Buchungen">
         <thead>
           <tr>
             <th>Datum</th>
@@ -62,7 +62,7 @@ export function Journal() {
             </tr>
           )}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }
@@ -89,7 +89,7 @@ function JournalZeile({ u, b }: { u: string; b: Journalzeile }) {
       <td>{einfach ? soll[0]!.kontoNummer : `${soll.length} Konten`}</td>
       <td>{einfach ? haben[0]!.kontoNummer : `${haben.length} Konten`}</td>
       <td className="zahl">{betragAnzeigen(summe(soll.map((z) => z.betrag)))}</td>
-      <td>{STATUS[b.status]}</td>
+      <td><span className={`status ${b.status}`}>{STATUS[b.status]}</span></td>
       <td>
         {b.status === "entwurf" && (
           <button type="button" onClick={() => freigeben.mutate()} disabled={freigeben.isPending} aria-label={`Freigeben: ${b.text}`}>

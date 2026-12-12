@@ -69,7 +69,7 @@ function Registrierungen() {
       {liste.isError && <p className="fehler">{liste.error.message}</p>}
       {liste.data?.length === 0 && <p className="hinweis">Keine offenen Registrierungen.</p>}
       {!!liste.data?.length && (
-        <table className="raster">
+        <div className="tabellenbereich"><table className="raster">
           <thead>
             <tr>
               <th>Bestätigt am</th>
@@ -107,7 +107,7 @@ function Registrierungen() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       {ablehnen && (
         <form

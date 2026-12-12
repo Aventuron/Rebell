@@ -52,7 +52,7 @@ await mcpAnbinden(app, { basisUrl: BASIS, auth, pool });
 seitenAnbinden(app);
 
 // Oberfläche: Dateien aus dist/, sonst index.html (Routen der Oberfläche)
-const TYPEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".map": "application/json", ".svg": "image/svg+xml" };
+const TYPEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".map": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff" };
 app.setNotFoundHandler(async (req, reply) => {
   if (req.method !== "GET" || req.url.startsWith("/v1/")) return reply.status(404).send({ code: "nicht_gefunden" });
   const pfad = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");

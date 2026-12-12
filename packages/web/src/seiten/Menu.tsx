@@ -4,6 +4,8 @@ import { Link, linkOptions, useLocation, useNavigate, useParams } from "@tanstac
 import { DropdownMenu } from "radix-ui";
 import { api } from "../api.js";
 import { Erfassung } from "./Journal.js";
+import { ANSICHTEN, ANSICHT_TITEL, DICHTEN, DICHTE_TITEL, type Ansicht, type Dichte } from "../darstellung.js";
+import { useDarstellung } from "./Darstellung.js";
 
 /**
  * Menu-Führung (Sprint 4, Vorgabe Reto): links das Menu des gewählten Unternehmens, oben rechts das Menu des Kunden
@@ -12,12 +14,12 @@ import { Erfassung } from "./Journal.js";
 
 /** Seiten, die es noch nicht gibt: Schlüssel in der Adresse, Bereich und Titel */
 export const PLATZHALTER = {
-  "debitoren-buchung": ["Debitorenbuchhaltung", "Buchung erfassen"],
-  "debitoren-offene-posten": ["Debitorenbuchhaltung", "Offene Posten"],
-  "debitoren-mahnlauf": ["Debitorenbuchhaltung", "Mahnlauf"],
-  "kreditoren-buchung": ["Kreditorenbuchhaltung", "Buchung erfassen"],
-  "kreditoren-offene-posten": ["Kreditorenbuchhaltung", "Offene Posten"],
-  "bank-belege-erfassen": ["Bankbuchhaltung", "Bankbelege erfassen"],
+  "debitoren-buchung": ["Kundenrechnungen", "Buchung erfassen"],
+  "debitoren-offene-posten": ["Kundenrechnungen", "Offene Posten"],
+  "debitoren-mahnlauf": ["Kundenrechnungen", "Mahnlauf"],
+  "kreditoren-buchung": ["Lieferantenrechnungen", "Buchung erfassen"],
+  "kreditoren-offene-posten": ["Lieferantenrechnungen", "Offene Posten"],
+  "bank-belege-erfassen": ["Bank & Kasse", "Bankbelege erfassen"],
   "mwst-abrechnung": ["Mehrwertsteuer", "MwSt. Abrechnung"],
   "mwst-vergangene": ["Mehrwertsteuer", "Vergangene MwSt. Abrechnungen"],
   "mwst-umsatzabstimmung": ["Mehrwertsteuer", "MwSt. Umsatzabstimmung"],
@@ -47,9 +49,9 @@ function gruppen(u: string) {
         { id: "buchung-erfassen", titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
       ],
     },
-    { titel: "Debitorenbuchhaltung", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
-    { titel: "Kreditorenbuchhaltung", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
-    { titel: "Bankbuchhaltung", punkte: [platz(u, "bank-belege-erfassen")] },
+    { titel: "Kundenrechnungen", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
+    { titel: "Lieferantenrechnungen", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
+    { titel: "Bank & Kasse", punkte: [platz(u, "bank-belege-erfassen")] },
     { titel: "Mehrwertsteuer", punkte: [platz(u, "mwst-abrechnung"), platz(u, "mwst-vergangene"), platz(u, "mwst-umsatzabstimmung")] },
     {
       titel: "Berichtswesen",
@@ -78,7 +80,7 @@ const adresse = (ziel: { to: string; params: Record<string, string> }) => ziel.t
  * Senkrechtes Menu links: alles, was das gewählte Unternehmen betrifft. Eigener Scroll-Bereich; die Gruppen sind
  * zugeklappt, offen ist nur die Gruppe der gerade gezeigten Seite und was der Benutzer selbst aufklappt.
  */
-export function UnternehmensMenu({ u }: { u: string }) {
+export function UnternehmensMenu({ u, offen: menuOffen = false }: { u: string; offen?: boolean }) {
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const inhaber = unternehmen.data?.find((x) => x.id === u)?.inhaber === true;
   const pfad = useLocation({ select: (l) => l.pathname });
@@ -122,7 +124,7 @@ export function UnternehmensMenu({ u }: { u: string }) {
   );
   const eigene = punkte.filter((p) => gewaehlt.has(p.id));
   return (
-    <nav className="seitenmenu" aria-label="Unternehmens-Menu">
+    <nav id="unternehmens-menu" className={menuOffen ? "seitenmenu offen" : "seitenmenu"} aria-label="Unternehmens-Menu">
       <Link to="/u/$u/home" params={{ u }} className="home">
         Home
       </Link>
@@ -177,6 +179,12 @@ export function KundenMenu({ name }: { name: string }) {
     },
   });
   const kundenAdmin = unternehmen.data?.some((x) => x.inhaber) === true;
+  const { darstellung, waehlen } = useDarstellung();
+  const punkt = (
+    <span className="punkt" aria-hidden="true">
+      <DropdownMenu.ItemIndicator>●</DropdownMenu.ItemIndicator>
+    </span>
+  );
   return (
     <nav className="kundenmenu" aria-label="Kunden-Menu">
       {admin.data?.superAdmin && <Link to="/admin">Super-Admin</Link>}
@@ -206,6 +214,26 @@ export function KundenMenu({ name }: { name: string }) {
             <DropdownMenu.Item asChild>
               <Link to="/sicherheit">Sicherheit</Link>
             </DropdownMenu.Item>
+            <DropdownMenu.Separator className="trenner" />
+            <DropdownMenu.Label className="gruppentitel">Ansicht</DropdownMenu.Label>
+            <DropdownMenu.RadioGroup value={darstellung.ansicht} onValueChange={(v) => waehlen({ ansicht: v as Ansicht })}>
+              {ANSICHTEN.map((a) => (
+                <DropdownMenu.RadioItem key={a} value={a} onSelect={(e) => e.preventDefault()}>
+                  {punkt}
+                  {ANSICHT_TITEL[a]}
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+            <DropdownMenu.Label className="gruppentitel">Dichte</DropdownMenu.Label>
+            <DropdownMenu.RadioGroup value={darstellung.dichte} onValueChange={(v) => waehlen({ dichte: v as Dichte })}>
+              {DICHTEN.map((d) => (
+                <DropdownMenu.RadioItem key={d} value={d} onSelect={(e) => e.preventDefault()}>
+                  {punkt}
+                  {DICHTE_TITEL[d]}
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+            <DropdownMenu.Separator className="trenner" />
             <DropdownMenu.Item onSelect={() => abmelden.mutate()}>Abmelden</DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>

@@ -53,6 +53,22 @@ describe("Sprint 5: Profil und E-Mail-Wechsel in der Datenbank", () => {
     expect(Number(fremd.numUpdatedRows)).toBe(0);
   });
 
+  it("Sprint 8: Ansicht und Dichte ändert nur die Person selbst; die Datenbank lässt keine anderen Werte zu", async () => {
+    expect(await rebell.als(beat, "api", profilLesen)).toMatchObject({ ansicht: "system", dichte: "uebersichtlich" });
+    expect(await rebell.als(beat, "api", (trx, k) => profilAendern(trx, k, { ansicht: "retro" }))).toMatchObject({ ansicht: "retro", dichte: "uebersichtlich", vorname: "Beat" });
+    expect(await rebell.als(beat, "api", (trx, k) => profilAendern(trx, k, { dichte: "kompakt" }))).toMatchObject({ ansicht: "retro", dichte: "kompakt" });
+    // Anna ist nicht betroffen (anderer Mandant, andere Person)
+    expect(await rebell.als(anna, "api", profilLesen)).toMatchObject({ ansicht: "system", dichte: "uebersichtlich" });
+    expect(await code(rebell.als(beat, "api", (trx, k) => profilAendern(trx, k, { ansicht: "dunkel" as never })))).toBe("ungueltige_eingabe");
+    expect(await code(rebell.als(beat, "api", (trx, k) => profilAendern(trx, k, {})))).toBe("ungueltige_eingabe");
+    expect(await code(rebell.als(beat, "api", (trx, k) => profilAendern(trx, k, { vorname: "Beat", ansicht: "hell" })))).toBe("ungueltige_eingabe");
+    expect(await code(rebell.als({ typ: "api_schluessel", schluessel: SCHLUESSEL }, "api", (trx, k) => profilAendern(trx, k, { ansicht: "hell" })))).toBe("keine_berechtigung");
+    // die Prüfregel der Tabelle gilt auch ohne die Funktion
+    expect(await code(t.admin.query("update rebell.benutzer set ansicht = 'dunkel' where email = 'beat@b.test'"))).not.toBe("ok");
+    expect(await code(t.admin.query("update rebell.benutzer set dichte = 'eng' where email = 'beat@b.test'"))).not.toBe("ok");
+    expect(await rebell.als(beat, "api", profilLesen)).toMatchObject({ ansicht: "retro", dichte: "kompakt" });
+  });
+
   it("offener E-Mail-Wechsel: nur die Person selbst sieht ihn; Token-Hash und Schreiben sind der Anwendung verwehrt", async () => {
     expect(await rebell.als(anna, "api", (trx, k) => emailWechselAnfordern(trx, k, "Anna@Neu.test", "hash-anna-1"))).toBe("angelegt");
     expect(await rebell.als(anna, "api", (trx) => trx.selectFrom("rebell.email_wechsel").select("neue_email").execute())).toEqual([{ neue_email: "anna@neu.test" }]);

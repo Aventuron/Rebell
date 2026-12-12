@@ -38,8 +38,12 @@ jobs:
         run: pnpm test
       - name: Browser für Oberflächentests
         run: pnpm --filter @rebell/web exec playwright install --with-deps chromium
-      - name: Oberflächentests F6 (Playwright, echte API)
+      - name: Oberflächentests in der Ansicht Hell (Playwright, echte API)
         run: pnpm --filter @rebell/web e2e
+      - name: Oberflächentests in der Ansicht Retro (Sprint 8)
+        run: pnpm --filter @rebell/web e2e
+        env:
+          E2E_FARBSCHEMA: dark
 
   infra:
     name: Infrastruktur prüfen

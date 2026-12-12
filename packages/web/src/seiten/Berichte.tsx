@@ -97,7 +97,7 @@ function Positionen({ positionen, detail }: { positionen: BerichtPosition[]; det
 
 function Seite({ titel, abschnitte, total, detail }: { titel: string; abschnitte: BerichtAbschnitt[]; total: string; detail: boolean }) {
   return (
-    <table className="raster bericht" aria-label={titel}>
+    <div className="tabellenbereich"><table className="raster bericht" aria-label={titel}>
       <thead>
         <tr>
           <th>{titel}</th>
@@ -119,7 +119,7 @@ function Seite({ titel, abschnitte, total, detail }: { titel: string; abschnitte
           <td className="zahl">{betragAnzeigen(total)}</td>
         </tr>
       </tfoot>
-    </table>
+    </table></div>
   );
 }
 
@@ -164,7 +164,7 @@ function ErAnsicht({ u, von, bis, detail }: { u: string; von: string; bis: strin
         Erfolgsrechnung {datumAnzeigen(e.von)} bis {datumAnzeigen(e.bis)}, Ertrag positiv, Aufwand negativ
       </p>
       <NichtZugeordnet konten={e.nichtZugeordnet} />
-      <table className="raster bericht" aria-label="Erfolgsrechnung">
+      <div className="tabellenbereich"><table className="raster bericht" aria-label="Erfolgsrechnung">
         <thead>
           <tr>
             <th>Position</th>
@@ -180,7 +180,7 @@ function ErAnsicht({ u, von, bis, detail }: { u: string; von: string; bis: strin
             <td className="zahl">{betragAnzeigen(e.ergebnis)}</td>
           </tr>
         </tfoot>
-      </table>
+      </table></div>
     </>
   );
 }
@@ -191,7 +191,7 @@ function SaldenlisteAnsicht({ u, von, bis }: { u: string; von: string; bis: stri
   if (q.isError) return <p className="fehler">{q.error.message}</p>;
   const s = q.data;
   return (
-    <table className="raster bericht" aria-label="Saldenliste">
+    <div className="tabellenbereich"><table className="raster bericht" aria-label="Saldenliste">
       <thead>
         <tr>
           <th>Konto</th>
@@ -220,6 +220,6 @@ function SaldenlisteAnsicht({ u, von, bis }: { u: string; von: string; bis: stri
           <td className="zahl">{betragAnzeigen(s.summeSaldo)}</td>
         </tr>
       </tfoot>
-    </table>
+    </table></div>
   );
 }

@@ -13,7 +13,16 @@ export interface Profil {
   email: string;
   /** neue Adresse, die noch auf die Bestätigung wartet; sonst null */
   emailNeu: string | null;
+  /** Ansicht der Oberfläche (Sprint 8): «system» folgt dem Gerät (hell → Hell, dunkel → Retro) */
+  ansicht: Ansicht;
+  /** Dichte der Seiten: übersichtlich oder kompakt */
+  dichte: Dichte;
 }
+
+export const ANSICHTEN = ["system", "hell", "retro"] as const;
+export type Ansicht = (typeof ANSICHTEN)[number];
+export const DICHTEN = ["uebersichtlich", "kompakt"] as const;
+export type Dichte = (typeof DICHTEN)[number];
 
 function nurBenutzer(k: Kontext) {
   if (k.absenderTyp !== "benutzer") throw new FachFehler("keine_berechtigung", "Ein Profil gibt es nur für angemeldete Benutzer");
@@ -25,19 +34,26 @@ function nurBenutzer(k: Kontext) {
  */
 export async function profilLesen(trx: Trx, k: Kontext): Promise<Profil> {
   nurBenutzer(k);
-  const b = await trx.selectFrom("rebell.benutzer").select(["name", "vorname", "nachname", "email"]).where("id", "=", k.absenderId).executeTakeFirstOrThrow();
+  const b = await trx.selectFrom("rebell.benutzer").select(["name", "vorname", "nachname", "email", "ansicht", "dichte"]).where("id", "=", k.absenderId).executeTakeFirstOrThrow();
   const w = await trx.selectFrom("rebell.email_wechsel").select("neue_email").where("benutzer_id", "=", k.absenderId).where("gueltig_bis", ">", sql<Date>`now()`).executeTakeFirst();
-  const rest = { email: b.email, emailNeu: w?.neue_email ?? null };
+  const rest = { email: b.email, emailNeu: w?.neue_email ?? null, ansicht: b.ansicht, dichte: b.dichte };
   if (b.vorname !== null && b.nachname !== null) return { vorname: b.vorname, name: b.nachname, ...rest };
   const anzeige = b.name.trim();
   const i = anzeige.indexOf(" ");
   return i < 0 ? { vorname: "", name: anzeige, ...rest } : { vorname: anzeige.slice(0, i), name: anzeige.slice(i + 1).trim(), ...rest };
 }
 
-/** Ändert Vorname und Name der angemeldeten Person; der Anzeigename (Kopfzeile, Protokoll) folgt. */
-export async function profilAendern(trx: Trx, k: Kontext, e: { vorname: string; name: string }): Promise<Profil> {
+/**
+ * Ändert das eigene Profil: Vorname und Name (nur zusammen; der Anzeigename in Kopfzeile und Protokoll folgt)
+ * und, seit Sprint 8, Ansicht und Dichte der Oberfläche. Was fehlt, bleibt, wie es ist.
+ */
+export async function profilAendern(trx: Trx, k: Kontext, e: { vorname?: string; name?: string; ansicht?: Ansicht; dichte?: Dichte }): Promise<Profil> {
   nurBenutzer(k);
-  await sql`select rebell.profil_aendern(${e.vorname}, ${e.name})`.execute(trx);
+  const namen = e.vorname !== undefined || e.name !== undefined;
+  if (namen && (e.vorname === undefined || e.name === undefined)) throw new FachFehler("ungueltige_eingabe", "Vorname und Name gehören zusammen");
+  if (!namen && e.ansicht === undefined && e.dichte === undefined) throw new FachFehler("ungueltige_eingabe", "Nichts zu ändern: Vorname und Name, Ansicht oder Dichte angeben");
+  if (namen) await sql`select rebell.profil_aendern(${e.vorname}, ${e.name})`.execute(trx);
+  if (e.ansicht !== undefined || e.dichte !== undefined) await sql`select rebell.darstellung_aendern(${e.ansicht ?? null}, ${e.dichte ?? null})`.execute(trx);
   return profilLesen(trx, k);
 }
 

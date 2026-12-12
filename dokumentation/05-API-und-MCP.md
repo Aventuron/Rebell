@@ -28,7 +28,7 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 | Registrierung | `registrierungen`, `…/bestaetigen`, `…/bestaetigung-neu`, `…/stand` | Registrieren, E-Mail bestätigen, Bestätigung neu senden, Stand abfragen |
 | Super-Admin | `admin/ich`, `admin/registrierungen`, `…/{id}/genehmigen`, `…/{id}/ablehnen` | Nur Super-Admins |
 | Unternehmen | `unternehmen`, `unternehmen/{id}`, `…/einrichten` | Auflisten, anlegen (mit Kontenplan und MWST-Codes), ändern (nur Inhaber: Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode), nach der Registrierung einrichten |
-| Profil | `profil`, `profil/email`, `profil/email/bestaetigen` | Vorname, Name und E-Mail lesen; Vorname und Name ändern; neue E-Mail-Adresse verlangen (mit Passwort, nur in der Oberfläche) und über den Link bestätigen (ohne Anmeldung) |
+| Profil | `profil`, `profil/email`, `profil/email/bestaetigen` | Vorname, Name, E-Mail, Ansicht und Dichte lesen; Vorname und Name sowie Ansicht und Dichte ändern; neue E-Mail-Adresse verlangen (mit Passwort, nur in der Oberfläche) und über den Link bestätigen (ohne Anmeldung) |
 | Menu | `favoriten`, `favoriten/{punkt}` | Lesen, setzen, entfernen |
 | Konten | `…/konten`, `…/konten/{nummer}`, `…/konten/{nummer}/saldo`, `…/konten/vorlage`, `…/konten/ergaenzen`, `kontengruppen` | Kontenplan lesen (mit MWST, Status und den Kennzeichen `bebucht` und `systemkonto`); Konto anlegen (`POST`), ändern, sperren, aktivieren (`PATCH`) und löschen (`DELETE`), nur Inhaber; Saldo; fehlende Konten des KMU-Kontenrahmens anzeigen und ergänzen; Kontengruppen je Art |
 | MWST | `…/mwst-codes`, `mwst-saetze` | Lesen |
@@ -54,7 +54,7 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 
 ## GraphQL (nur lesend)
 
-Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer), `profil`, `konten` (mit `mwst`, `mwstCodeId`, `bebucht`, `systemkonto`), `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll), `kostenstellen`, `zahlungsbedingungen`, `geschaeftspartner`, `saldenliste`, `bilanz`, `erfolgsrechnung`.
+Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer), `profil` (mit `ansicht` und `dichte`), `konten` (mit `mwst`, `mwstCodeId`, `bebucht`, `systemkonto`), `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll), `kostenstellen`, `zahlungsbedingungen`, `geschaeftspartner`, `saldenliste`, `bilanz`, `erfolgsrechnung`.
 
 ## MCP-Werkzeuge
 
@@ -64,8 +64,8 @@ Endpunkt `/mcp` (Streamable HTTP), Anmeldung über OAuth 2.1 mit den Rechten `re
 | --- | --- | --- |
 | `unternehmen_auflisten` | Unternehmen, auf die der Zugang berechtigt ist | Liest |
 | `unternehmen_aendern` | Stammdaten eines Unternehmens ändern: Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode (nur Inhaber) | Schreibt |
-| `profil_abrufen` | Vorname, Name und E-Mail-Adresse der angemeldeten Person (nur OAuth, nicht API-Schlüssel) | Liest |
-| `profil_aendern` | Vorname und Name der angemeldeten Person ändern (nur OAuth) | Schreibt |
+| `profil_abrufen` | Vorname, Name, E-Mail-Adresse, Ansicht und Dichte der angemeldeten Person (nur OAuth, nicht API-Schlüssel) | Liest |
+| `profil_aendern` | Vorname und Name, Ansicht und Dichte der angemeldeten Person ändern (nur OAuth) | Schreibt |
 | `konto_abfragen` | Saldo eines Kontos; ohne Kontonummer der ganze Kontenplan mit MWST, Status und den Kennzeichen bebucht und systemkonto | Liest |
 | `konto_anlegen` | Eigenes Konto im Kontenplan anlegen (nur Inhaber) | Schreibt |
 | `konto_aendern` | Konto ändern, sperren oder aktivieren (nur Inhaber) | Schreibt |
@@ -97,6 +97,7 @@ Diese Regeln gelten für REST, MCP und die Oberfläche gleich. Auf der Seite «E
 - **Rechtsform:** Jederzeit änderbar, auch nach Buchungen (Entscheid Reto, 12.12.2026). Am Kontenplan ändert sich dabei nichts: Es werden keine Konten ergänzt, gelöscht oder umbenannt. Die Bilanz richtet sich ab dem Wechsel nach der neuen Rechtsform.
 - **Adresse:** Dieselben Prüfungen wie bei der Registrierung: Länder nach ISO 3166-1, PLZ in der Schweiz vier Ziffern.
 - **E-Mail-Adresse:** Die neue Adresse muss in Rebell einzigartig sein und wird erneut bestätigt (Vorgabe Reto, 12.12.2026). Der Auftrag verlangt das aktuelle Passwort und geht nur in der Oberfläche, nicht über MCP oder API-Schlüssel; höchstens fünf Versuche in zehn Minuten. Der Link geht an die neue Adresse, gilt 24 Stunden und nur einmal. Bis zur Bestätigung gilt die alte Adresse. Ist die Adresse schon vergeben, meldet die API `email_vergeben` (409, «Diese E-Mail-Adresse ist bei Rebell bereits vergeben»; Entscheid Reto, 12.12.2026); das erfährt nur, wer angemeldet ist und sein Passwort eingegeben hat. Nach dem Wechsel geht ein Hinweis an die bisherige Adresse.
+- **Ansicht und Dichte:** Jede Person wählt für sich die Ansicht (`system`, `hell`, `retro`) und die Dichte (`uebersichtlich`, `kompakt`). `system` heisst: Ein helles Gerät zeigt Hell, ein dunkles Gerät zeigt Retro. Die Wahl gehört zur Person und gilt auf jedem Gerät und für alle ihre Unternehmen. `PUT /v1/profil` und `profil_aendern` nehmen jedes Feld einzeln an; Vorname und Name gehören zusammen (nur beide oder keines), eine leere Eingabe und unbekannte Werte lehnt die API mit `ungueltige_eingabe` (400) ab. Ein API-Schlüssel hat kein Profil (`keine_berechtigung`).
 
 ## Regeln zum Kontenplan
 
