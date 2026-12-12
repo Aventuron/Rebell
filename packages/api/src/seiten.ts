@@ -8,13 +8,13 @@ import type { FastifyInstance } from "fastify";
  */
 
 const STIL = `
-  body { font-family: system-ui, sans-serif; background: #f5f5f4; color: #1c1917; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+  body { font-family: system-ui, sans-serif; background: #f3f5fb; color: #10162f; display: grid; place-items: center; min-height: 100vh; margin: 0; }
   main { background: #fff; padding: 2rem; border-radius: 12px; box-shadow: 0 1px 3px rgb(0 0 0 / .1); width: min(26rem, 90vw); }
   h1 { font-size: 1.25rem; margin: 0 0 1rem; }
   label { display: block; margin: .75rem 0 .25rem; font-size: .9rem; }
-  input { width: 100%; box-sizing: border-box; padding: .6rem; border: 1px solid #d6d3d1; border-radius: 8px; font-size: 1rem; }
-  button { margin-top: 1rem; padding: .6rem 1rem; border: 0; border-radius: 8px; font-size: 1rem; cursor: pointer; background: #1c1917; color: #fff; }
-  button.zweit { background: #e7e5e4; color: #1c1917; margin-left: .5rem; }
+  input { width: 100%; box-sizing: border-box; padding: .6rem; border: 1px solid #c9cfe3; border-radius: 8px; font-size: 1rem; }
+  button { margin-top: 1rem; padding: .6rem 1rem; border: 0; border-radius: 8px; font-size: 1rem; cursor: pointer; background: #1a2bc4; color: #fff; }
+  button.zweit { background: #e6e9f5; color: #10162f; margin-left: .5rem; }
   ul { padding-left: 1.2rem; } .fehler { color: #b91c1c; min-height: 1.2rem; margin-top: .75rem; }
   [hidden] { display: none; }
 `;

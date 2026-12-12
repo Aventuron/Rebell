@@ -4,6 +4,8 @@
  * Die Sitzung läuft über das Cookie von Better Auth, dieselbe Anmeldung wie für MCP.
  */
 
+import type { Ansicht, Dichte } from "./darstellung.js";
+
 export type Status = "entwurf" | "gebucht" | "storniert";
 export type Seite = "S" | "H";
 
@@ -33,6 +35,9 @@ export interface Profil {
   email: string;
   /** neue Adresse, die noch auf die Bestätigung wartet */
   emailNeu: string | null;
+  /** Darstellung (Sprint 8): «system» folgt dem Gerät */
+  ansicht: Ansicht;
+  dichte: Dichte;
 }
 
 export const RECHTSFORMEN = [
@@ -307,7 +312,7 @@ export const api = {
   ) => aufruf<Unternehmen>("PATCH", u(uid), b, true),
   // Profil der angemeldeten Person (Sprint 5)
   profil: () => aufruf<Profil>("GET", "/v1/profil"),
-  profilAendern: (b: { vorname: string; name: string }) => aufruf<Profil>("PUT", "/v1/profil", b),
+  profilAendern: (b: { vorname?: string; name?: string; ansicht?: Ansicht; dichte?: Dichte }) => aufruf<Profil>("PUT", "/v1/profil", b),
   emailAendern: (b: { email: string; passwort: string }) => aufruf<{ status: string; email: string }>("POST", "/v1/profil/email", b),
   emailWechselBestaetigen: (token: string) => aufruf<{ status: string; email: string }>("POST", "/v1/profil/email/bestaetigen", { token }),
   konten: (uid: string) => aufruf<Konto[]>("GET", `${u(uid)}/konten`),

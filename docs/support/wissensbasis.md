@@ -109,6 +109,19 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | zu_viele_anfragen (429) beim Ändern der E-Mail-Adresse | Mehr als fünf Versuche in zehn Minuten | Zehn Minuten warten. |
 | «Meine E-Mail-Adresse wurde geändert, aber nicht von mir.» (Hinweis an die bisherige Adresse) | Möglicher Missbrauch des Kontos | Sofort an das Entwicklungsteam melden. Der Support kann die Adresse nicht zurücksetzen. |
 
+## Ansicht und Dichte (Sprint 8)
+
+| Meldung oder Frage | Ursache | Lösung |
+| --- | --- | --- |
+| «Rebell ist plötzlich blau mit weisser Schrift.» | Ansicht Retro. Ohne eigene Wahl zeigt Rebell auf einem Gerät im dunklen Modus die Ansicht Retro | Oben rechts unter dem eigenen Namen bei «Ansicht» «Hell» wählen, oder auf der Seite «Profil». |
+| «Wo stelle ich mehr Zeilen pro Bildschirm ein?» | – | Unter dem eigenen Namen bei «Dichte» «Kompakt» wählen. |
+| «Auf dem anderen Gerät sieht Rebell anders aus.» | Ansicht steht auf «Wie mein Gerät», und die Geräte sind verschieden eingestellt | Fest «Hell» oder «Retro» wählen; die Wahl gilt dann auf jedem Gerät. |
+| «Die Tasten F2, F4, F8, F9 tun nichts.» | Die Kurzbefehle gibt es nur in der Ansicht Retro; F9 nur für den Inhaber; einzelne Browser oder Tastaturen belegen Funktionstasten selbst | Ansicht prüfen; sonst auf den Kurzbefehl in der Leiste unten klicken oder das Menu benutzen. |
+| «Auf dem Tablet fehlt das Menu links.» | Unter 900 Pixel Breite ist es eingeklappt | Knopf «Menu» oben links. |
+| ungueltige_eingabe (400) bei `PUT /v1/profil` oder `profil_aendern` | Leere Eingabe, nur Vorname oder nur Name, oder unbekannter Wert für Ansicht oder Dichte | Erlaubt: Ansicht `system`, `hell`, `retro`; Dichte `uebersichtlich`, `kompakt`; Vorname und Name nur zusammen. |
+
+Der Support-Agent ändert die Ansicht eines Kunden nicht; jede Person stellt sie selbst ein.
+
 Der Support-Agent ändert weder Unternehmensangaben noch Profil oder E-Mail-Adresse eines Kunden; über MCP lässt sich die E-Mail-Adresse nicht ändern.
 
 Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registriert ist, und kann Registrierungen weder genehmigen noch ablehnen.

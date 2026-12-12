@@ -118,7 +118,7 @@ export function Uebernahme() {
               )}
             </p>
           )}
-          <table className="raster" aria-label="Zuordnung">
+          <div className="tabellenbereich"><table className="raster" aria-label="Zuordnung">
             <thead>
               <tr>
                 <th>Banana</th>
@@ -133,7 +133,7 @@ export function Uebernahme() {
                 <Zeile key={k.quelle.nummer} k={k} gruppen={v.gruppen} entscheid={entscheide[k.quelle.nummer]} entscheiden={entscheiden} />
               ))}
             </tbody>
-          </table>
+          </table></div>
           {!alle && (
             <p className="hinweis">Gezeigt: Konten mit Rückfrage, Eröffnungssaldo oder Neuanlage. Konten mit gleicher Nummer ohne Saldo sind ausgeblendet.</p>
           )}
@@ -149,7 +149,7 @@ export function Uebernahme() {
               Zur Bilanz
             </Link>
           </div>
-          <table className="raster" aria-label="Abstimmung">
+          <div className="tabellenbereich"><table className="raster" aria-label="Abstimmung">
             <thead>
               <tr>
                 <th>Konto</th>
@@ -170,7 +170,7 @@ export function Uebernahme() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </>
       )}
     </>

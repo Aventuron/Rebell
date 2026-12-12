@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { api, ApiFehler } from "../api.js";
 import { Einrichten } from "./Einrichten.js";
 import { KundenMenu, UnternehmensMenu } from "./Menu.js";
+import { Kurzbefehle, useDarstellung } from "./Darstellung.js";
 
 /** Rahmen: Anmeldung prüfen, Unternehmenswahl und Navigation */
 export function Rahmen() {
@@ -23,24 +24,38 @@ function Angemeldet({ name, pfad }: { name: string; pfad: string }) {
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const { u } = useParams({ strict: false }) as { u?: string };
   const neu = pfad === "/sicherheit" || pfad === "/profil" ? undefined : unternehmen.data?.find((x) => x.eingerichtet === false);
+  // die im Profil gespeicherte Ansicht und Dichte gelten, sobald die Person angemeldet ist
+  useDarstellung();
+  // Tablet: das Menu links ist eingeklappt und öffnet über den Knopf im Kopf; ein Seitenwechsel schliesst es wieder
+  const [menuOffen, setMenuOffen] = useState(false);
+  useEffect(() => setMenuOffen(false), [pfad]);
+  const mitMenu = Boolean(u && !neu);
   return (
     <>
-      <Kopf name={name} />
+      <Kopf name={name} menu={mitMenu ? { offen: menuOffen, umschalten: () => setMenuOffen((x) => !x) } : undefined} />
       <div className="gestell">
-        {u && !neu && <UnternehmensMenu u={u} />}
+        {u && !neu && <UnternehmensMenu u={u} offen={menuOffen} />}
         <main>{neu ? <Einrichten unternehmen={neu} /> : <Outlet />}</main>
       </div>
+      {u && !neu && <Kurzbefehle u={u} inhaber={unternehmen.data?.find((x) => x.id === u)?.inhaber === true} />}
     </>
   );
 }
 
-function Kopf({ name }: { name: string }) {
+function Kopf({ name, menu }: { name: string; menu?: { offen: boolean; umschalten: () => void } | undefined }) {
   const navigate = useNavigate();
   const params = useParams({ strict: false }) as { u?: string };
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   return (
     <header>
-      <strong>Rebell</strong>
+      {menu && (
+        <button type="button" className="menuschalter" aria-expanded={menu.offen} aria-controls="unternehmens-menu" onClick={menu.umschalten}>
+          Menu
+        </button>
+      )}
+      <Link to="/" className="wortmarke" aria-label="Rebell, zur Startseite">
+        rebell
+      </Link>
       <label className="unternehmenswahl">
         <span className="unsichtbar">Unternehmen</span>
         <select
@@ -104,6 +119,9 @@ function Anmelden() {
 
   return (
     <main className="anmelden">
+      <span className="wortmarke" aria-hidden="true">
+        rebell
+      </span>
       <h1>Bei Rebell anmelden</h1>
       {schritt === "passwort" ? (
         <form onSubmit={passwort}>

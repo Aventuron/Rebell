@@ -5,6 +5,7 @@
  */
 import { createHmac } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { FARBSCHEMA } from "../playwright.config.js";
 
 const PASSWORT = "ein-langes-Passwort-2026";
 const ADMIN = "admin@betreiber.test";
@@ -28,7 +29,7 @@ let admin: Page;
 test.describe.configure({ mode: "serial" });
 
 async function neueSeite(browser: Browser): Promise<Page> {
-  return (await browser.newContext({ locale: "de-CH", timezoneId: "Europe/Zurich" })).newPage();
+  return (await browser.newContext({ colorScheme: FARBSCHEMA, locale: "de-CH", timezoneId: "Europe/Zurich" })).newPage();
 }
 
 test.beforeAll(async ({ browser }) => {

@@ -44,9 +44,11 @@ Die genauen Versionen stehen in den `package.json`-Dateien, im `Dockerfile` und 
 | Bereich | Gebaut | Lizenz |
 | --- | --- | --- |
 | Weboberfläche | React 19 mit Vite, TanStack Router und Query, Komponenten auf Basis von Radix; statisch ausgeliefert von Caddy | MIT |
+| Erscheinungsbild | Eigenes Stylesheet (`packages/web/src/stil.css`) ohne CSS-Bibliothek. Zwei Ansichten (Hell, Retro) und zwei Dichten (Übersichtlich, Kompakt), gewählt über `data-ansicht` und `data-dichte` am `<html>`-Element. Alle Farben, Schriften, Abstände und Rundungen stehen als Variablen im Abschnitt «Marken» dieser einen Datei | – |
+| Schriften | Geist und Geist Mono (Hell), JetBrains Mono und VT323 (Retro), als Fontsource-Pakete eingebaut und vom eigenen Server ausgeliefert; kein Abruf bei Dritten | SIL OFL 1.1 |
 | Journal | Eigene Tabelle mit Tastaturbedienung, ohne Raster-Bibliothek | – |
 | QR-Code für Zwei-Faktor | qrcode | MIT |
-| Tests | Vitest (Einheit, Fachregeln, API gegen echtes PostgreSQL 18), fast-check (Zufallsfälle), Playwright (Oberfläche gegen echte API) | MIT, Apache 2.0 |
+| Tests | Vitest (Einheit, Fachregeln, API gegen echtes PostgreSQL 18), fast-check (Zufallsfälle), Playwright (Oberfläche gegen echte API, je einmal mit hellem und mit dunklem Gerät), axe-core für die Prüfung auf WCAG 2.2 AA (nur in den Tests, nicht im Produkt) | MIT, Apache 2.0, MPL 2.0 |
 | Build und Prüfung | GitHub Actions bei jedem PR: Bauen, Tests, Oberflächentests, Infrastruktur prüfen, Stückliste (SBOM), Lizenzprüfung blockiert AGPL, GPL, SSPL | Dienst |
 | Abhängigkeits-Updates | Dependabot, wöchentlich, für npm-Bibliotheken, GitHub Actions und Docker-Images | Dienst |
 

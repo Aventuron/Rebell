@@ -105,7 +105,7 @@ export function Archiv() {
         </div>
       )}
       {belege.isError && <p className="fehler">{belege.error.message}</p>}
-      <table className="raster" aria-label="Belege">
+      <div className="tabellenbereich"><table className="raster" aria-label="Belege">
         <thead>
           <tr>
             <th>Eingang</th>
@@ -136,7 +136,7 @@ export function Archiv() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="hinweis">
         Belege bleiben gesperrt bis zum angegebenen Datum (OR Art. 958f: 10 Jahre ab Ende des Geschäftsjahres) und lassen sich nicht ändern oder
         löschen. Jeder Abruf und jede Verknüpfung steht in der Prüfwert-Kette; jeder Eintrag wird sofort versiegelt.

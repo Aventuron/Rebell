@@ -2,12 +2,24 @@
 art: baustein
 kennung: rahmen
 titel: Kopfzeile und Menus
-stand: Sprint 5
+stand: Sprint 8
 ---
 
 # Kopfzeile und Menus
 
 Der Rahmen ist auf jeder Seite gleich, sobald du angemeldet bist. Oben wählst du das Unternehmen. Links steht das Menu des gewählten Unternehmens, oben rechts das Menu für dich und alle deine Unternehmen.
+
+## rahmen.wortmarke
+
+**rebell_** (Link)
+
+Führt zur Startseite.
+
+## rahmen.menu
+
+**Menu** (Schaltfläche)
+
+Nur auf schmalen Bildschirmen, etwa auf dem Tablet hochkant. Öffnet und schliesst das Menu des Unternehmens.
 
 ## rahmen.unternehmen
 
@@ -49,7 +61,25 @@ Einstellungen, die für alle deine Unternehmen gelten. Du siehst diesen Punkt nu
 
 **Dein Name** (Auswahl)
 
-Unter deinem Namen findest du «Profil» (Vorname, Name, E-Mail-Adresse), «Sicherheit» (Zwei-Faktor-Anmeldung) und «Abmelden».
+Unter deinem Namen findest du «Profil» (Vorname, Name, E-Mail-Adresse), «Sicherheit» (Zwei-Faktor-Anmeldung), die Wahl von Ansicht und Dichte und «Abmelden».
+
+## rahmen.ansicht
+
+**Ansicht** (Auswahl)
+
+«Wie mein Gerät», «Hell» oder «Retro». Die Wahl gilt sofort, nur für dich und auf jedem Gerät. Mehr dazu auf der Seite «Profil».
+
+## rahmen.dichte
+
+**Dichte** (Auswahl)
+
+«Übersichtlich» oder «Kompakt». Kompakt zeigt mehr Zeilen auf dem Bildschirm.
+
+## rahmen.kurzbefehle
+
+**F2 Buchen, F4 Journal, F8 Bilanz, F9 Kontenplan** (Leiste)
+
+Nur in der Ansicht Retro, am unteren Rand. Die Funktionstaste oder ein Klick öffnet die Seite im gewählten Unternehmen. F9 sieht nur der Inhaber des Unternehmens.
 
 ## rahmen.abmelden
 

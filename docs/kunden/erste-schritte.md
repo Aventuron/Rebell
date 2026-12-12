@@ -24,6 +24,14 @@ Alles, was du bei der Registrierung angegeben hast, kannst du später ändern:
 - **Vorname und Name:** Oben rechts unter deinem Namen im «Profil».
 - **E-Mail-Adresse:** Ebenfalls im «Profil». Gib die neue Adresse und dein aktuelles Passwort ein. Wir senden einen Link an die neue Adresse; er gilt 24 Stunden und nur einmal. Erst wenn du ihn öffnest, gilt die neue Adresse, auch für die Anmeldung. Bis dahin meldest du dich mit der bisherigen Adresse an. Jede Adresse gibt es bei Rebell nur einmal; ist sie schon vergeben, meldet die Seite das.
 
+### Ansicht und Dichte wählen
+
+Rebell gibt es in zwei Ansichten: «Hell» und «Retro» (weisse Schrift auf blauem Grund, wie an einem alten Bildschirm). Dazu wählst du die Dichte: «Übersichtlich» mit mehr Luft oder «Kompakt» mit mehr Zeilen auf dem Bildschirm. Beides stellst du oben rechts unter deinem Namen ein oder auf der Seite «Profil». Ohne eigene Wahl richtet sich Rebell nach deinem Gerät: Ein Gerät im hellen Modus zeigt Hell, eines im dunklen Modus zeigt Retro. Deine Wahl gilt nur für dich, auf jedem Gerät und in allen deinen Unternehmen.
+
+In der Ansicht Retro steht unten eine Leiste mit Kurzbefehlen: F2 Buchen, F4 Journal, F8 Bilanz und, für den Inhaber, F9 Kontenplan. Du kannst die Taste drücken oder darauf klicken.
+
+Auf dem Tablet ist das Menu links eingeklappt. Du öffnest es mit dem Knopf «Menu» oben links.
+
 Eine Sitzung gilt 12 Stunden. Zwei-Faktor mit einer Authenticator-App schaltest du in der Web-Oberfläche unter «Sicherheit» ein (Passwort bestätigen, QR-Code scannen, Code eingeben). Bewahre die Ersatzcodes sicher auf.
 
 ## 2. Claude mit Rebell verbinden

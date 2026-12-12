@@ -5,12 +5,12 @@ titel: Profil
 adresse: /profil
 menu: Dein Name › Profil
 bausteine: [rahmen]
-stand: Sprint 5
+stand: Sprint 8
 ---
 
 # Profil
 
-Hier stehen deine persönlichen Angaben aus der Registrierung: Vorname, Name und E-Mail-Adresse. Sie gehören zu dir und gelten für alle deine Unternehmen. Die Angaben zum Unternehmen findest du im Menu unter «Einstellungen › Unternehmen».
+Hier stehen deine persönlichen Angaben aus der Registrierung: Vorname, Name und E-Mail-Adresse, dazu die Darstellung von Rebell. Sie gehören zu dir und gelten für alle deine Unternehmen. Die Angaben zum Unternehmen findest du im Menu unter «Einstellungen › Unternehmen».
 
 ## profil.vorname
 
@@ -29,6 +29,18 @@ Dein Nachname. Höchstens 100 Zeichen. Vorname und Name zusammen stehen oben rec
 **Speichern** (Schaltfläche)
 
 Speichert Vorname und Name. «Gespeichert.» bestätigt es.
+
+## profil.ansicht
+
+**Ansicht** (Auswahl)
+
+«Hell» zeigt Rebell mit dunkler Schrift auf hellem Grund. «Retro» zeigt weisse Schrift auf blauem Grund, wie an einem alten Bildschirm, mit einer Leiste für Kurzbefehle am unteren Rand. «Wie mein Gerät» richtet sich nach deinem Gerät: heller Modus zeigt Hell, dunkler Modus zeigt Retro. Die Wahl gilt sofort, nur für dich und auf jedem Gerät.
+
+## profil.dichte
+
+**Dichte** (Auswahl)
+
+«Übersichtlich» lässt mehr Luft zwischen den Zeilen. «Kompakt» zeigt mehr Zeilen auf dem Bildschirm und eignet sich, wenn du viel buchst. Die Wahl gilt sofort, nur für dich und auf jedem Gerät.
 
 ## profil.email-aktuell
 

@@ -99,7 +99,7 @@ export function Kontenplan() {
       <p className="fehler" role="alert">
         {fehler}
       </p>
-      <table className="raster kontenplan">
+      <div className="tabellenbereich"><table className="raster kontenplan">
         <thead>
           <tr>
             <th>Nummer</th>
@@ -175,7 +175,7 @@ export function Kontenplan() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="hinweis">
         {sichtbar.length} von {konten.data.length} Konten
       </p>

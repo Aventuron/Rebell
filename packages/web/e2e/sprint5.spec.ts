@@ -5,6 +5,7 @@
  * sichtbar und änderbar, die Unternehmensfelder unter Einstellungen › Unternehmen, die persönlichen im Profil.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { FARBSCHEMA } from "../playwright.config.js";
 
 const EMAIL = "anna@neukundin.test";
 const NEUE_EMAIL = "anna@neue-adresse.test";
@@ -15,7 +16,7 @@ let seite: Page;
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async ({ browser }) => {
-  seite = await (await browser.newContext({ locale: "de-CH", timezoneId: "Europe/Zurich", viewport: { width: 1280, height: 900 } })).newPage();
+  seite = await (await browser.newContext({ colorScheme: FARBSCHEMA, locale: "de-CH", timezoneId: "Europe/Zurich", viewport: { width: 1280, height: 900 } })).newPage();
   await seite.goto("/");
   await seite.getByLabel("E-Mail").fill(EMAIL);
   await seite.getByLabel("Passwort").fill(PASSWORT);
@@ -115,7 +116,7 @@ test("E-Mail-Adresse ändern: Passwort nötig, Link an die neue Adresse, erst da
   const mails: { an: string; betreff: string; text: string }[] = await (await request.get("/_test/post")).json();
   const link = /http:\/\/\S+\/profil\/email-bestaetigen#token=[\w-]+/.exec(mails.filter((m) => m.an === NEUE_EMAIL).at(-1)!.text)![0];
   // der Link gilt auch ohne Anmeldung, z. B. auf einem anderen Gerät
-  const fremd = await (await browser.newContext({ locale: "de-CH" })).newPage();
+  const fremd = await (await browser.newContext({ colorScheme: FARBSCHEMA, locale: "de-CH" })).newPage();
   await fremd.goto(link);
   await expect(fremd.getByRole("heading", { name: "Neue E-Mail-Adresse bestätigt" })).toBeVisible();
   expect(fremd.url()).not.toContain("token");

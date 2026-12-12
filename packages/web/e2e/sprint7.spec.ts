@@ -5,6 +5,7 @@
  * bearbeiten, sperren, aktivieren, löschen, ergänzen und was bei bebuchten, gesperrten und Systemkonten nicht geht.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { FARBSCHEMA } from "../playwright.config.js";
 
 const EMAIL = "anna@neue-adresse.test";
 const PASSWORT = "ein-ganz-neues-Passwort-2027";
@@ -14,7 +15,7 @@ let seite: Page;
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async ({ browser }) => {
-  seite = await (await browser.newContext({ locale: "de-CH", timezoneId: "Europe/Zurich", viewport: { width: 1440, height: 900 } })).newPage();
+  seite = await (await browser.newContext({ colorScheme: FARBSCHEMA, locale: "de-CH", timezoneId: "Europe/Zurich", viewport: { width: 1440, height: 900 } })).newPage();
   await seite.goto("/");
   await seite.getByLabel("E-Mail").fill(EMAIL);
   await seite.getByLabel("Passwort").fill(PASSWORT);
