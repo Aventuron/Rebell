@@ -24,6 +24,10 @@ import {
   unternehmenAendern,
   profilLesen,
   profilAendern,
+  ANSICHTEN,
+  DICHTEN,
+  type Ansicht,
+  type Dichte,
   eigenerPasswortHash,
   emailWechselAnfordern,
   emailWechselBestaetigen,
@@ -367,18 +371,24 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
   // Vorname und Name der angemeldeten Person; die E-Mail-Adresse wird nur angezeigt. PUT ist von sich aus wiederholbar.
   const ProfilAntwort = {
     type: "object",
-    properties: { vorname: { type: "string" }, name: { type: "string" }, email: { type: "string" }, emailNeu: { type: "string", nullable: true, description: "neue Adresse, die auf die Bestätigung wartet" } },
+    properties: { vorname: { type: "string" }, name: { type: "string" }, email: { type: "string" }, emailNeu: { type: "string", nullable: true, description: "neue Adresse, die auf die Bestätigung wartet" }, ansicht: { type: "string", enum: [...ANSICHTEN], description: "Ansicht der Oberfläche; «system» folgt dem Gerät" }, dichte: { type: "string", enum: [...DICHTEN] } },
   };
   app.get("/v1/profil", { schema: { tags: ["Zugang"], summary: "Profil des angemeldeten Benutzers: Vorname, Name, E-Mail-Adresse", response: { 200: ProfilAntwort, ...fehler(401, 403) } } }, (req) =>
     als(req, (trx, k) => profilLesen(trx, k)),
   );
-  app.put<{ Body: { vorname: string; name: string } }>(
+  app.put<{ Body: { vorname?: string; name?: string; ansicht?: Ansicht; dichte?: Dichte } }>(
     "/v1/profil",
     {
       schema: {
         tags: ["Zugang"],
-        summary: "Vorname und Name des angemeldeten Benutzers ändern (die E-Mail-Adresse ist nicht änderbar)",
-        body: { type: "object", additionalProperties: false, required: ["vorname", "name"], properties: { vorname: kurz(100), name: kurz(100) } },
+        summary: "Eigenes Profil ändern: Vorname und Name (nur zusammen), Ansicht und Dichte der Oberfläche. Was fehlt, bleibt. Die E-Mail-Adresse ändert POST /v1/profil/email.",
+        body: {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          dependencies: { vorname: ["name"], name: ["vorname"] },
+          properties: { vorname: kurz(100), name: kurz(100), ansicht: { type: "string", enum: [...ANSICHTEN] }, dichte: { type: "string", enum: [...DICHTEN] } },
+        },
         response: { 200: ProfilAntwort, ...fehler(400, 401, 403) },
       },
     },

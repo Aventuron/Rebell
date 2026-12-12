@@ -79,6 +79,12 @@ describe("F5 MCP-Server", () => {
     const p = await c.callTool({ name: "profil_abrufen", arguments: {} });
     expect(p.isError).toBe(true);
     expect(inhalt(p)).toContain("keine_berechtigung");
+    // Sprint 8: Ansicht und Dichte gehören zur Person; das Werkzeug nimmt sie an, ein Schlüssel hat aber kein Profil
+    const werkzeug = (await c.listTools()).tools.find((w) => w.name === "profil_aendern")!;
+    expect(Object.keys(werkzeug.inputSchema.properties ?? {}).sort()).toEqual(["ansicht", "dichte", "name", "vorname"]);
+    const d = await c.callTool({ name: "profil_aendern", arguments: { ansicht: "retro" } });
+    expect(d.isError).toBe(true);
+    expect(inhalt(d)).toContain("keine_berechtigung");
     const liste = JSON.parse(inhalt(await c.callTool({ name: "unternehmen_auflisten", arguments: {} })));
     expect(liste[0].ort).toBeNull();
     await c.close();

@@ -171,10 +171,10 @@ describe("Anmeldung und Rechte", () => {
   it("Sprint 5: Profil lesen und ändern; Anzeigename folgt; E-Mail nicht änderbar; nicht für Schlüssel", async () => {
     const ich = { "x-test-benutzer": inhaberId };
     // Konto ohne Registrierung: der Anzeigename wird als Vorschlag geteilt
-    expect((await app.inject({ method: "GET", url: "/v1/profil", headers: ich })).json()).toEqual({ vorname: "", name: "Inhaber", email: "i@alpha.test", emailNeu: null });
+    expect((await app.inject({ method: "GET", url: "/v1/profil", headers: ich })).json()).toEqual({ vorname: "", name: "Inhaber", email: "i@alpha.test", emailNeu: null, ansicht: "system", dichte: "uebersichtlich" });
     const r = await app.inject({ method: "PUT", url: "/v1/profil", headers: ich, payload: { vorname: " Anna ", name: "Muster" } });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toEqual({ vorname: "Anna", name: "Muster", email: "i@alpha.test", emailNeu: null });
+    expect(r.json()).toEqual({ vorname: "Anna", name: "Muster", email: "i@alpha.test", emailNeu: null, ansicht: "system", dichte: "uebersichtlich" });
     const b = await t.admin.query("select name, vorname, nachname, email from rebell.benutzer where id = $1", [inhaberId]);
     expect(b.rows[0]).toEqual({ name: "Anna Muster", vorname: "Anna", nachname: "Muster", email: "i@alpha.test" });
     const p = await t.admin.query("select absender_id, nachher ->> 'name' as name from rebell.aenderung where tabelle = 'benutzer' and datensatz_id = $1 order by zeitpunkt desc limit 1", [inhaberId]);
@@ -190,6 +190,35 @@ describe("Anmeldung und Rechte", () => {
     expect(fremd.rows[0]).toEqual({ name: "Inhaber", vorname: null });
     const g = await app.inject({ method: "POST", url: "/v1/graphql", headers: ich, payload: { query: "{ profil { vorname name email } }" } });
     expect(g.json().data.profil).toEqual({ vorname: "Anna", name: "Muster", email: "i@alpha.test" });
+  });
+
+  it("Sprint 8 AK5/AK6: Ansicht und Dichte gehören zur Person: lesen und ändern über REST, lesen über GraphQL, ungültige Werte abgelehnt", async () => {
+    const ich = { "x-test-benutzer": inhaberId };
+    const setzen = (payload: unknown, headers: Record<string, string> = ich) => app.inject({ method: "PUT", url: "/v1/profil", headers, payload: payload as object });
+    // nur die Ansicht: Dichte und Namen bleiben
+    const a = await setzen({ ansicht: "retro" });
+    expect(a.statusCode).toBe(200);
+    expect(a.json()).toMatchObject({ vorname: "Anna", name: "Muster", ansicht: "retro", dichte: "uebersichtlich" });
+    // nur die Dichte: die Ansicht bleibt
+    expect((await setzen({ dichte: "kompakt" })).json()).toMatchObject({ ansicht: "retro", dichte: "kompakt" });
+    // alles zusammen, und zurück auf «wie mein Gerät»
+    expect((await setzen({ vorname: "Anna", name: "Muster", ansicht: "system", dichte: "uebersichtlich" })).json()).toMatchObject({ ansicht: "system", dichte: "uebersichtlich" });
+    expect((await setzen({ ansicht: "hell", dichte: "kompakt" })).json()).toMatchObject({ ansicht: "hell", dichte: "kompakt" });
+    expect((await app.inject({ method: "GET", url: "/v1/profil", headers: ich })).json()).toMatchObject({ ansicht: "hell", dichte: "kompakt" });
+    for (const payload of [{ ansicht: "dunkel" }, { dichte: "eng" }, { ansicht: "" }, { ansicht: null }, {}, { ansicht: "retro", vorname: "Anna" }, { ansicht: "retro", farbe: "blau" }]) {
+      expect((await setzen(payload)).statusCode, JSON.stringify(payload)).toBe(400);
+    }
+    // nach den abgelehnten Versuchen unverändert
+    const g = await app.inject({ method: "POST", url: "/v1/graphql", headers: ich, payload: { query: "{ profil { ansicht dichte } }" } });
+    expect(g.json().data.profil).toEqual({ ansicht: "hell", dichte: "kompakt" });
+    // die Änderung steht im Protokoll, mit der Person als Absender
+    const p = await t.admin.query("select absender_id, nachher ->> 'ansicht' as ansicht from rebell.aenderung where tabelle = 'benutzer' and datensatz_id = $1 order by zeitpunkt desc limit 1", [inhaberId]);
+    expect(p.rows[0]).toEqual({ absender_id: inhaberId, ansicht: "hell" });
+    // nur die eigene Wahl: der Inhaber des anderen Mandanten ist unverändert, ein Schlüssel hat kein Profil, ohne Anmeldung nichts
+    const fremd = await t.admin.query("select ansicht, dichte from rebell.benutzer where email = 'i@beta.test'");
+    expect(fremd.rows[0]).toEqual({ ansicht: "system", dichte: "uebersichtlich" });
+    expect((await setzen({ ansicht: "retro" }, kopf(SCHLUESSEL_DIREKT))).statusCode).toBe(403);
+    expect((await app.inject({ method: "PUT", url: "/v1/profil", payload: { ansicht: "retro" } })).statusCode).toBe(401);
   });
 
   it("F1 AK1: ein Schlüssel sieht nur seine Unternehmen", async () => {

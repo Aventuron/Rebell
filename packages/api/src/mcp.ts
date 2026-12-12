@@ -114,7 +114,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     "profil_abrufen",
     {
       title: "Profil abrufen",
-      description: "Vorname, Name und E-Mail-Adresse des angemeldeten Benutzers. Nur mit persönlicher Anmeldung, nicht mit API-Schlüssel.",
+      description: "Vorname, Name, E-Mail-Adresse sowie Ansicht (system, hell, retro) und Dichte (uebersichtlich, kompakt) der Oberfläche des angemeldeten Benutzers. Nur mit persönlicher Anmeldung, nicht mit API-Schlüssel.",
       annotations: { readOnlyHint: true },
     },
     async () => {
@@ -128,9 +128,14 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     {
       title: "Profil ändern",
       description:
-        "Ändert Vorname und Name des angemeldeten Benutzers. Die E-Mail-Adresse lässt sich nicht ändern. Nur mit persönlicher Anmeldung, nicht mit API-Schlüssel. " +
-        "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
-      inputSchema: { vorname: z.string().min(1).max(100), name: z.string().min(1).max(100) },
+        "Ändert das Profil des angemeldeten Benutzers: Vorname und Name (nur zusammen), Ansicht der Oberfläche (system folgt dem Gerät, hell, retro) und Dichte (uebersichtlich, kompakt). " +
+        "Was fehlt, bleibt. Die E-Mail-Adresse lässt sich hier nicht ändern. Nur mit persönlicher Anmeldung, nicht mit API-Schlüssel. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        vorname: z.string().min(1).max(100).optional(),
+        name: z.string().min(1).max(100).optional(),
+        ansicht: z.enum(["system", "hell", "retro"]).optional(),
+        dichte: z.enum(["uebersichtlich", "kompakt"]).optional(),
+      },
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     async (eingabe) => {

@@ -51,6 +51,9 @@ export interface Benutzer {
   zwei_faktor: Standard<boolean>;
   auth_id: string | null;
   aktiv: Standard<boolean>;
+  /** Darstellung der Oberfläche (Sprint 8): «system» folgt dem Gerät */
+  ansicht: Standard<"system" | "hell" | "retro">;
+  dichte: Standard<"uebersichtlich" | "kompakt">;
   erstellt_am: Zeitpunkt;
 }
 
