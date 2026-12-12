@@ -48,7 +48,7 @@ Ein Schema für alles Lesbare: Unternehmen, Konten mit Saldo und Bewegungen, Buc
 
 ## MCP-Werkzeuge
 
-Jedes Werkzeug ruft die API mit den Rechten des Aufrufers auf. Schreibende Werkzeuge erzeugen standardmässig Entwürfe. Die Spalte "Autonomie" verweist auf 02-KI-Rollen.md.
+Jedes Werkzeug ruft die API mit den Rechten des Aufrufers auf. Schreibende Werkzeuge erzeugen standardmässig Entwürfe.
 
 | Werkzeug | Was es tut | Liest/Schreibt | Autonomie |
 | --- | --- | --- | --- |

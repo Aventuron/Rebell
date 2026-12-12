@@ -9,7 +9,7 @@ Am 12.12.2026 wurden die Dateien lückenlos neu nummeriert (Entscheid Reto). Äl
 | Früher | Heute |
 | --- | --- |
 | `01-Technologie-Stack.md` | `01-Technologie-Stack.md` |
-| `03-KI-Rollen.md` | `02-KI-Rollen.md` |
+| `03-KI-Rollen.md` | gelöscht am 12.12.2026 (Entscheid Reto: noch keine Agenten gebaut) |
 | `04-Datenmodell.md` | `03-Datenmodell.md` |
 | `06-Admin-Panel.md` | `04-Admin-Panel.md` |
 | `07-Abklaerungen.md` | `05-Abklaerungen.md` |
