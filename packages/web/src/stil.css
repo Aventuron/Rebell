@@ -140,14 +140,12 @@
   --grund: 13px;
   --zelle: 0.25rem;
   --luft: 1rem;
-  --menubreite: 14.5rem;
 }
 [data-dichte="kompakt"]:not([data-ansicht="retro"]) {
   --titel-gross: 1.7rem;
 }
 [data-dichte="kompakt"][data-ansicht="retro"] {
   --titel-gross: 2.8rem;
-  --menubreite: 16.5rem;
 }
 /* Marken: Ende */
 

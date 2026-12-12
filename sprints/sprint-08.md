@@ -58,7 +58,7 @@ Weitere Festlegungen von Claude beim Bauen, von Reto bei der Abnahme zu bestäti
 1. **`PUT /v1/profil` nimmt jedes Feld einzeln an.** Vorname und Name gehören zusammen (nur beide oder keines). Eine leere Eingabe ist `ungueltige_eingabe`. Bisher waren Vorname und Name Pflicht; wer beide sendet, merkt keinen Unterschied.
 2. **F9 Kontenplan sieht nur der Inhaber**, weil die Seite dem Inhaber vorbehalten ist (Sprint 7).
 3. **Die Wahl wird zusätzlich auf dem Gerät gemerkt** (im Browser), damit die Seite beim Laden nicht kurz in der falschen Ansicht erscheint und die Anmeldeseiten ihr folgen. Massgebend bleibt die Wahl am Benutzer.
-4. **Kompakt in Retro behält die Menubreite**, damit «Kreditorenbuchhaltung» in der grossen Retro-Schrift auf einer Zeile bleibt.
+4. **Kompakt lässt das Menu links gleich breit** (in der kleineren Schrift wirkt es trotzdem schmaler), damit «Kreditorenbuchhaltung» in beiden Ansichten sicher auf einer Zeile bleibt.
 5. **Der Status im Journal** steht neu wie im Kontenplan als Marke mit Zeichen und Text (○ ◐ ●), nicht nur als Text.
 6. **Die Seite «Zugriff erlauben» für Claude (OAuth)** kommt vom API-Server und hat ein eigenes, kleines Stylesheet. Sie hat die Farben der Ansicht Hell erhalten, folgt aber nicht der Wahl der Person.
 7. **Die Oberflächentests laufen in GitHub Actions zweimal**, einmal mit hellem und einmal mit dunklem Gerät. So sind alle bestehenden Abläufe in beiden Ansichten geprüft.
