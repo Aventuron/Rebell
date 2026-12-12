@@ -1,6 +1,6 @@
 # Sprint 9: Kontoplan anpassen
 
-Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · gebaut, wartet auf Retos Abnahme
+Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · von Reto abgenommen am 12.12.2026
 
 | | |
 | --- | --- |
@@ -89,7 +89,7 @@ Festlegungen von Claude, mit dem Vorschlag von Reto freigegeben (12.12.2026):
 12. Die Massenänderung ändert nur MWST und Kostenstelle, nicht den MWST-Code. Das Fenster «N Konten ändern» ist die Bestätigung, eine zweite Rückfrage gibt es nicht.
 13. Über API und MCP nimmt die Sammelaktion statt einer Liste auch `von` und `bis`.
 
-Weitere Festlegungen von Claude beim Bauen, von Reto bei der Abnahme zu bestätigen:
+Weitere Festlegungen von Claude beim Bauen, von Reto mit der Abnahme am 12.12.2026 bestätigt («jetzt passts», ohne Einwand zu den vorgelegten Festlegungen):
 
 1. **Unternehmen ohne Sammelkonto einer Art:** Ein Kunde oder Lieferant lässt sich trotzdem anlegen; sein Sammelkonto bleibt leer und wird von selbst nachgetragen, sobald das erste Sammelkonto der Art entsteht. Mit «Pflicht» ist gemeint: Sobald es ein Sammelkonto gibt, hat jeder Kunde und Lieferant eines.
 2. **Bereits im Zielzustand:** Ein Konto, das schon gesperrt ist (bei «Sperren»), schon aktiv ist (bei «Aktivieren») oder die Werte schon hat (bei «Ändern»), steht unter den übersprungenen mit dem Grund «bereits gesperrt», «bereits aktiv» oder «hat diese Werte schon» (Code `unveraendert`).
@@ -163,12 +163,12 @@ Beim Testen im Browser gefunden und behoben: `PATCH …/konten/{nummer}` lehnte 
 
 ## Checkliste vor Abschluss
 
-Wird bei der Abnahme mit Reto abgehakt.
+Mit Retos Abnahme vom 12.12.2026 abgehakt (Entscheidungskarte «Ja, abschliessen und mergen»). Auf der Testumgebung geprüft wurde der Stand c2353ff.
 
-- [ ] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
-- [ ] `dokumentation/`: `03-Datenmodell.md` (Zeilen `unternehmen`, `konto`, `buchungszeile` und `geschaeftspartner_rolle`, Stand der Migrationen), `05-API-und-MCP.md` (Endpunkt Sammelaktion, Felder, GraphQL, MCP `konten_sammelaktion`, Abschnitt «Regeln zum Kontenplan» mit Sammelkonten, Standard, Sammelaktion, Kontobereich, Kostenstelle je Konto; Abschnitt «Regeln zu Unternehmen und Profil» mit den drei Schaltern); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Kontenplan»: Auswählen, mehrere Konten ändern, Sammelkonten; Kostenstelle; die drei Kästchen unter «Unternehmen»), `docs/support/wissensbasis.md` (Abschnitt «Kontenplan», neue Fehlercodes, fehlende Menugruppen), `docs/InApp/einstellungen-kontenplan.md` (neu geschrieben: Auswahl, Bereich, Sammelaktionen, Sammelkonto, Standard, Kostenstelle), `docs/InApp/einstellungen-unternehmen.md` (drei Kästchen), `docs/InApp/rahmen.md` und `README.md` (Menu), `docs/InApp/buchung.md` (Kostenstelle)
-- [ ] `sprints/`: dieses Dokument
+- [x] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
+- [x] `dokumentation/`: `03-Datenmodell.md` (Zeilen `unternehmen`, `konto`, `buchungszeile` und `geschaeftspartner_rolle`, Stand der Migrationen), `05-API-und-MCP.md` (Endpunkt Sammelaktion, Felder, GraphQL, MCP `konten_sammelaktion`, Abschnitt «Regeln zum Kontenplan» mit Sammelkonten, Standard, Sammelaktion, Kontobereich, Kostenstelle je Konto; Abschnitt «Regeln zu Unternehmen und Profil» mit den drei Schaltern); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Kontenplan»: Auswählen, mehrere Konten ändern, Sammelkonten; Kostenstelle; die drei Kästchen unter «Unternehmen»), `docs/support/wissensbasis.md` (Abschnitt «Kontenplan», neue Fehlercodes, fehlende Menugruppen), `docs/InApp/einstellungen-kontenplan.md` (neu geschrieben: Auswahl, Bereich, Sammelaktionen, Sammelkonto, Standard, Kostenstelle), `docs/InApp/einstellungen-unternehmen.md` (drei Kästchen), `docs/InApp/rahmen.md` und `README.md` (Menu), `docs/InApp/buchung.md` (Kostenstelle)
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
