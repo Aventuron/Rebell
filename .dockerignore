@@ -3,7 +3,6 @@
 .git
 infra/*
 !infra/web
-intents
 feinkonzept
 sprints
 *.md

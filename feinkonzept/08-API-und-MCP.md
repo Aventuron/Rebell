@@ -1,6 +1,6 @@
 # API-Beschreibung und MCP-Werkzeuge
 
-Stand 6.12.2026 · Entwurf Phase 1, zur Kenntnis für Reto. Die vollständige OpenAPI-Beschreibung entsteht daraus im Repository (api/) und wird pro Intent ergänzt.
+Stand 6.12.2026 · Entwurf Phase 1, zur Kenntnis für Reto. Die vollständige OpenAPI-Beschreibung entsteht daraus im Repository (api/) und wird pro Sprint ergänzt.
 
 Grundlage: Grobkonzept, Abschnitt "API und MCP" (REST schreibt und liest, GraphQL nur lesend, MCP liest über GraphQL und schreibt über REST, gleiche Rechte überall).
 
@@ -22,25 +22,25 @@ Grundlage: Grobkonzept, Abschnitt "API und MCP" (REST schreibt und liest, GraphQ
 
 ## REST-Ressourcen (Übersicht)
 
-| Bereich | Ressourcen und wichtigste Aktionen | Intent |
-| --- | --- | --- |
-| Zugang | mandant, unternehmen, benutzer, berechtigungen, api-schluessel, agenten-einstellungen, lesezugaenge | Fundament |
-| Stammdaten | konten, mwst-codes, mwst-saetze (lesend), kostenstellen, partner (global und lokal), bankverbindungen, leistungen, kurse | Fundament |
-| Perioden | geschaeftsjahre (eröffnen, abschliessen), perioden (abschliessen), mwst-perioden | K5, K7 |
-| Journal | buchungen (Entwurf anlegen, ändern, buchen, stornieren), buchungen/{id}/protokoll | alle |
-| Belege | belege (hochladen, lesen, verknüpfen), belege/{id}/erkennung, belege/{id}/original, belege/{id}/pdfa | K1 |
-| Kreditoren | eingangsrechnungen (aus Beleg erzeugen, bestätigen), zahlungslaeufe (vorschlagen, Datei erzeugen nach Freigabe) | K1, K4 |
-| Debitoren | ausgangsrechnungen (Entwurf, freigeben, versenden, Gutschrift), ausgangsrechnungen/import, mahnungen | K2, K3 |
-| Offene Posten | offene-posten, ausgleiche | K3, K4 |
-| Bank | bankkonten, bankauszuege (camt hochladen), bankbewegungen (zuordnen, buchen) | K4 |
-| MWST | mwst-abrechnungen (erstellen, abstimmen, abschliessen, xml) | K6 |
-| Abschluss | abschluss-checklisten, stichtagsbewertungen, jahresabschluesse (Bilanz, Erfolgsrechnung, Anhang-Entwurf), datenpakete | K5, K7 |
-| Berichte | berichte/saldenliste, bilanz, erfolgsrechnung, kontoauszug, mwst, kostenstellen (PDF, Excel, JSON) | alle |
-| Datenübernahme | uebernahmen (Datei hochladen, Zuordnung Konten, Abstimmung, produktiv setzen) | K8 |
-| Löhne | lohnjournale (hochladen, verbuchen) | K5 |
-| Agenten | rueckfragen (beantworten), agenten/aktivitaeten ("Was meine Agenten heute getan haben"), begleiter/gespraeche | alle |
-| Archiv | archiv/kette (prüfen), archiv/versiegelungen, archiv/export | K7 |
-| Admin (nur Betreiber) | admin/mandanten (eröffnen, sperren, schliessen), admin/abos, admin/rabatte, admin/exporte, admin/support-zugriffe, admin/verbrauch | Admin-Panel |
+| Bereich | Ressourcen und wichtigste Aktionen |
+| --- | --- |
+| Zugang | mandant, unternehmen, benutzer, berechtigungen, api-schluessel, agenten-einstellungen, lesezugaenge |
+| Stammdaten | konten, mwst-codes, mwst-saetze (lesend), kostenstellen, partner (global und lokal), bankverbindungen, leistungen, kurse |
+| Perioden | geschaeftsjahre (eröffnen, abschliessen), perioden (abschliessen), mwst-perioden |
+| Journal | buchungen (Entwurf anlegen, ändern, buchen, stornieren), buchungen/{id}/protokoll |
+| Belege | belege (hochladen, lesen, verknüpfen), belege/{id}/erkennung, belege/{id}/original, belege/{id}/pdfa |
+| Kreditoren | eingangsrechnungen (aus Beleg erzeugen, bestätigen), zahlungslaeufe (vorschlagen, Datei erzeugen nach Freigabe) |
+| Debitoren | ausgangsrechnungen (Entwurf, freigeben, versenden, Gutschrift), ausgangsrechnungen/import, mahnungen |
+| Offene Posten | offene-posten, ausgleiche |
+| Bank | bankkonten, bankauszuege (camt hochladen), bankbewegungen (zuordnen, buchen) |
+| MWST | mwst-abrechnungen (erstellen, abstimmen, abschliessen, xml) |
+| Abschluss | abschluss-checklisten, stichtagsbewertungen, jahresabschluesse (Bilanz, Erfolgsrechnung, Anhang-Entwurf), datenpakete |
+| Berichte | berichte/saldenliste, bilanz, erfolgsrechnung, kontoauszug, mwst, kostenstellen (PDF, Excel, JSON) |
+| Datenübernahme | uebernahmen (Datei hochladen, Zuordnung Konten, Abstimmung, produktiv setzen) |
+| Löhne | lohnjournale (hochladen, verbuchen) |
+| Agenten | rueckfragen (beantworten), agenten/aktivitaeten ("Was meine Agenten heute getan haben"), begleiter/gespraeche |
+| Archiv | archiv/kette (prüfen), archiv/versiegelungen, archiv/export |
+| Admin (nur Betreiber) | admin/mandanten (eröffnen, sperren, schliessen), admin/abos, admin/rabatte, admin/exporte, admin/support-zugriffe, admin/verbrauch |
 
 ## GraphQL (nur lesend)
 
@@ -80,5 +80,5 @@ Nicht als MCP-Werkzeug angeboten: Zahlungen auslösen, IBAN ändern, Geschäftsj
 
 ## Nächste Schritte
 
-- Pro Intent die OpenAPI-Pfade mit Feldern, Beispielen und Fehlercodes ausschreiben (im Repository, ab Bestätigung der Intents).
+- Die OpenAPI-Pfade mit Feldern, Beispielen und Fehlercodes ausschreiben (im Repository, jeweils im Sprint).
 - MCP-Werkzeuge mit Ein- und Ausgabeschema beschreiben; die Beschreibungstexte der Werkzeuge sind zugleich Anweisungen für fremde KI-Assistenten und werden deshalb sorgfältig formuliert.
