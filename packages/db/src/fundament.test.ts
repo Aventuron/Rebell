@@ -301,7 +301,7 @@ describe("F2 Kontenplan und MWST-Codes", () => {
     await rebell.als(a.inhaber, "api", (trx, k) => buchungErfassen(trx, k, { ...einfach(a), buchen: true }));
     expect(
       await fehlerCode(rebell.als(a.inhaber, "api", (trx) => trx.deleteFrom("rebell.konto").where("id", "=", a.konto["6500"]!).execute())),
-    ).toBe("konto_hat_bewegungen");
+    ).toBe("konto_bebucht");
     await rebell.als(a.inhaber, "api", (trx) => trx.updateTable("rebell.konto").set({ gesperrt: true }).where("id", "=", a.konto["6500"]!).execute());
     expect(await fehlerCode(rebell.als(a.inhaber, "api", (trx, k) => buchungErfassen(trx, k, { ...einfach(a), buchen: true })))).toBe("konto_gesperrt");
     await rebell.als(a.inhaber, "api", (trx) => trx.updateTable("rebell.konto").set({ gesperrt: false }).where("id", "=", a.konto["6500"]!).execute());

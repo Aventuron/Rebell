@@ -30,7 +30,7 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 | Unternehmen | `unternehmen`, `unternehmen/{id}`, `…/einrichten` | Auflisten, anlegen (mit Kontenplan und MWST-Codes), ändern (nur Inhaber: Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode), nach der Registrierung einrichten |
 | Profil | `profil`, `profil/email`, `profil/email/bestaetigen` | Vorname, Name und E-Mail lesen; Vorname und Name ändern; neue E-Mail-Adresse verlangen (mit Passwort, nur in der Oberfläche) und über den Link bestätigen (ohne Anmeldung) |
 | Menu | `favoriten`, `favoriten/{punkt}` | Lesen, setzen, entfernen |
-| Konten | `…/konten`, `…/konten/{nummer}`, `…/konten/{nummer}/saldo`, `…/konten/ergaenzen` | Kontenplan lesen, Konto einstellen (Pflicht-Kostenstelle, MWST-Pflicht, Sperre), Saldo, Konten aus dem KMU-Kontenrahmen ergänzen |
+| Konten | `…/konten`, `…/konten/{nummer}`, `…/konten/{nummer}/saldo`, `…/konten/vorlage`, `…/konten/ergaenzen`, `kontengruppen` | Kontenplan lesen (mit MWST, Status und den Kennzeichen `bebucht` und `systemkonto`); Konto anlegen (`POST`), ändern, sperren, aktivieren (`PATCH`) und löschen (`DELETE`), nur Inhaber; Saldo; fehlende Konten des KMU-Kontenrahmens anzeigen und ergänzen; Kontengruppen je Art |
 | MWST | `…/mwst-codes`, `mwst-saetze` | Lesen |
 | Kostenstellen | `…/kostenstellen`, `…/kostenstellen/{id}` | Lesen, anlegen, ändern, deaktivieren |
 | Zahlungsbedingungen | `…/zahlungsbedingungen`, `…/zahlungsbedingungen/{id}` | Lesen, anlegen, ändern, deaktivieren |
@@ -54,7 +54,7 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 
 ## GraphQL (nur lesend)
 
-Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer), `profil`, `konten`, `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll), `kostenstellen`, `zahlungsbedingungen`, `geschaeftspartner`, `saldenliste`, `bilanz`, `erfolgsrechnung`.
+Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer), `profil`, `konten` (mit `mwst`, `mwstCodeId`, `bebucht`, `systemkonto`), `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll), `kostenstellen`, `zahlungsbedingungen`, `geschaeftspartner`, `saldenliste`, `bilanz`, `erfolgsrechnung`.
 
 ## MCP-Werkzeuge
 
@@ -66,7 +66,10 @@ Endpunkt `/mcp` (Streamable HTTP), Anmeldung über OAuth 2.1 mit den Rechten `re
 | `unternehmen_aendern` | Stammdaten eines Unternehmens ändern: Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode (nur Inhaber) | Schreibt |
 | `profil_abrufen` | Vorname, Name und E-Mail-Adresse der angemeldeten Person (nur OAuth, nicht API-Schlüssel) | Liest |
 | `profil_aendern` | Vorname und Name der angemeldeten Person ändern (nur OAuth) | Schreibt |
-| `konto_abfragen` | Saldo eines Kontos | Liest |
+| `konto_abfragen` | Saldo eines Kontos; ohne Kontonummer der ganze Kontenplan mit MWST, Status und den Kennzeichen bebucht und systemkonto | Liest |
+| `konto_anlegen` | Eigenes Konto im Kontenplan anlegen (nur Inhaber) | Schreibt |
+| `konto_aendern` | Konto ändern, sperren oder aktivieren (nur Inhaber) | Schreibt |
+| `konto_loeschen` | Unbebuchtes Konto löschen (nur Inhaber) | Schreibt |
 | `buchungen_auflisten` | Buchungen nach Status und Zeitraum | Liest |
 | `buchung_protokoll` | Änderungsprotokoll einer Buchung | Liest |
 | `buchung_erfassen` | Buchung als Entwurf oder direkt | Schreibt |
@@ -94,3 +97,15 @@ Diese Regeln gelten für REST, MCP und die Oberfläche gleich. Auf der Seite «E
 - **Rechtsform:** Jederzeit änderbar, auch nach Buchungen (Entscheid Reto, 12.12.2026). Am Kontenplan ändert sich dabei nichts: Es werden keine Konten ergänzt, gelöscht oder umbenannt. Die Bilanz richtet sich ab dem Wechsel nach der neuen Rechtsform.
 - **Adresse:** Dieselben Prüfungen wie bei der Registrierung: Länder nach ISO 3166-1, PLZ in der Schweiz vier Ziffern.
 - **E-Mail-Adresse:** Die neue Adresse muss in Rebell einzigartig sein und wird erneut bestätigt (Vorgabe Reto, 12.12.2026). Der Auftrag verlangt das aktuelle Passwort und geht nur in der Oberfläche, nicht über MCP oder API-Schlüssel; höchstens fünf Versuche in zehn Minuten. Der Link geht an die neue Adresse, gilt 24 Stunden und nur einmal. Bis zur Bestätigung gilt die alte Adresse. Ist die Adresse schon vergeben, meldet die API `email_vergeben` (409, «Diese E-Mail-Adresse ist bei Rebell bereits vergeben»; Entscheid Reto, 12.12.2026); das erfährt nur, wer angemeldet ist und sein Passwort eingegeben hat. Nach dem Wechsel geht ein Hinweis an die bisherige Adresse.
+
+## Regeln zum Kontenplan
+
+Diese Regeln gelten für REST, MCP und die Oberfläche gleich (Entscheide Reto, 12.12.2026). Die Datenbank erzwingt sie (Migration `0015_kontenplan.sql`). Auf der Seite «Einstellungen › Kontenplan» stehen sie nicht als Hinweistext, sondern hier und in der In-App-Hilfe.
+
+- **Wer ändern darf:** Konten anlegen, ändern, sperren, aktivieren und löschen darf nur der Inhaber des Unternehmens. API-Schlüssel sind nie Inhaber. Lesen darf, wer das Unternehmen lesen darf.
+- **Anlegen:** Nummer mit 3 bis 6 Ziffern, im Unternehmen eindeutig (`konto_nummer_vergeben`, 409). Bezeichnung, Art und Gruppe sind Pflicht. Die Gruppe stammt aus dem KMU-Kontenrahmen und muss zur Art passen (`GET /v1/kontengruppen`). Neue Konten sind in CHF. Sammelkonten lassen sich nicht anlegen.
+- **Bebucht:** Ein Konto gilt als bebucht, sobald eine Buchungszeile es nennt, auch im Entwurf oder storniert (Feld `bebucht`). Dann bleiben Nummer und Art fest, und das Konto ist nicht löschbar (`konto_bebucht`, 409). Bezeichnung, Gruppe, MWST, MWST-Code und Pflicht-Kostenstelle bleiben änderbar.
+- **Gesperrt:** Ein gesperrtes Konto lässt sich nicht ändern und nicht löschen, nur wieder aktivieren (`gesperrt: false`, ohne weitere Felder). Buchen und neue Entwurfszeilen auf das Konto werden abgelehnt (`konto_gesperrt`, 422). Bestehende Entwürfe bleiben; sie lassen sich erst buchen, wenn das Konto wieder aktiv ist oder die Zeile auf ein anderes Konto geändert wurde. Dasselbe gilt für das Storno einer Buchung auf einem gesperrten Konto. Sperren geht auch mit Saldo.
+- **Systemkonten:** Sammelkonten Debitoren und Kreditoren und Konten, auf die ein aktiver MWST-Code bucht (Feld `systemkonto`), lassen sich weder sperren noch löschen (`konto_systemkonto`, 409). Ein Konto hinter einem gesperrten MWST-Code lässt sich sperren, aber nicht löschen.
+- **MWST je Konto:** `ja`: jede Buchungszeile auf dem Konto braucht einen MWST-Code (`mwst_code_fehlt`, 422). `nein`: ein MWST-Code auf dem Konto wird abgelehnt (`mwst_code_nicht_erlaubt`, 422); das Konto hat dann auch keinen vorgeschlagenen MWST-Code. `optional`: beides geht. Die Regel gilt nur für Unternehmen mit MWST, ab der Änderung, und nicht für Stornos. Das frühere Feld `mwstPflicht` gibt es nicht mehr: bisher Pflicht wurde `ja`, alles andere `optional`.
+- **Löschen:** Nur ein Konto, das nie bebucht wurde, nicht gesperrt und kein Systemkonto ist. Das Änderungsprotokoll hält auch das Löschen fest.

@@ -16,6 +16,7 @@ import {
   geschaeftsjahrEroeffnen,
   kontenErgaenzen,
   kontenListe,
+  kontenVorlageFehlend,
   kontoSaldo,
   periodeAbschliessen,
   protokollBuchung,
@@ -30,7 +31,13 @@ import {
   unternehmenEinrichten,
   bankverbindungen,
   bankverbindungHinzufuegen,
-  kontoEinstellen,
+  kontoAendern,
+  kontoAnlegen,
+  kontoLoeschen,
+  kontengruppen,
+  type KontoArt,
+  type KontoEingabe,
+  type KontoMwst,
   kostenstelleAendern,
   kostenstelleAnlegen,
   kostenstellenListe,
@@ -472,6 +479,12 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     als(req, (trx, k) => kontenListe(trx, k, req.params.unternehmenId)),
   );
 
+  app.get<U>(
+    "/v1/unternehmen/:unternehmenId/konten/vorlage",
+    { schema: { tags: ["Stammdaten"], summary: "Konten des vollständigen KMU-Kontenrahmens, die im Unternehmen noch fehlen (zum Ergänzen)", params: UP, response: fehler(401, 403, 409) } },
+    (req) => als(req, (trx, k) => kontenVorlageFehlend(trx, k, req.params.unternehmenId)),
+  );
+
   app.post<U & { Body: { nummern: string[] } }>(
     "/v1/unternehmen/:unternehmenId/konten/ergaenzen",
     {
@@ -504,25 +517,81 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     (req) => als(req, (trx, k) => kontoSaldo(trx, k, req.params.unternehmenId, req.params.nummer, req.query.bis)),
   );
 
-  app.patch<U & { Params: { nummer: string }; Body: { kostenstellePflicht?: boolean; mwstPflicht?: boolean; gesperrt?: boolean } }>(
+  // Kontenplan (Sprint 7): anlegen, ändern, sperren, löschen. Nur der Inhaber; die Regeln erzwingt die Datenbank.
+  const KontoP = { type: "object", required: ["unternehmenId", "nummer"], properties: { unternehmenId: Uuid, nummer: { type: "string", pattern: "^\\d{3,6}$" } } };
+  const kontoFelder = {
+    nummer: { type: "string", pattern: "^\\d{3,6}$", description: "3 bis 6 Ziffern, im Unternehmen eindeutig" },
+    bezeichnung: { type: "string", minLength: 1, maxLength: 120 },
+    art: { type: "string", enum: ["aktiv", "passiv", "aufwand", "ertrag"] },
+    gruppe: { type: "string", minLength: 1, maxLength: 120, description: "Kontengruppe des KMU-Kontenrahmens, passend zur Art (siehe GET …/kontengruppen)" },
+    mwst: { type: "string", enum: ["ja", "nein", "optional"], description: "ja: beim Buchen ist ein MWST-Code Pflicht; nein: ein MWST-Code wird abgelehnt; optional: beides geht (gilt bei Unternehmen mit MWST)" },
+    mwstCodeId: { ...Uuid, nullable: true, description: "Vorgeschlagener MWST-Code beim Erfassen; null entfernt ihn" },
+    kostenstellePflicht: { type: "boolean" },
+  };
+
+  app.get(
+    "/v1/kontengruppen",
+    { schema: { tags: ["Stammdaten"], summary: "Kontengruppen des KMU-Kontenrahmens je Art (Auswahl beim Anlegen und Ändern eines Kontos)", response: fehler(401) } },
+    async (req) => {
+      await als(req, async () => undefined);
+      return kontengruppen();
+    },
+  );
+
+  app.post<U & { Body: { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string; mwst?: KontoMwst; mwstCodeId?: string | null; kostenstellePflicht?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/konten",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Eigenes Konto anlegen (nur Inhaber)",
+        description: "Legt ein Konto in CHF an. Die Gruppe bestimmt die Stelle in Bilanz und Erfolgsrechnung. Sammelkonten lassen sich nicht anlegen.",
+        params: UP,
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, required: ["nummer", "bezeichnung", "art", "gruppe"], properties: kontoFelder },
+        response: fehler(400, 401, 403, 409, 422),
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      const r = await als(req, (trx, k) => kontoAnlegen(trx, k, req.params.unternehmenId, req.body));
+      return reply.status(201).send(r);
+    },
+  );
+
+  app.patch<U & { Params: { nummer: string }; Body: KontoEingabe }>(
     "/v1/unternehmen/:unternehmenId/konten/:nummer",
     {
       schema: {
         tags: ["Stammdaten"],
-        summary: "Konto einstellen: Pflicht-Kostenstelle, MWST-Pflicht, Sperre",
-        params: { type: "object", properties: { unternehmenId: Uuid, nummer: { type: "string" } } },
+        summary: "Konto ändern, sperren oder aktivieren (nur Inhaber)",
+        description:
+          "Nur die angegebenen Felder ändern sich. Bebuchtes Konto (eine Buchungszeile nennt es, auch im Entwurf): Nummer und Art bleiben fest (konto_bebucht). " +
+          "Gesperrtes Konto: nur «gesperrt: false» ist erlaubt (konto_gesperrt). Sammelkonten und Konten hinter aktiven MWST-Codes lassen sich nicht sperren (konto_systemkonto).",
+        params: KontoP,
         headers: idemKopf,
-        body: { type: "object", additionalProperties: false, minProperties: 1, properties: {
-          kostenstellePflicht: { type: "boolean" },
-          mwstPflicht: { type: "boolean", description: "true: beim Buchen ist auf diesem Konto ein MWST-Code Pflicht (Unternehmen mit MWST)" },
-          gesperrt: { type: "boolean" },
-        } },
-        response: fehler(400, 401, 403, 404),
+        body: { type: "object", additionalProperties: false, minProperties: 1, properties: { ...kontoFelder, gesperrt: { type: "boolean" } } },
+        response: fehler(400, 401, 403, 404, 409, 422),
       },
     },
     async (req) => {
       idempotenz(req);
-      return als(req, (trx, k) => kontoEinstellen(trx, k, req.params.unternehmenId, req.params.nummer, req.body));
+      return als(req, (trx, k) => kontoAendern(trx, k, req.params.unternehmenId, req.params.nummer, req.body));
+    },
+  );
+
+  app.delete<U & { Params: { nummer: string } }>(
+    "/v1/unternehmen/:unternehmenId/konten/:nummer",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Konto löschen (nur Inhaber; nur unbebucht, nicht gesperrt, kein Systemkonto)",
+        params: KontoP,
+        response: fehler(401, 403, 404, 409, 422),
+      },
+    },
+    async (req, reply) => {
+      await als(req, (trx, k) => kontoLoeschen(trx, k, req.params.unternehmenId, req.params.nummer));
+      return reply.status(204).send();
     },
   );
 

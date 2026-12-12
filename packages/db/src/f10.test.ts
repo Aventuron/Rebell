@@ -14,7 +14,7 @@ import {
   geschaeftsjahrEroeffnen,
   kontenListe,
   kontenplanEinrichten,
-  kontoEinstellen,
+  kontoAendern,
   partnerAendern,
   partnerAnlegen,
   zahlungsbedingungAendern,
@@ -117,7 +117,7 @@ describe("F10: Belegdatum und Steuerdatum", () => {
 
 describe("F10 AK3: Konto mit MWST-Pflicht", () => {
   it("ohne MWST-Code lehnt die Datenbank das Buchen ab, mit Code geht es", async () => {
-    await rebell.als(inhaber, "api", (trx, k) => kontoEinstellen(trx, k, u1, "4200", { mwstPflicht: true }));
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "4200", { mwst: "ja" }));
     const id = (await rebell.als(inhaber, "api", (trx, k) => buchungErfassen(trx, k, { unternehmenId: u1, datum: "2026-03-20", zeilen: zeilen("4200", "1020") }))).buchung.id;
     expect(await fehlerCode(rebell.als(inhaber, "api", (trx, k) => buchungBuchen(trx, k, id)))).toBe("mwst_code_fehlt");
     // auch direkt per SQL (ohne Anwendung)
@@ -127,14 +127,14 @@ describe("F10 AK3: Konto mit MWST-Pflicht", () => {
   });
 
   it("Storno einer früheren Buchung ohne Code bleibt möglich", async () => {
-    await rebell.als(inhaber, "api", (trx, k) => kontoEinstellen(trx, k, u1, "6500", { mwstPflicht: false }));
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "6500", { mwst: "optional" }));
     const s = await rebell.als(inhaber, "api", async (trx, k) => {
       const { buchung } = await buchungErfassen(trx, k, { unternehmenId: u1, datum: "2026-03-21", zeilen: zeilen("6500", "1020"), buchen: true });
-      await kontoEinstellen(trx, k, u1, "6500", { mwstPflicht: true });
+      await kontoAendern(trx, k, u1, "6500", { mwst: "ja" });
       return buchungStornieren(trx, k, buchung.id);
     });
     expect(s.status).toBe("gebucht");
-    await rebell.als(inhaber, "api", (trx, k) => kontoEinstellen(trx, k, u1, "6500", { mwstPflicht: false }));
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "6500", { mwst: "optional" }));
   });
 
   it("gilt nicht für Unternehmen ohne MWST", async () => {
@@ -142,7 +142,7 @@ describe("F10 AK3: Konto mit MWST-Pflicht", () => {
       await kontenplanEinrichten(trx, k, u2, "ag", "schlank", "keine");
       await geschaeftsjahrEroeffnen(trx, k, u2, "2026-01-01");
       const kt = Object.fromEntries((await kontenListe(trx, k, u2)).map((x) => [x.nummer, x.id]));
-      await kontoEinstellen(trx, k, u2, "3200", { mwstPflicht: true });
+      await kontoAendern(trx, k, u2, "3200", { mwst: "ja" });
       return buchungErfassen(trx, k, {
         unternehmenId: u2, datum: "2026-03-20", buchen: true,
         zeilen: [{ kontoId: kt["1020"]!, seite: "S", betrag: "50.00" }, { kontoId: kt["3200"]!, seite: "H", betrag: "50.00" }],

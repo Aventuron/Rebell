@@ -84,12 +84,32 @@ describe("F5 MCP-Server", () => {
     await c.close();
   });
 
+  it("Sprint 7: Kontenplan über MCP: lesen mit den neuen Feldern; anlegen, ändern, löschen nur für den Inhaber (ein Schlüssel ist keiner)", async () => {
+    const c = await verbinden(ENTWURF);
+    const konten = JSON.parse(inhalt(await c.callTool({ name: "konto_abfragen", arguments: { unternehmenId: u1 } }))) as { nummer: string; mwst: string; bebucht: boolean; systemkonto: boolean }[];
+    expect(konten.find((k) => k.nummer === "2200")).toMatchObject({ mwst: "optional", systemkonto: true });
+    expect(konten.find((k) => k.nummer === "1020")).toMatchObject({ systemkonto: false });
+    const anlegen = await c.callTool({ name: "konto_anlegen", arguments: { unternehmenId: u1, nummer: "6588", bezeichnung: "Cloud", art: "aufwand", gruppe: "65 Verwaltungs- und Informatikaufwand", idempotenzSchluessel: "mcp-s7-0001" } });
+    expect(anlegen.isError).toBe(true);
+    expect(inhalt(anlegen)).toContain("keine_berechtigung");
+    const aendern = await c.callTool({ name: "konto_aendern", arguments: { unternehmenId: u1, kontonummer: "6500", gesperrt: true, idempotenzSchluessel: "mcp-s7-0002" } });
+    expect(inhalt(aendern)).toContain("keine_berechtigung");
+    const leer = await c.callTool({ name: "konto_aendern", arguments: { unternehmenId: u1, kontonummer: "6500", idempotenzSchluessel: "mcp-s7-0003" } });
+    expect(inhalt(leer)).toContain("ungueltige_eingabe");
+    const loeschen = await c.callTool({ name: "konto_loeschen", arguments: { unternehmenId: u1, kontonummer: "6500" } });
+    expect(loeschen.isError).toBe(true);
+    expect(inhalt(loeschen)).toContain("keine_berechtigung");
+    const fremd = await c.callTool({ name: "konto_aendern", arguments: { unternehmenId: u2, kontonummer: "6500", bezeichnung: "fremd", idempotenzSchluessel: "mcp-s7-0004" } });
+    expect(fremd.isError).toBe(true);
+    await c.close();
+  });
+
   it("bietet die Werkzeuge an", async () => {
     const c = await verbinden(ENTWURF);
     const { tools } = await c.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
       "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
-      "konto_abfragen", "kostenstelle_anlegen", "kostenstellen_auflisten", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
+      "konto_abfragen", "konto_aendern", "konto_anlegen", "konto_loeschen", "kostenstelle_anlegen", "kostenstellen_auflisten", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
       "zahlungsbedingung_anlegen", "zahlungsbedingungen_auflisten",
     ]);
     await c.close();

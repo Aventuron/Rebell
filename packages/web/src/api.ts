@@ -74,7 +74,30 @@ export interface Konto {
   gesperrt: boolean;
   sammelkonto: string | null;
   kostenstelle_pflicht?: boolean;
+  /** ja: MWST-Code beim Buchen Pflicht; nein: nicht erlaubt; optional: beides geht */
+  mwst?: KontoMwst;
+  mwst_code_id?: string | null;
+  /** eine Buchungszeile nennt das Konto (auch im Entwurf): Nummer und Art fest, nicht löschbar */
+  bebucht?: boolean;
+  /** Sammelkonto oder Konto hinter einem aktiven MWST-Code: weder sperren noch löschen */
+  systemkonto?: boolean;
 }
+
+export type KontoArt = "aktiv" | "passiv" | "aufwand" | "ertrag";
+export type KontoMwst = "ja" | "nein" | "optional";
+export interface KontoEingabe {
+  nummer?: string;
+  bezeichnung?: string;
+  art?: KontoArt;
+  gruppe?: string;
+  mwst?: KontoMwst;
+  mwstCodeId?: string | null;
+  kostenstellePflicht?: boolean;
+  gesperrt?: boolean;
+}
+export interface Kontengruppe { art: KontoArt; gruppe: string }
+export interface VorlageKonto { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string }
+export interface MwstCode { id: string; kuerzel: string; bezeichnung: string | { de?: string }; gesperrt: boolean }
 
 export interface Kostenstelle {
   id: string;
@@ -288,6 +311,14 @@ export const api = {
   emailAendern: (b: { email: string; passwort: string }) => aufruf<{ status: string; email: string }>("POST", "/v1/profil/email", b),
   emailWechselBestaetigen: (token: string) => aufruf<{ status: string; email: string }>("POST", "/v1/profil/email/bestaetigen", { token }),
   konten: (uid: string) => aufruf<Konto[]>("GET", `${u(uid)}/konten`),
+  // Kontenplan (Sprint 7)
+  kontengruppen: () => aufruf<Kontengruppe[]>("GET", "/v1/kontengruppen"),
+  mwstCodes: (uid: string) => aufruf<MwstCode[]>("GET", `${u(uid)}/mwst-codes`),
+  kontoAnlegen: (uid: string, b: KontoEingabe) => aufruf<unknown>("POST", `${u(uid)}/konten`, b, true),
+  kontoAendern: (uid: string, nummer: string, b: KontoEingabe) => aufruf<unknown>("PATCH", `${u(uid)}/konten/${encodeURIComponent(nummer)}`, b, true),
+  kontoLoeschen: (uid: string, nummer: string) => aufruf<void>("DELETE", `${u(uid)}/konten/${encodeURIComponent(nummer)}`),
+  kontenVorlage: (uid: string) => aufruf<VorlageKonto[]>("GET", `${u(uid)}/konten/vorlage`),
+  kontenErgaenzen: (uid: string, nummern: string[]) => aufruf<{ ergaenzt: number }>("POST", `${u(uid)}/konten/ergaenzen`, { nummern }, true),
   kostenstellen: (uid: string) => aufruf<Kostenstelle[]>("GET", `${u(uid)}/kostenstellen`),
   journal: (uid: string, f: { status?: Status; nach?: string } = {}) => {
     const q = new URLSearchParams({ anzahl: "200", mitZeilen: "true" });

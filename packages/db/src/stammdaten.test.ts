@@ -14,7 +14,7 @@ import {
   geschaeftsjahrEroeffnen,
   kontenListe,
   kontenplanEinrichten,
-  kontoEinstellen,
+  kontoAendern,
   kostenstelleAendern,
   kostenstelleAnlegen,
   kostenstellenListe,
@@ -126,7 +126,7 @@ describe("F7 AK2: Pflicht-Kostenstelle von der Datenbank erzwungen", () => {
       sql`insert into rebell.kostenstelle (mandant_id, unternehmen_id, nummer, bezeichnung) values (${k.mandantId}, ${u1}, '301', 'X')`.execute(trx));
     expect(await fehlerCode(direkt)).toBe("keine_berechtigung");
     expect((await rebell.als(lesend, "api", (trx, k) => kostenstellenListe(trx, k, u1))).map((x) => x.nummer)).toEqual(["200", "900"]);
-    await rebell.als(inhaber, "api", (trx, k) => kontoEinstellen(trx, k, u1, "6000", { kostenstellePflicht: true }));
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "6000", { kostenstellePflicht: true }));
   });
 
   const zeilen = (ks?: string) => [

@@ -101,3 +101,22 @@ main.anmelden form > button { margin-top: 1rem; }
 .paar.schmal-breit { grid-template-columns: 1fr 3fr; }
 .aktionen.ohne-abstand { margin-top: 0; }
 textarea { font: inherit; padding: .35rem .5rem; border: 1px solid #d6d3d1; border-radius: 6px; }
+
+/* Kontenplan (Sprint 7) */
+.aktionen.oben { margin: 0 0 .5rem; }
+table.kontenplan { font-size: .9rem; }
+table.kontenplan td.nummer, table.raster td.nummer { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.kontenplan tr.gesperrt td { color: #78716c; }
+table.kontenplan .marke { margin: 0 .3rem 0 0; white-space: nowrap; }
+.marke.grau { background: #e7e5e4; color: #44403c; }
+td.zeilenaktionen { white-space: nowrap; }
+td.zeilenaktionen button { margin-right: .3rem; }
+button.klein { padding: .15rem .55rem; font-size: .8rem; }
+.dialog.hoch { top: 8%; max-height: 84vh; overflow: auto; box-sizing: border-box; }
+.dialog.breit { width: min(48rem, 94vw); }
+.rollbereich { max-height: 52vh; overflow: auto; border: 1px solid #e7e5e4; border-radius: 6px; }
+label.haken { display: flex !important; align-items: center; gap: .5rem; }
+.kopfzeile.filter label { display: grid; gap: .2rem; }
+.dialog.hoch .formular { max-width: none; }
+.dialog.hoch .formular input:not([type="checkbox"]), .dialog.hoch .formular select { width: 100%; min-width: 0; box-sizing: border-box; }
+.dialog.hoch .paar > label { min-width: 0; }

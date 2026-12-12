@@ -119,7 +119,7 @@ export interface Konto {
   mwst_code_id: string | null;
   sammelkonto: "debitoren" | "kreditoren" | null;
   kostenstelle_pflicht: Standard<boolean>;
-  mwst_pflicht: Standard<boolean>;
+  mwst: Standard<"ja" | "nein" | "optional">;
   gesperrt: Standard<boolean>;
   erstellt_am: Zeitpunkt;
 }

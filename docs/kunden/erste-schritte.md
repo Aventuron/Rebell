@@ -62,7 +62,7 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 - **Ändern**: Klick auf den Text öffnet die Buchung. Entwürfe kannst du dort ändern, um Zeilen ergänzen (Sammelbuchung), freigeben oder löschen.
 - **Kostenstelle**: Verlangt ein Konto eine Kostenstelle (z. B. Mietaufwand), gib sie im Feld «Kostenstelle» an. Ohne sie lässt sich die Buchung nicht freigeben.
 - **Belegdatum und Steuerdatum**: Neben dem Buchungsdatum hat jede Buchung ein Belegdatum (z. B. das Rechnungsdatum) und ein Steuerdatum. Beide sind gleich dem Buchungsdatum, solange du nichts anderes angibst (heute über die API und Claude). Die Periode richtet sich nach dem Buchungsdatum; das Steuerdatum bestimmt bei vereinbartem Entgelt, in welche MWST-Abrechnung die Buchung gehört.
-- **MWST-Pflicht**: Ist bei einem Konto die MWST-Pflicht eingeschaltet, lässt sich eine Buchung darauf nur mit MWST-Code freigeben (nur bei Unternehmen mit MWST).
+- **MWST je Konto**: Im Kontenplan stellst du je Konto ein, ob MWST «Ja», «Nein» oder «Optional» gilt. Bei «Ja» lässt sich eine Buchung auf dem Konto nur mit MWST-Code freigeben, bei «Nein» nur ohne (nur bei Unternehmen mit MWST).
 - **Stornieren**: Gebuchtes öffnen, «Stornieren», Datum wählen. Es entsteht eine Gegenbuchung mit eigener Belegnummer.
 - **Belege**: In einer Buchung unter «Belege» eine Datei (PDF, JPEG, PNG, höchstens 20 MB) wählen. Sie wird archiviert und mit der Buchung verknüpft. Ein Beleg kann zu mehreren Buchungen gehören. Archivierte Belege lassen sich weder ändern noch löschen, bis die Aufbewahrungsfrist abgelaufen ist (10 Jahre ab Ende des Geschäftsjahres, OR Art. 958f); lädst du denselben Beleg nochmals hoch, gibt es kein zweites Exemplar. Jeder Abruf und jede Verknüpfung wird festgehalten und sofort versiegelt. Meldet Rebell «Das Belegarchiv ist im Moment nicht verfügbar», versuche es etwas später nochmals: Rebell nimmt dann vorübergehend keine Belege an und zeigt keine an, damit nichts ohne Siegel bleibt. Unter «Archiv» siehst du alle Belege und kannst mit «Archiv prüfen» nachweisen, dass nichts verändert wurde.
 - **Berichte**: Bilanz (per Stichtag), Erfolgsrechnung (Zeitraum) und Saldenliste. Standard ist die Mindestgliederung nach OR Art. 959a und 959b; mit «Detail nach Kontengruppen» siehst du zusätzlich die Gruppen des KMU-Kontenrahmens und die einzelnen Konten. Export als PDF oder CSV (öffnet in Excel). Es zählen nur gebuchte Buchungen, keine Entwürfe. Solange das Geschäftsjahr nicht abgeschlossen ist, steht der Gewinn oder Verlust in der Bilanz im Eigenkapital als «Ergebnis (Erfolgskonten noch nicht abgeschlossen)».
@@ -79,7 +79,16 @@ Einen Entwurf freigeben (buchen) kannst du heute über die API (`POST …/buchun
 
 ## 4. Kontenplan
 
-Beim Anlegen eines Unternehmens wählst du zwischen dem vollständigen KMU-Kontenrahmen und einer schlanken Auswahl. Fehlende Konten aus dem Rahmen ergänzt du jederzeit. Konten mit Bewegungen lassen sich nicht löschen, nur sperren.
+Beim Anlegen eines Unternehmens wählst du zwischen dem vollständigen KMU-Kontenrahmen und einer schlanken Auswahl. Danach passt du den Kontenplan selbst an: im Menu links unter «Einstellungen › Kontenplan». Den Bereich sieht nur der Inhaber des Unternehmens.
+
+- **Tabelle:** Alle Konten mit Nummer, Bezeichnung, Art, Gruppe, MWST, Pflicht-Kostenstelle und Status. Du suchst nach Nummer, Bezeichnung oder Gruppe und filterst nach «Aktiv» oder «Gesperrt».
+- **Konto anlegen:** Nummer (3 bis 6 Ziffern), Bezeichnung, Art und Gruppe. Die Gruppe bestimmt, wo das Konto in Bilanz und Erfolgsrechnung steht.
+- **Aus KMU-Kontenrahmen ergänzen:** Zeigt die Konten des vollständigen Kontenrahmens, die dir noch fehlen. Du hakst an, was du brauchst.
+- **Bearbeiten:** Solange ein Konto nicht bebucht ist, kannst du alles ändern. Sobald eine Buchung das Konto nennt (auch ein Entwurf), bleiben Nummer und Art fest. Bezeichnung, Gruppe, MWST, MWST-Code und Pflicht-Kostenstelle kannst du weiterhin ändern.
+- **Sperren und Aktivieren:** Ein gesperrtes Konto lässt sich nicht mehr bebuchen und nicht ändern, bis du es wieder aktivierst. In den Berichten bleibt es sichtbar. Die Sammelkonten Debitoren und Kreditoren und die MWST-Konten lassen sich nicht sperren.
+- **Löschen:** Nur Konten, die nie bebucht wurden. Alle anderen sperrst du.
+
+Dasselbe geht mit Claude: «Konto anlegen», «Konto ändern, sperren oder aktivieren», «Konto löschen».
 
 ## 5. API für Entwickler
 
