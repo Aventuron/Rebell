@@ -77,12 +77,11 @@ describe("Sprint 5: E-Mail-Adresse ändern", () => {
     expect((await ruf("GET", "/v1/profil", anna)).json()).toMatchObject({ email: ANNA, emailNeu: null });
   });
 
-  it("vergebene Adresse: gleiche Antwort, kein Wechsel, Hinweis an die Inhaberin der Adresse", async () => {
+  it("vergebene Adresse: Meldung «bereits vergeben», kein Wechsel, keine E-Mail", async () => {
     const r = await wechseln(anna, ` ${BEAT.toUpperCase()} `);
-    expect(r.statusCode).toBe(202);
-    expect(r.json().status).toBe("bestaetigung_gesendet");
-    await new Promise((f) => setTimeout(f, 50));
-    expect(post.gesendet.filter((n) => n.an === BEAT).map((n) => n.betreff)).toEqual(["Rebell: Für diese E-Mail-Adresse gibt es schon ein Konto"]);
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toMatchObject({ code: "email_vergeben", title: "Diese E-Mail-Adresse ist bei Rebell bereits vergeben" });
+    expect(post.gesendet).toHaveLength(0);
     expect((await ruf("GET", "/v1/profil", anna)).json().emailNeu).toBeNull();
     expect((await t.admin.query("select count(*)::int as n from rebell.email_wechsel")).rows[0].n).toBe(0);
   });
@@ -119,11 +118,13 @@ describe("Sprint 5: E-Mail-Adresse ändern", () => {
     expect(post.gesendet.some((n) => n.an === ANNA && n.betreff === "Rebell: Deine E-Mail-Adresse wurde geändert")).toBe(true);
   });
 
-  it("Adresse wird zwischen Auftrag und Bestätigung vergeben: der Link gilt nicht mehr (409)", async () => {
+  it("Adresse wird zwischen Auftrag und Bestätigung vergeben: die Bestätigung meldet «bereits vergeben» (409)", async () => {
     expect((await wechseln(beat, "frei@neu.test")).statusCode).toBe(202);
     const token = tokenAus("frei@neu.test");
     await t.admin.query("select * from rebell.mandant_eroeffnen('Dritte', 'Dritte GmbH', 'gmbh', 'Dritte Person', 'frei@neu.test')");
-    expect((await bestaetigen(token)).statusCode).toBe(409);
+    const r = await bestaetigen(token);
+    expect(r.statusCode).toBe(409);
+    expect(r.json().code).toBe("email_vergeben");
     expect((await ruf("GET", "/v1/profil", beat)).json()).toMatchObject({ email: BEAT, emailNeu: null });
   });
 

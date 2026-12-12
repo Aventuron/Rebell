@@ -310,7 +310,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         tags: ["Zugang"],
         summary:
           "Unternehmen ändern (nur Inhaber): Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode (solange nichts mit MWST gebucht ist). " +
-          "Bei neuer Rechtsform bleibt der Kontenplan bestehen; fehlende Konten der neuen Rechtsform werden ergänzt.",
+          "Eine neue Rechtsform ändert nichts am Kontenplan.",
         params: UP,
         headers: idemKopf,
         body: {
@@ -370,12 +370,12 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         tags: ["Zugang"],
         summary:
           "E-Mail-Adresse ändern: sendet einen Link an die neue Adresse (24 Stunden gültig, einmal verwendbar). Verlangt das aktuelle Passwort. " +
-          "Die Antwort ist dieselbe, ob die Adresse frei oder schon vergeben ist.",
+          "Ist die Adresse in Rebell schon vergeben, antwortet der Aufruf mit email_vergeben (409).",
         body: {
           type: "object", additionalProperties: false, required: ["email", "passwort"],
           properties: { email: { type: "string", maxLength: 254, pattern: "^\\s*[^@\\s]+@[^@\\s]+\\.[^@\\s]+\\s*$" }, passwort: { type: "string", minLength: 1, maxLength: 128 } },
         },
-        response: fehler(400, 401, 403, 429, 503),
+        response: fehler(400, 401, 403, 409, 429, 503),
       },
     },
     async (req, reply) => {
@@ -396,8 +396,10 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         return { ergebnis: await emailWechselAnfordern(trx, k, neu, emailTokenHash(token)), vorname: p.vorname || p.name, alt: p.email };
       });
       if (r.ergebnis === "gleich") throw new FachFehler("ungueltige_eingabe", "Das ist bereits deine E-Mail-Adresse");
+      // Entscheid Reto 12.12.2026: Die Seite sagt, wenn die Adresse vergeben ist (nur der angemeldeten Person, nach der Passwortabfrage)
+      if (r.ergebnis === "vorhanden") throw new FachFehler("email_vergeben");
       const gruss = "\n\nFreundliche Grüsse\nRebell";
-      if (r.ergebnis === "angelegt") {
+      {
         try {
           await post.senden({
             an: neu,
@@ -412,17 +414,6 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
           req.log.error(err, "Bestätigungsmail für die neue E-Mail-Adresse nicht versendet");
           throw new FachFehler("post_fehler");
         }
-      } else {
-        // Die Antwort bleibt dieselbe; nur die Inhaberin der Adresse erfährt, dass sie schon ein Konto hat
-        post
-          .senden({
-            an: neu,
-            betreff: "Rebell: Für diese E-Mail-Adresse gibt es schon ein Konto",
-            text:
-              `Hallo\n\nJemand wollte diese E-Mail-Adresse für sein Konto bei Rebell verwenden. Für die Adresse gibt es aber schon ein Konto oder eine Registrierung, die auf die Genehmigung wartet.\n\n` +
-              `Du musst nichts tun; an deinem Konto ändert sich nichts.${gruss}`,
-          })
-          .catch((err) => req.log.error(err, "Hinweis «Adresse vergeben» nicht versendet"));
       }
       return reply.status(202).send({ status: "bestaetigung_gesendet", email: neu });
     },
@@ -441,7 +432,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     },
     async (req) => {
       const r = await emailWechselBestaetigen(opt.rebell.pool, emailTokenHash(req.body.token));
-      if (r.ergebnis === "vorhanden") throw new FachFehler("doppelt", "Für diese E-Mail-Adresse gibt es schon ein Konto");
+      if (r.ergebnis === "vorhanden") throw new FachFehler("email_vergeben");
       if (r.ergebnis !== "bestaetigt") throw new FachFehler("link_ungueltig");
       // Hinweis an die bisherige Adresse; ein Ausfall des Versands ändert nichts am Wechsel
       opt.post

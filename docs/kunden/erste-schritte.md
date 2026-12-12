@@ -20,9 +20,9 @@ Klicke auf der Anmeldeseite auf «Passwort vergessen?» und gib deine E-Mail-Adr
 
 Alles, was du bei der Registrierung angegeben hast, kannst du später ändern:
 
-- **Unternehmen:** Im Menu links unter «Einstellungen › Unternehmen» stehen Name, Rechtsform und Adresse des Unternehmens, dazu UID, MWST-Nummer und MWST-Methode. Ändern kann sie der Inhaber des Unternehmens. Die Rechtsform kannst du jederzeit wechseln; dein Kontenplan bleibt bestehen, fehlende Konten der neuen Rechtsform kommen dazu. Die MWST-Methode lässt sich nur wechseln, solange nichts mit MWST gebucht ist.
+- **Unternehmen:** Im Menu links unter «Einstellungen › Unternehmen» stehen Name, Rechtsform und Adresse des Unternehmens, dazu UID, MWST-Nummer und MWST-Methode. Ändern kann sie der Inhaber des Unternehmens. Die Rechtsform kannst du jederzeit wechseln; an deinem Kontenplan ändert sich dabei nichts. Die MWST-Methode lässt sich nur wechseln, solange nichts mit MWST gebucht ist.
 - **Vorname und Name:** Oben rechts unter deinem Namen im «Profil».
-- **E-Mail-Adresse:** Ebenfalls im «Profil». Gib die neue Adresse und dein aktuelles Passwort ein. Wir senden einen Link an die neue Adresse; er gilt 24 Stunden und nur einmal. Erst wenn du ihn öffnest, gilt die neue Adresse, auch für die Anmeldung. Bis dahin meldest du dich mit der bisherigen Adresse an. Jede Adresse gibt es bei Rebell nur einmal.
+- **E-Mail-Adresse:** Ebenfalls im «Profil». Gib die neue Adresse und dein aktuelles Passwort ein. Wir senden einen Link an die neue Adresse; er gilt 24 Stunden und nur einmal. Erst wenn du ihn öffnest, gilt die neue Adresse, auch für die Anmeldung. Bis dahin meldest du dich mit der bisherigen Adresse an. Jede Adresse gibt es bei Rebell nur einmal; ist sie schon vergeben, meldet die Seite das.
 
 Eine Sitzung gilt 12 Stunden. Zwei-Faktor mit einer Authenticator-App schaltest du in der Web-Oberfläche unter «Sicherheit» ein (Passwort bestätigen, QR-Code scannen, Code eingeben). Bewahre die Ersatzcodes sicher auf.
 

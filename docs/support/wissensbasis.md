@@ -93,14 +93,15 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | «Wo ändere ich die Adresse oder die Rechtsform des Unternehmens?» | – | Menu links «Einstellungen › Unternehmen». Den Bereich sieht nur der Inhaber des Unternehmens. |
 | keine_berechtigung (403) beim Ändern des Unternehmens | Der Zugang ist nicht Inhaber (Buchhalter, Lesend oder API-Schlüssel) | Der Inhaber ändert die Angaben selbst. |
 | stammdaten_unveraenderbar (409) bei der MWST-Methode | Es gibt schon Buchungen mit MWST | Die Methode bleibt; ein Wechsel ist nur möglich, solange nichts mit MWST gebucht ist. |
-| «Nach dem Wechsel der Rechtsform sind die alten Eigenkapitalkonten noch da.» | Der Kontenplan bleibt beim Wechsel bestehen; es kommen nur fehlende Konten dazu, nichts wird gelöscht oder umbenannt (z. B. 2800 behält seine Bezeichnung) | Nicht mehr gebrauchte Konten sperren, Bezeichnungen bei Bedarf anpassen lassen. Welche Konten zu verwenden sind, entscheidet der Kunde oder sein Treuhänder. |
+| «Nach dem Wechsel der Rechtsform sind die Konten noch dieselben.» | Der Wechsel der Rechtsform ändert nichts am Kontenplan (keine Konten ergänzt, gelöscht oder umbenannt) | Der Kunde passt den Kontenplan selbst an (Konten ergänzen, sperren). Welche Konten zu verwenden sind, entscheidet der Kunde oder sein Treuhänder. |
 | «PLZ: in der Schweiz vier Ziffern» | Land Schweiz mit anderer PLZ | PLZ korrigieren oder das richtige Land wählen. |
 | «Wo ändere ich meinen Namen oder meine E-Mail-Adresse?» | – | Oben rechts unter dem eigenen Namen, «Profil». |
 | passwort_falsch (403) beim Ändern der E-Mail-Adresse | Das aktuelle Passwort stimmt nicht | Richtiges Passwort eingeben; vergessen: abmelden und «Passwort vergessen?». |
-| Nach «E-Mail-Adresse ändern» kommt keine E-Mail | Spam-Ordner, Tippfehler, oder die Adresse hat bei Rebell schon ein Konto (die Seite verrät das absichtlich nicht) | Spam prüfen, Adresse prüfen, sonst eine andere Adresse verwenden. |
+| email_vergeben (409), «Diese E-Mail-Adresse ist bei Rebell bereits vergeben» | Die neue Adresse hat schon ein Konto oder eine wartende Registrierung | Eine andere Adresse verwenden. |
+| Nach «E-Mail-Adresse ändern» kommt keine E-Mail | Spam-Ordner oder Tippfehler in der Adresse | Spam prüfen, Adresse prüfen, Änderung nochmals verlangen. |
 | «Ich habe die Adresse geändert, kann mich aber nicht mit der neuen anmelden.» | Der Link in der E-Mail an die neue Adresse wurde noch nicht geöffnet; bis dahin gilt die alte | Mit der alten Adresse anmelden, Link öffnen. Im Profil steht «Wartet auf Bestätigung». |
 | link_ungueltig (410) beim Bestätigen der neuen Adresse | Link älter als 24 Stunden, schon verwendet oder durch einen neueren ersetzt | Im Profil die Änderung nochmals verlangen. |
-| doppelt (409) beim Bestätigen der neuen Adresse | Die Adresse wurde zwischen Auftrag und Bestätigung von jemand anderem belegt | Eine andere Adresse verwenden. |
+| email_vergeben (409) beim Bestätigen der neuen Adresse | Die Adresse wurde zwischen Auftrag und Bestätigung von jemand anderem belegt | Eine andere Adresse verwenden. |
 | zu_viele_anfragen (429) beim Ändern der E-Mail-Adresse | Mehr als fünf Versuche in zehn Minuten | Zehn Minuten warten. |
 | «Meine E-Mail-Adresse wurde geändert, aber nicht von mir.» (Hinweis an die bisherige Adresse) | Möglicher Missbrauch des Kontos | Sofort an das Entwicklungsteam melden. Der Support kann die Adresse nicht zurücksetzen. |
 

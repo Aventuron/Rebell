@@ -250,8 +250,7 @@ const UNTERNEHMEN_FELDER = ["id", "name", "rechtsform", "strasse", "strasse_nr",
 /**
  * Ändert Angaben des Unternehmens (nur Inhaber). Die MWST-Methode lässt sich nur wechseln, solange keine gebuchte
  * Zeile einen MWST-Code trägt; fehlende MWST-Codes der neuen Methode werden ergänzt.
- * Die Rechtsform ist jederzeit änderbar, auch nach Buchungen (Entscheid Reto 12.12.2026). Der Kontenplan bleibt dabei
- * bestehen; Konten der neuen Rechtsform aus dem schlanken Kontenplan, die noch fehlen, werden ergänzt. Nichts wird gelöscht.
+ * Die Rechtsform ist jederzeit änderbar, auch nach Buchungen; am Kontenplan ändert sich dabei nichts (Entscheid Reto 12.12.2026).
  */
 export async function unternehmenAendern(trx: Trx, k: Kontext, unternehmenId: string, e: UnternehmenAenderung) {
   istInhaber(k, unternehmenId);
@@ -275,7 +274,7 @@ export async function unternehmenAendern(trx: Trx, k: Kontext, unternehmenId: st
   }
   if (e.uid !== undefined) set.uid = e.uid ? uidNormalisieren(e.uid) : null;
   if (e.mwstNummer !== undefined) set.mwst_nummer = e.mwstNummer || null;
-  const alt = await trx.selectFrom("rebell.unternehmen").select(["mwst_methode", "rechtsform", "eingerichtet", "plz", "land"]).where("id", "=", unternehmenId).executeTakeFirstOrThrow();
+  const alt = await trx.selectFrom("rebell.unternehmen").select(["mwst_methode", "rechtsform", "plz", "land"]).where("id", "=", unternehmenId).executeTakeFirstOrThrow();
   // wie bei der Registrierung: in der Schweiz hat die PLZ vier Ziffern (geprüft, sobald PLZ oder Land ändern)
   if ((set.plz !== undefined || set.land !== undefined) && (set.land ?? alt.land) === "CH") {
     const plz = set.plz ?? alt.plz;
@@ -284,27 +283,6 @@ export async function unternehmenAendern(trx: Trx, k: Kontext, unternehmenId: st
   if (e.rechtsform !== undefined && e.rechtsform !== alt.rechtsform) {
     if (!RECHTSFORMEN.includes(e.rechtsform)) throw new FachFehler("ungueltige_eingabe", "Rechtsform");
     set.rechtsform = e.rechtsform;
-    // Ohne Kontenplan (noch nicht eingerichtet) gibt es nichts zu ergänzen
-    if (alt.eingerichtet) {
-      const vorhanden = new Set((await trx.selectFrom("rebell.konto").select("nummer").where("unternehmen_id", "=", unternehmenId).execute()).map((x) => x.nummer));
-      const fehlend = kontenFuer(e.rechtsform, "schlank").filter((kt) => kt.rechtsform !== "" && !vorhanden.has(kt.nummer));
-      if (fehlend.length) {
-        await trx
-          .insertInto("rebell.konto")
-          .values(
-            fehlend.map((kt) => ({
-              mandant_id: k.mandantId,
-              unternehmen_id: unternehmenId,
-              nummer: kt.nummer,
-              bezeichnung: JSON.stringify({ de: kt.bezeichnung }),
-              art: kt.art,
-              gruppe: kt.gruppe,
-              sammelkonto: kt.sammelkonto,
-            })),
-          )
-          .execute();
-      }
-    }
   }
   if (e.mwstMethode !== undefined && e.mwstMethode !== alt.mwst_methode) {
     const benutzt = await trx

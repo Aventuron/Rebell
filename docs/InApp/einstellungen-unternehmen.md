@@ -22,7 +22,7 @@ Der Name des Unternehmens, wie er in der Kopfzeile und auf Berichten erscheint. 
 
 **Rechtsform** (Auswahl)
 
-Einzelfirma, GmbH, AG oder Andere. Du kannst die Rechtsform jederzeit ändern, auch wenn schon gebucht ist. Dein Kontenplan bleibt dabei bestehen: Konten, die zur neuen Rechtsform gehören und noch fehlen, kommen dazu (zum Beispiel «2850 Privat» bei der Einzelfirma). Bestehende Konten werden weder gelöscht noch umbenannt. Die Bilanz richtet sich nach der gewählten Rechtsform.
+Einzelfirma, GmbH, AG oder Andere. Du kannst die Rechtsform jederzeit ändern, auch wenn schon gebucht ist. An deinem Kontenplan ändert sich dabei nichts; brauchst du andere Konten, passt du den Kontenplan selbst an. Die Bilanz richtet sich nach der gewählten Rechtsform.
 
 ## einstellungen-unternehmen.strasse
 

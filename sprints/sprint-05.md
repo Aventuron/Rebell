@@ -34,14 +34,18 @@ Von Reto (12.12.2026):
 3. Die E-Mail-Adresse ist änderbar; sie muss in Rebell einzigartig sein und wird erneut verifiziert.
 4. Der Hinweistext zur MWST-Methode und zum Inhaber steht nicht mehr auf der Seite, sondern in der Dokumentation (`dokumentation/05-API-und-MCP.md`, Abschnitt «Regeln zu Unternehmen und Profil»; dazu In-App-Hilfe und Kundendokumentation).
 
-Festlegungen von Claude, von Reto bei der Abnahme zu bestätigen:
+5. Beim nachträglichen Ändern der Rechtsform ändert sich nichts am Kontenplan (keine Konten ergänzt, gelöscht oder umbenannt). Die Bilanz richtet sich nach der neuen Rechtsform.
+6. Ist die neue E-Mail-Adresse schon vergeben, meldet die Seite «Diese E-Mail-Adresse ist bei Rebell bereits vergeben» (`email_vergeben`, 409).
 
-1. **Rechtsform und Kontenplan.** Beim Wechsel der Rechtsform bleibt der Kontenplan bestehen. Konten der neuen Rechtsform aus dem schlanken Kontenplan, die noch fehlen, werden ergänzt. Nichts wird gelöscht oder umbenannt (Konto 2800 behält seine Bezeichnung). Die Bilanz richtet sich nach der neuen Rechtsform.
-2. **Passwort für den E-Mail-Wechsel.** Die Änderung der E-Mail-Adresse verlangt das aktuelle Passwort, höchstens fünf Versuche in zehn Minuten, und geht nur in der Oberfläche (nicht über MCP oder API-Schlüssel). Grund: Wer die Adresse ändern kann, kann über «Passwort vergessen» das Konto übernehmen.
-3. **Bis zur Bestätigung gilt die alte Adresse.** Der Link geht an die neue Adresse, gilt 24 Stunden und nur einmal; ein neuer Auftrag ersetzt den alten. Die Sitzung bleibt bestehen. An die bisherige Adresse geht nach dem Wechsel ein Hinweis.
-4. **Vergebene Adresse.** Die Seite antwortet gleich wie bei einer freien Adresse (wie bei der Registrierung), damit niemand herausfinden kann, wer ein Konto hat. Die Inhaberin der Adresse erhält einen Hinweis; gewechselt wird nicht.
-5. **Bestehende Konten ohne Registrierung** (z. B. Testmandant) haben nur einen Anzeigenamen. Das Profil schlägt Vorname und Name daraus vor; getrennt gespeichert werden sie beim ersten Speichern.
-6. **Adresse wird Pflicht beim Speichern.** Unternehmen ohne Adresse (vor Sprint 3 angelegt) müssen sie beim nächsten Speichern der Seite erfassen.
+Festlegungen von Claude, von Reto am 12.12.2026 bestätigt («Passt»):
+
+1. **Passwort für den E-Mail-Wechsel.** Die Änderung der E-Mail-Adresse verlangt das aktuelle Passwort, höchstens fünf Versuche in zehn Minuten, und geht nur in der Oberfläche (nicht über MCP oder API-Schlüssel). Grund: Wer die Adresse ändern kann, kann über «Passwort vergessen» das Konto übernehmen.
+2. **Adresse wird Pflicht beim Speichern.** Unternehmen ohne Adresse (vor Sprint 3 angelegt) müssen sie beim nächsten Speichern der Seite erfassen.
+
+Weitere Festlegungen von Claude:
+
+1. **Bis zur Bestätigung gilt die alte Adresse.** Der Link geht an die neue Adresse, gilt 24 Stunden und nur einmal; ein neuer Auftrag ersetzt den alten. Die Sitzung bleibt bestehen. An die bisherige Adresse geht nach dem Wechsel ein Hinweis.
+2. **Bestehende Konten ohne Registrierung** (z. B. Testmandant) haben nur einen Anzeigenamen. Das Profil schlägt Vorname und Name daraus vor; getrennt gespeichert werden sie beim ersten Speichern.
 
 Technologie-Stack unverändert: keine neue Bibliothek, kein neuer Dienst. Die E-Mails gehen über den bestehenden Versand (nodemailer, Brevo).
 

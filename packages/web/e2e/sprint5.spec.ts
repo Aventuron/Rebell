@@ -141,11 +141,12 @@ test("E-Mail-Adresse ändern: Passwort nötig, Link an die neue Adresse, erst da
   expect(danach.some((m) => m.an === EMAIL && m.betreff.includes("wurde geändert"))).toBe(true);
 });
 
-test("vergebene Adresse: gleiche Meldung, aber kein Wechsel", async () => {
+test("vergebene Adresse: die Seite meldet «bereits vergeben», die Adresse bleibt", async () => {
   await seite.getByLabel("Neue E-Mail-Adresse").fill("reto@muster.test");
   await seite.getByLabel("Aktuelles Passwort").fill(PASSWORT);
   await seite.getByRole("button", { name: "E-Mail-Adresse ändern" }).click();
-  await expect(seite.getByRole("status").filter({ hasText: "reto@muster.test" })).toBeVisible();
+  await expect(seite.getByRole("alert").filter({ hasText: "vergeben" })).toContainText("Diese E-Mail-Adresse ist bei Rebell bereits vergeben");
+  await bild("4-profil-email-vergeben");
   await seite.reload();
   await expect(seite.getByRole("note")).toHaveCount(0);
   await expect(seite.getByLabel("Aktuelle E-Mail-Adresse")).toHaveValue(NEUE_EMAIL);

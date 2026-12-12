@@ -46,7 +46,7 @@ Diese neue Adresse hast du verlangt, aber noch nicht bestätigt. Öffne den Link
 
 **Neue E-Mail-Adresse** (Feld)
 
-Die Adresse, mit der du dich künftig anmelden willst. Jede Adresse gibt es bei Rebell nur einmal. Wir senden einen Link an die neue Adresse; erst wenn du ihn öffnest, gilt sie. Kommt keine E-Mail an, schau im Spam-Ordner nach. Kommt auch dort nichts an, ist die Adresse vielleicht schon bei Rebell vergeben.
+Die Adresse, mit der du dich künftig anmelden willst. Jede Adresse gibt es bei Rebell nur einmal. Wir senden einen Link an die neue Adresse; erst wenn du ihn öffnest, gilt sie. Ist die Adresse schon vergeben, meldet die Seite das, und es ändert sich nichts. Kommt keine E-Mail an, schau im Spam-Ordner nach.
 
 ## profil.passwort
 

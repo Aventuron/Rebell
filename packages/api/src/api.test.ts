@@ -128,7 +128,7 @@ describe("Anmeldung und Rechte", () => {
     expect(p.rows[0]).toEqual({ absender_typ: "benutzer", absender_id: inhaberId, vorher: "Zürich", nachher: "Winterthur" });
   });
 
-  it("Sprint 5: Rechtsform ist jederzeit änderbar, auch nach Buchungen; der Kontenplan bleibt, fehlende Konten kommen dazu", async () => {
+  it("Sprint 5: Rechtsform ist jederzeit änderbar, auch nach Buchungen; am Kontenplan ändert sich nichts", async () => {
     const ich = (idem: string) => ({ "x-test-benutzer": inhaberId, "idempotency-key": idem });
     const neu = await app.inject({ method: "POST", url: "/v1/unternehmen", headers: ich("s5-rf-anlegen-1"), payload: { name: "Wechsel GmbH", rechtsform: "gmbh", kontenplan: "schlank" } });
     const u = neu.json().id as string;
@@ -146,14 +146,13 @@ describe("Anmeldung und Rechte", () => {
     expect(r.statusCode).toBe(200);
     expect(r.json().rechtsform).toBe("einzelfirma");
     const nachher = await konten();
-    // nichts gelöscht, Privat (2850) und Jahresgewinn Einzelfirma (2891) ergänzt
-    for (const k of vorher) expect(nachher.some((n) => n.id === k.id)).toBe(true);
-    expect(nachher.map((k) => k.nummer)).toEqual(expect.arrayContaining(["2850", "2891", "2970"]));
-    // zurück und zu einer anderen Kapitalgesellschaft: ohne Fehler, ohne doppelte Konten
+    // der Kontenplan ist genau derselbe: nichts gelöscht, nichts ergänzt (Entscheid Reto)
+    expect(nachher).toEqual(vorher);
+    // zurück und zu einer anderen Kapitalgesellschaft: ebenfalls ohne Änderung am Kontenplan
     for (const [i, rechtsform] of ["ag", "andere", "gmbh"].entries()) {
       expect((await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u}`, headers: ich(`s5-rf-zurueck-${i}`), payload: { rechtsform } })).json().rechtsform).toBe(rechtsform);
     }
-    expect((await konten()).length).toBe(nachher.length);
+    expect(await konten()).toEqual(vorher);
   });
 
   it("Sprint 5: nur der Inhaber ändert das Unternehmen; kein Schlüssel, kein fremder Mandant", async () => {

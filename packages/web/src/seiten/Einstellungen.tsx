@@ -43,7 +43,6 @@ export function Einstellungen() {
         mwstMethode: t("methode"),
       });
       await qc.invalidateQueries({ queryKey: ["unternehmen"] });
-      await qc.invalidateQueries({ queryKey: ["konten", u] });
       setMeldung("Gespeichert.");
     } catch (err) {
       setFehler((err as Error).message);

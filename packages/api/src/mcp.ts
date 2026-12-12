@@ -84,7 +84,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       description:
         "Ändert die Stammdaten eines Unternehmens: Name, Rechtsform, Adresse (Strasse, Nr., PLZ, Ort, Land), UID, MWST-Nummer, MWST-Methode. " +
         "Nur der Inhaber darf das; nur die angegebenen Felder ändern sich. Die MWST-Methode lässt sich nur wechseln, solange nichts mit MWST gebucht ist. " +
-        "Bei neuer Rechtsform bleibt der Kontenplan bestehen, fehlende Konten der neuen Rechtsform werden ergänzt. " +
+        "Eine neue Rechtsform ändert nichts am Kontenplan. " +
         "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
       inputSchema: {
         unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
