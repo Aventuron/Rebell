@@ -12,7 +12,7 @@ Stand 6.12.2026 · Entwurf Phase 1. Alle Kosten sind Schätzungen ohne Angebote.
 | D4 | **E-Mail-Versand und -Empfang** | Gebraucht wird Versand (Rechnungen, Mitteilungen) und Empfang (Belege per Mail, eigene Adresse pro Unternehmen). Schweizer Anbieter bevorzugt (z. B. Infomaniak), europäische Alternativen vorhanden. | Zwei bis drei Anbieter auf Empfang mit Weiterleitung an eine API, Standort und Preis prüfen. | Betriebs-Agent |
 | D5 | **Qualifizierter Zeitstempel** | SwissSign ist anerkannte Anbieterin nach ZertES und bietet qualifizierte Zeitstempel über die Standardschnittstelle RFC 3161; nur der Prüfwert wird übermittelt, Daten in der Schweiz. Preis nur auf Offerte. Swisscom bietet qualifizierte Zeitstempel nur zusammen mit Siegeln auf eigenen Plattformen. | Offerte SwissSign für 1 Zeitstempel pro Tag und Mandant (bzw. 1 pro Tag gesamt, je nach Aufbau der Kette) einholen. | Reto (Anfrage an Anbieter) |
 | D6 | **flow.swiss Object Lock** | Arbeitsannahme (Reto, 6.12.2026): flow.swiss bietet Object Lock. Keine Angabe in der Dokumentation. | Anfrage später; bis dahin wird mit Object Lock geplant. Prüfwert-Kette und Versiegelung bleiben unabhängig davon. | Reto, später |
-| D7 | **Banana-Lizenz für .ac2-Direktimport** | Der Direktimport ist in der Roadmap "Kann" (nach Go-Live). Für das MVP genügt der Export aus Banana als Excel/CSV. | Abklärung auf nach Go-Live verschieben. | Compliance-Agent, später |
+| D7 | **Banana-Lizenz für .ac2-Direktimport** | Der Direktimport ist als "Kann" eingestuft (nach Go-Live). Für das MVP genügt der Export aus Banana als Excel/CSV. | Abklärung auf nach Go-Live verschieben. | Compliance-Agent, später |
 
 ## Betriebskosten nach Go-Live (vollständig, Schätzung)
 

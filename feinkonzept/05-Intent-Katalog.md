@@ -2,18 +2,18 @@
 
 Stand 6.12.2026 · Entwurf Phase 1. Jeder Intent wird von Reto bestätigt; erst dann leiten die Agenten Spezifikation und Tests ab. Nach G2 liegt jeder Intent als eigene Datei im Repository (intents/).
 
-Für alle Intents gelten die Definition of Done im Projektplan, das Datenmodell (04-Datenmodell.md) und die Autonomie-Regeln (03-KI-Rollen.md). Feldlisten sind Beispiele, nicht abschliessend. Gesetzes- und Normstände werden vor der Umsetzung an der offiziellen Quelle geprüft und im Intent vermerkt.
+Für alle Intents gelten das Datenmodell (04-Datenmodell.md) und die Autonomie-Regeln (03-KI-Rollen.md). Feldlisten sind Beispiele, nicht abschliessend. Gesetzes- und Normstände werden vor der Umsetzung an der offiziellen Quelle geprüft und im Intent vermerkt.
 
-| # | Intent | Agent | Priorität | Paket (Vorschlag) | Status |
-| --- | --- | --- | --- | --- | --- |
-| K1 | Eingangsrechnungen verbuchen | Kreditorenbuchhalter | Muss | 3 | von Reto bestätigt (6.12.2026) |
-| K2 | Ausgangsrechnungen erstellen | Debitorenbuchhalter | Muss | 4 | von Reto bestätigt (6.12.2026) |
-| K3 | Ausgangsrechnungen verbuchen | Debitorenbuchhalter | Muss | 4 | von Reto bestätigt (6.12.2026) |
-| K4 | Zahlungen abgleichen und verbuchen | Bankbuchhalter | Muss | 5 | von Reto bestätigt (6.12.2026) |
-| K5 | Monats- oder Quartalsabschluss buchen | Hauptbuchbuchhalter | Muss | 6 | von Reto bestätigt (6.12.2026) |
-| K6 | MWST-Abrechnung erstellen | Hauptbuchbuchhalter | Muss | 6 | von Reto bestätigt (6.12.2026) |
-| K7 | Jahresabschluss ohne Treuhänder | Hauptbuchbuchhalter | Muss | 7 | von Reto bestätigt (6.12.2026) |
-| K8 | Datenübernahme aus Drittsystemen | Hauptbuchbuchhalter | Muss | 2 | von Reto bestätigt (6.12.2026) |
+| # | Intent | Agent | Priorität | Status |
+| --- | --- | --- | --- | --- |
+| K1 | Eingangsrechnungen verbuchen | Kreditorenbuchhalter | Muss | von Reto bestätigt (6.12.2026) |
+| K2 | Ausgangsrechnungen erstellen | Debitorenbuchhalter | Muss | von Reto bestätigt (6.12.2026) |
+| K3 | Ausgangsrechnungen verbuchen | Debitorenbuchhalter | Muss | von Reto bestätigt (6.12.2026) |
+| K4 | Zahlungen abgleichen und verbuchen | Bankbuchhalter | Muss | von Reto bestätigt (6.12.2026) |
+| K5 | Monats- oder Quartalsabschluss buchen | Hauptbuchbuchhalter | Muss | von Reto bestätigt (6.12.2026) |
+| K6 | MWST-Abrechnung erstellen | Hauptbuchbuchhalter | Muss | von Reto bestätigt (6.12.2026) |
+| K7 | Jahresabschluss ohne Treuhänder | Hauptbuchbuchhalter | Muss | von Reto bestätigt (6.12.2026) |
+| K8 | Datenübernahme aus Drittsystemen | Hauptbuchbuchhalter | Muss | von Reto bestätigt (6.12.2026) |
 
 Fundament-Intents (Sprint 1, Dateien in intents/F1 bis F5): F1 Mandant, Unternehmen, Benutzer und Rollen; F2 Kontenplan und MWST-Codes; F3 Buchen über die API; F4 Änderungsprotokoll; F5 MCP- und Modell-Gateway-Grundgerüst. Status: von Reto bestätigt (6.12.2026).
 
