@@ -1,6 +1,6 @@
 # Sprint 5: Einstellung-Unternehmen
 
-Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · Abnahme durch Reto offen
+Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · von Reto abgenommen am 12.12.2026
 
 | | |
 | --- | --- |
@@ -56,6 +56,8 @@ Technologie-Stack unverändert: keine neue Bibliothek, kein neuer Dienst. Die E-
 - Oberfläche: `packages/web/e2e/sprint5.spec.ts` (5 Abläufe im Browser gegen die echte API), `f6.spec.ts` angepasst.
 - Bildschirmfotos: Projektdateien `phase3/sprint-05/`.
 
+Auf der Testumgebung ausgerollt am 12.12.2026 (Commit 66e016f, Migration 0013 angewendet) und von Reto dort geprüft.
+
 ## Für das Ausrollen
 
 1. Keine neuen Werte in der SOPS-Datei. Der E-Mail-Wechsel nutzt den bestehenden Versand (`SMTP_*`, Absender wie bei der Registrierung).
@@ -63,13 +65,14 @@ Technologie-Stack unverändert: keine neue Bibliothek, kein neuer Dienst. Die E-
 
 ## Checkliste vor Abschluss
 
-- [ ] Technologie-Stack: unverändert (geprüft; `dokumentation/01-Technologie-Stack.md` nur im Wortlaut der Zeile «E-Mail» ergänzt)
-- [ ] `dokumentation/`: `03-Datenmodell.md` (Unternehmen mit Adresse, Benutzer mit Vorname und Name, neue Tabelle `email_wechsel`), `05-API-und-MCP.md` (Endpunkte, GraphQL, MCP-Werkzeuge, neuer Abschnitt «Regeln zu Unternehmen und Profil»), `02-Infrastruktur.md` und `01-Technologie-Stack.md` (E-Mail-Versand nennt den Wechsel der E-Mail-Adresse); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Angaben zum Unternehmen und zu dir ändern»), `docs/support/wissensbasis.md` (Abschnitt «Unternehmen, Profil und E-Mail-Adresse»), `docs/InApp/einstellungen-unternehmen.md` (neu geschrieben), `docs/InApp/profil.md` und `docs/InApp/profil-email-bestaetigen.md` (neu), `docs/InApp/rahmen.md` und `docs/InApp/README.md` (Menupunkt «Profil»)
-- [ ] `sprints/`: dieses Dokument
+Mit Retos Abnahme vom 12.12.2026 («Der Sprint passt. Er kann abgeschlossen werden.») abgehakt.
+
+- [x] Technologie-Stack: unverändert (geprüft; `dokumentation/01-Technologie-Stack.md` nur im Wortlaut der Zeile «E-Mail» ergänzt)
+- [x] `dokumentation/`: `03-Datenmodell.md` (Unternehmen mit Adresse, Benutzer mit Vorname und Name, neue Tabelle `email_wechsel`), `05-API-und-MCP.md` (Endpunkte, GraphQL, MCP-Werkzeuge, neuer Abschnitt «Regeln zu Unternehmen und Profil»), `02-Infrastruktur.md` und `01-Technologie-Stack.md` (E-Mail-Versand nennt den Wechsel der E-Mail-Adresse); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Angaben zum Unternehmen und zu dir ändern»), `docs/support/wissensbasis.md` (Abschnitt «Unternehmen, Profil und E-Mail-Adresse»), `docs/InApp/einstellungen-unternehmen.md` (neu geschrieben), `docs/InApp/profil.md` und `docs/InApp/profil-email-bestaetigen.md` (neu), `docs/InApp/rahmen.md` und `docs/InApp/README.md` (Menupunkt «Profil»)
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
-- Auf der Testumgebung ausrollen und von Reto prüfen lassen; echte Zustellung der Bestätigungsmail über Brevo ist erst dort nachweisbar.
 - Die Seite «Unternehmen einrichten» (erstes Anmelden) fragt die Rechtsform weiterhin ab; sie liesse sich dort jetzt weglassen, weil sie in den Einstellungen änderbar ist.
 - Die In-App-Hilfe ist geschrieben, aber noch nicht in die Oberfläche eingebunden (wie bisher).
