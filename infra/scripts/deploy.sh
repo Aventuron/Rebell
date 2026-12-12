@@ -43,4 +43,7 @@ docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 echo "== Alertmanager-Konfiguration neu laden (Datei kann sich geaendert haben, Container nicht)"
 curl -fsS -X POST http://127.0.0.1:9093/-/reload
 
+echo "== Prometheus-Konfiguration neu laden (Abrufziele und Alarmregeln; SIGHUP, ohne Unterbruch)"
+docker compose kill -s HUP prometheus
+
 docker compose ps

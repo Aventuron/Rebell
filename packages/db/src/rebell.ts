@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import pg from "pg";
+import { neueGliederVersiegeln, type Versiegler } from "./versiegelung.js";
 import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import { FachFehler, istFehlerCode, uidNormalisieren, pruefeAusgeglichen, pruefeBetraege, stornoZeilen, type ZeileEingabe } from "@rebell/domain";
 import type { DB, Quelle } from "./schema.js";
@@ -20,6 +21,8 @@ export interface Kontext {
   inhaber: string[];
   direktBuchen: boolean;
   weg: Weg;
+  /** Versiegelt die bisher entstandenen Glieder des Belegarchivs schon jetzt (sonst am Ende der Handlung) */
+  versiegeln?: () => Promise<void>;
 }
 
 export type Trx = Transaction<DB>;
@@ -105,8 +108,12 @@ export interface BuchungAusgabe {
 export class Rebell {
   readonly db: Kysely<DB>;
 
-  constructor(readonly pool: pg.Pool) {
+  /** Sofortige Versiegelung des Belegarchivs (Sprint 6); ohne sie scheitert jede Handlung, die ein Glied der Kette erzeugt */
+  versiegler: Versiegler | undefined;
+
+  constructor(readonly pool: pg.Pool, versiegler?: Versiegler) {
     this.db = new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
+    this.versiegler = versiegler;
   }
 
   /** Führt eine Handlung in einer Transaktion mit dem Kontext des Absenders aus (Row-Level Security). */
@@ -114,7 +121,11 @@ export class Rebell {
     try {
       return await this.db.transaction().execute(async (trx) => {
         const k = await kontextSetzen(trx, absender, weg);
-        return fn(trx, k);
+        k.versiegeln = () => neueGliederVersiegeln(trx, k, this.versiegler);
+        const ergebnis = await fn(trx, k);
+        // Ganz oder gar nicht: neue Glieder der Prüfwert-Kette vor dem Abschluss signieren und gesperrt ablegen
+        await k.versiegeln();
+        return ergebnis;
       });
     } catch (e) {
       throw alsFachFehler(e);

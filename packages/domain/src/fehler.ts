@@ -26,6 +26,7 @@ export const FEHLER = {
   beleg_zu_gross: { status: 413, titel: "Beleg zu gross (höchstens 20 MB)" },
   konflikt: { status: 409, titel: "Gleichzeitige Änderung; bitte wiederholen" },
   speicher_fehler: { status: 503, titel: "Der Belegspeicher ist nicht erreichbar" },
+  versiegelung_fehler: { status: 503, titel: "Das Belegarchiv ist im Moment nicht verfügbar (Versiegelung nicht möglich); bitte später nochmals versuchen" },
   export_ungueltig: { status: 422, titel: "Datei nicht lesbar (erwartet: Banana-Export als Excel oder Text)" },
   uebernahme_rueckfrage: { status: 422, titel: "Unklare Kontozuordnungen: bitte je Konto entscheiden" },
   uebernahme_differenz: { status: 422, titel: "Salden stimmen nach der Übernahme nicht mit der Quelle überein; nichts übernommen" },

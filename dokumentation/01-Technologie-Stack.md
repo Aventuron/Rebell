@@ -37,7 +37,7 @@ Die genauen Versionen stehen in den `package.json`-Dateien, im `Dockerfile` und 
 | E-Mail | nodemailer über SMTP (Brevo): Registrierung, Passwort vergessen, Wechsel der E-Mail-Adresse, Alarme | MIT-0 |
 | PDF erzeugen | pdfkit (Berichte) | MIT |
 | Berichte exportieren | CSV und PDF | – |
-| Belegarchiv | S3-Schnittstelle (AWS SDK v3) auf Hetzner Object Storage mit Objektsperre, SHA-256 pro Beleg, Hash-Kette mit Ed25519-Siegel | Apache 2.0 |
+| Belegarchiv | S3-Schnittstelle (AWS SDK v3) auf Hetzner Object Storage mit Objektsperre, SHA-256 pro Beleg, Hash-Kette; jedes Glied sofort mit Ed25519 signiert und im Speicher mit Objektsperre abgelegt | Apache 2.0 |
 
 ### Oberfläche, Tests, Build
 

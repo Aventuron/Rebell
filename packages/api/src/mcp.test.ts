@@ -1,6 +1,7 @@
 /**
  * Prüffälle F5 (MCP): Werkzeuge mit den Rechten des Zugangs, Entwürfe als Standard.
  */
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -9,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Rebell, schluesselHash } from "@rebell/db";
+import { Rebell, Versiegler, schluesselHash } from "@rebell/db";
 import { testDatenbank, type TestDb } from "@rebell/db/test";
 import { bauen } from "./app.js";
 import { mcpAnbinden } from "./mcp.js";
@@ -32,7 +33,8 @@ const inhalt = (r: unknown) => (r as { content: { text: string }[] }).content[0]
 
 beforeAll(async () => {
   t = await testDatenbank();
-  const rebell = new Rebell(t.api);
+  const speicher = new DateiSpeicher(await mkdtemp(path.join(tmpdir(), "rebell-mcp-archiv-")));
+  const rebell = new Rebell(t.api, new Versiegler(generateKeyPairSync("ed25519").privateKey, speicher));
   const a = (await t.admin.query("select * from rebell.mandant_eroeffnen('M', 'M GmbH', 'gmbh', 'I', 'i@mcp.test')")).rows[0];
   const b = (await t.admin.query("select * from rebell.mandant_eroeffnen('N', 'N GmbH', 'gmbh', 'I', 'i@mcp2.test')")).rows[0];
   u1 = a.unternehmen_id;
@@ -46,7 +48,7 @@ beforeAll(async () => {
       await trx.insertInto("rebell.api_schluessel_berechtigung").values({ mandant_id: k.mandantId, api_schluessel_id: sch.id, unternehmen_id: u, rolle: "buchhalter" }).execute();
     });
   }
-  app = await bauen({ rebell, speicher: new DateiSpeicher(await mkdtemp(path.join(tmpdir(), "rebell-mcp-archiv-"))) });
+  app = await bauen({ rebell, speicher });
   await mcpAnbinden(app, { basisUrl: "http://127.0.0.1" });
   basis = await app.listen({ host: "127.0.0.1", port: 0 });
 }, 60_000);
@@ -217,7 +219,8 @@ describe("F5 MCP-Server", () => {
     const liste = JSON.parse(inhalt(await c.callTool({ name: "belege_auflisten", arguments: { unternehmenId: u1 } })));
     expect(liste.map((b: { id: string }) => b.id)).toContain(beleg.id);
     const p = JSON.parse(inhalt(await c.callTool({ name: "archiv_pruefen", arguments: {} })));
-    expect(p).toMatchObject({ ok: true, belege: { geprueft: 1, ohneInhalt: 0 } });
+    expect(p).toMatchObject({ ok: true, belege: { geprueft: 1, ohneInhalt: 0 }, versiegelung: { glieder: p.glieder, nachgetragen: 0, imSpeicherGeprueft: p.glieder } });
+    expect(p.glieder).toBeGreaterThan(0);
     const f = await verbinden(FREMD);
     expect((await f.callTool({ name: "belege_auflisten", arguments: { unternehmenId: u1 } })).isError).toBe(true);
     await c.close();

@@ -18,7 +18,7 @@ Neue Belege fügst du in einer Buchung unter «Belege» hinzu.
 
 **Archiv prüfen** (Schaltfläche)
 
-Rechnet nach, ob am Archiv etwas verändert wurde: Jeder Beleg wird mit seinem Prüfwert verglichen, und die Kette aller Einträge und die täglichen Siegel werden kontrolliert. «Archiv unverändert» ist dein Nachweis, z. B. gegenüber der Revision. Bei «Abweichungen gefunden» melde dich beim Support.
+Rechnet nach, ob am Archiv etwas verändert wurde: Jeder Beleg wird mit seinem Prüfwert verglichen. Dazu wird die Kette aller Einträge (Eingang, Abruf, Verknüpfen, Lösen) nachgerechnet und Eintrag für Eintrag mit der versiegelten Kopie im gesperrten Speicher verglichen. Jeder Eintrag wird sofort beim Entstehen versiegelt. «Archiv unverändert» ist dein Nachweis, z. B. gegenüber der Revision. Bei «Abweichungen gefunden» melde dich beim Support.
 
 ## hauptbuchbelege.eingang
 

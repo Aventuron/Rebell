@@ -46,13 +46,13 @@ import {
   erfolgsrechnung,
   saldenliste,
   archivPruefen,
+  archivVollPruefen,
   belegEintragen,
   belegLesen,
   belegPruefen,
   belegVerknuepfen,
   belegVerlauf,
   belegVorhanden,
-  belegeFuerPruefung,
   belegeListe,
   sha256Hex,
   speicherSchluessel,
@@ -245,6 +245,25 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
 
   app.get("/v1/gesundheit", { schema: { hide: true } }, async () => ({ status: "ok" }));
   app.get("/v1/openapi.json", { schema: { hide: true } }, async () => app.swagger());
+  // Kennzahlen für Prometheus (Alarm bei fehlgeschlagener Versiegelung). Liegt nicht unter /v1 und ist darum von aussen
+  // nicht erreichbar (der Reverse Proxy leitet den Pfad nicht weiter); enthält keine Daten von Mandanten.
+  app.get("/kennzahlen", { schema: { hide: true } }, async (_req, reply) => {
+    const z = opt.rebell.versiegler?.zaehler ?? { versiegelt: 0, fehler: 0 };
+    return reply.type("text/plain; version=0.0.4").send(
+      [
+        "# HELP rebell_archiv_versiegelung_bereit 1, wenn Siegelschluessel und Speicher eingerichtet sind",
+        "# TYPE rebell_archiv_versiegelung_bereit gauge",
+        `rebell_archiv_versiegelung_bereit ${opt.rebell.versiegler ? 1 : 0}`,
+        "# HELP rebell_archiv_glieder_versiegelt_total Sofort versiegelte Glieder der Pruefwert-Kette seit Start",
+        "# TYPE rebell_archiv_glieder_versiegelt_total counter",
+        `rebell_archiv_glieder_versiegelt_total ${z.versiegelt}`,
+        "# HELP rebell_archiv_versiegelung_fehler_total Fehlgeschlagene Versiegelungen seit Start (Vorgang wurde abgelehnt)",
+        "# TYPE rebell_archiv_versiegelung_fehler_total counter",
+        `rebell_archiv_versiegelung_fehler_total ${z.fehler}`,
+        "",
+      ].join("\n"),
+    );
+  });
 
   // ---------------- Unternehmen ----------------
   app.get("/v1/unternehmen", { schema: { tags: ["Zugang"], summary: "Unternehmen, für die der Zugang eine Rolle hat", response: fehler(401) } }, (req) =>
@@ -1069,6 +1088,8 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     (req) =>
       als(req, async (trx, k) => {
         const { speicherSchluessel: _, ...b } = belegImUnternehmen(await belegLesen(trx, k, req.params.belegId, "angaben"), req.params.unternehmenId);
+        // den Abruf selbst schon jetzt versiegeln, damit der Verlauf sein Siegel zeigt
+        await k.versiegeln?.();
         return { ...b, verlauf: await belegVerlauf(trx, k, b.id) };
       }),
   );
@@ -1124,30 +1145,15 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     {
       schema: {
         tags: ["Belegarchiv"],
-        summary: "Prüfwert-Kette des Mandanten nachrechnen, Siegel prüfen und (inhalte=true) jeden Beleg im Speicher mit seinem Prüfwert vergleichen",
+        summary: "Prüfwert-Kette des Mandanten nachrechnen, das Siegel jedes Glieds prüfen und (inhalte=true) jedes Glied und jeden Beleg mit dem gesperrten Speicher vergleichen",
         querystring: { type: "object", properties: { inhalte: { type: "boolean", default: false } } },
-        response: { 200: { $ref: "Pruefbericht#" }, ...fehler(401, 403) },
+        response: { 200: { $ref: "Pruefbericht#" }, ...fehler(401, 403, 503) },
       },
     },
     (req) =>
-      als(req, async (trx, k) => {
-        const bericht = await archivPruefen(trx, k);
-        let geprueft = 0;
-        let ohneInhalt = 0;
-        if (req.query.inhalte) {
-          for (const b of await belegeFuerPruefung(trx, k)) {
-            const inhalt = await speicher().lesen(b.speicher_schluessel).catch(() => null);
-            if (!inhalt) {
-              ohneInhalt++;
-              bericht.befunde.push({ nr: null, befund: `Beleg ${b.id}: Inhalt fehlt im Speicher` });
-            } else if (sha256Hex(inhalt) !== b.sha256) {
-              bericht.befunde.push({ nr: null, befund: `Beleg ${b.id}: Inhalt weicht vom Prüfwert ab` });
-            }
-            geprueft++;
-          }
-        }
-        return { ...bericht, ok: bericht.befunde.length === 0, belege: { geprueft, ohneInhalt } };
-      }),
+      als(req, async (trx, k) =>
+        req.query.inhalte ? archivVollPruefen(trx, k, speicher()) : { ...(await archivPruefen(trx, k)), belege: { geprueft: 0, ohneInhalt: 0 } },
+      ),
   );
 
   // ---------------- Datenübernahme aus Banana (K8 Teil 1) ----------------

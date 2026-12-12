@@ -1,5 +1,5 @@
 [Unit]
-Description=Rebell Versiegelung Belegarchiv %i
+Description=Rebell Nachtpruefung Belegarchiv %i
 After=docker.service
 Requires=docker.service
 
@@ -7,4 +7,4 @@ Requires=docker.service
 Type=oneshot
 User=rebell
 WorkingDirectory=/opt/rebell/infra
-ExecStart=/opt/rebell/infra/scripts/versiegeln.sh %i
+ExecStart=/opt/rebell/infra/scripts/archivpruefung.sh %i

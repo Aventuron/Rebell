@@ -47,18 +47,38 @@ groups:
         annotations:
           summary: "Letzter erfolgreicher Wiederherstellungstest {{ $labels.stanza }} ist aelter als 8 Tage"
 
-      - alert: VersiegelungZuAlt
-        expr: time() - max by (umgebung) (rebell_archiv_siegel_last_success_timestamp_seconds) > 26 * 3600
+      # Belegarchiv (Sprint 6): jedes Glied wird sofort versiegelt; ein Fehlschlag lehnt den Vorgang ab
+      - alert: VersiegelungFehlgeschlagen
+        expr: increase(rebell_archiv_versiegelung_fehler_total[10m]) > 0
         labels: { severity: kritisch }
         annotations:
-          summary: "Belegarchiv {{ $labels.umgebung }}: letzte erfolgreiche Versiegelung ist aelter als 26 Stunden"
+          summary: "Belegarchiv {{ $labels.umgebung }}: Versiegelung fehlgeschlagen, Vorgaenge am Archiv werden abgelehnt"
 
-      - alert: VersiegelungFehlt
-        expr: absent(rebell_archiv_siegel_last_success_timestamp_seconds{umgebung="test"})
+      - alert: VersiegelungNichtBereit
+        expr: rebell_archiv_versiegelung_bereit == 0 or up{job="rebell-api"} == 0
+        for: 5m
+        labels: { severity: kritisch }
+        annotations:
+          summary: "Belegarchiv {{ $labels.umgebung }}: API nicht erreichbar oder Siegelschluessel/Speicher nicht eingerichtet"
+
+      - alert: ArchivpruefungAbweichung
+        expr: rebell_archiv_pruefung_abweichungen > 0
+        labels: { severity: kritisch }
+        annotations:
+          summary: "Belegarchiv {{ $labels.umgebung }}: Nachtpruefung meldet {{ $value }} Abweichung(en) zwischen Datenbank und gesperrtem Speicher"
+
+      - alert: ArchivpruefungZuAlt
+        expr: time() - max by (umgebung) (rebell_archiv_pruefung_last_run_timestamp_seconds) > 26 * 3600
+        labels: { severity: kritisch }
+        annotations:
+          summary: "Belegarchiv {{ $labels.umgebung }}: letzte vollstaendige Nachtpruefung ist aelter als 26 Stunden"
+
+      - alert: ArchivpruefungFehlt
+        expr: absent(rebell_archiv_pruefung_last_run_timestamp_seconds{umgebung="test"})
         for: 26h
         labels: { severity: kritisch }
         annotations:
-          summary: "Keine Kennzahl zur Versiegelung des Belegarchivs vorhanden"
+          summary: "Keine Kennzahl zur Nachtpruefung des Belegarchivs vorhanden"
 
       - alert: SpeicherplatzKnapp
         expr: node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"} < 0.15

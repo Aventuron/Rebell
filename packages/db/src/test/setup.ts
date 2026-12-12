@@ -1,5 +1,6 @@
 import pg from "pg";
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { Versiegler, type KettenSpeicher, type VersieglerOptionen } from "../versiegelung.js";
 import { migrieren } from "../migrieren.js";
 
 /** Eigene, frische Datenbank pro Testdatei. Admin-URL zeigt auf die Datenbank "postgres" des Test-Servers. */
@@ -60,4 +61,35 @@ export async function testDatenbank(): Promise<TestDb> {
       await s.end();
     },
   };
+}
+
+/**
+ * Objektspeicher für Tests: hält Objekte im Arbeitsspeicher, mit derselben Regel wie der gesperrte Bucket
+ * (ein vorhandenes Objekt wird nie überschrieben). «gestoert» lässt jedes Ablegen scheitern.
+ */
+export class TestSpeicher implements KettenSpeicher {
+  readonly objekte = new Map<string, { inhalt: Buffer; bis: string; abgelegtAm: string }>();
+  gestoert = false;
+
+  async ablegen(schluessel: string, inhalt: Buffer, _medientyp: string, gesperrtBis: string) {
+    if (this.gestoert) throw new Error("Speicher nicht erreichbar");
+    if (!this.objekte.has(schluessel)) this.objekte.set(schluessel, { inhalt, bis: `${gesperrtBis}T23:59:59.000Z`, abgelegtAm: new Date().toISOString() });
+  }
+  async lesen(schluessel: string) {
+    const o = this.objekte.get(schluessel);
+    if (!o) throw new Error("fehlt");
+    return o.inhalt;
+  }
+  async sperre(schluessel: string) {
+    const o = this.objekte.get(schluessel);
+    return { modus: o ? "COMPLIANCE" : null, bis: o?.bis ?? null, abgelegtAm: o?.abgelegtAm ?? null };
+  }
+  async auflisten(praefix: string) {
+    return [...this.objekte.keys()].filter((s) => s.startsWith(praefix)).sort();
+  }
+}
+
+/** Versiegler mit frischem Schlüssel und Speicher im Arbeitsspeicher */
+export function testVersiegler(speicher: KettenSpeicher = new TestSpeicher(), opt: VersieglerOptionen = {}): Versiegler {
+  return new Versiegler(generateKeyPairSync("ed25519").privateKey, speicher, opt);
 }
