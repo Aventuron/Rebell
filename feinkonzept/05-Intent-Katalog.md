@@ -2,7 +2,7 @@
 
 Stand 6.12.2026 · Entwurf Phase 1. Jeder Intent wird von Reto bestätigt; erst dann leiten die Agenten Spezifikation und Tests ab. Nach G2 liegt jeder Intent als eigene Datei im Repository (intents/).
 
-Für alle Intents gelten das Datenmodell (04-Datenmodell.md) und die Autonomie-Regeln (03-KI-Rollen.md). Feldlisten sind Beispiele, nicht abschliessend. Gesetzes- und Normstände werden vor der Umsetzung an der offiziellen Quelle geprüft und im Intent vermerkt.
+Für alle Intents gelten die Definition of Done (sprints/README.md), das Datenmodell (04-Datenmodell.md) und die Autonomie-Regeln (03-KI-Rollen.md). Feldlisten sind Beispiele, nicht abschliessend. Gesetzes- und Normstände werden vor der Umsetzung an der offiziellen Quelle geprüft und im Intent vermerkt.
 
 | # | Intent | Agent | Priorität | Status |
 | --- | --- | --- | --- | --- |
