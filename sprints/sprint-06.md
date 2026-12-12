@@ -80,6 +80,8 @@ Lokal: 251 Tests und 28 Oberflächentests grün.
 
 Testumgebung 12.12.2026 (Commit 42debd6): Migration 0014 angewendet, 12 alte Glieder nachgetragen (12 Glieder, 12 Anker, alle «nachgetragen»), Kennzahl `rebell_archiv_versiegelung_bereit 1`, `/kennzahlen` von aussen ohne Kennzahlen. Bild: `phase3/sprint-06/sprint-06-archiv-pruefen.png` in den Projektdateien.
 
+Testumgebung 12.12.2026 (Commit 24cf15e, echter Bucket `rebell-belege-test`): 4 neue Glieder wurden sofort versiegelt (16 Glieder, 16 Anker, davon 12 nachgetragen). Archivprüfung «ERGEBNIS 1 16 0»: keine Abweichung, auch nicht beim Zeitpunkt der Ablage, den der Speicher von Hetzner führt (AK1, AK7, AK10). `deploy.sh` lief in 62 Sekunden durch.
+
 ## Hinweise für das Ausrollen
 
 1. Zweig auf `/opt/rebell` auschecken, `infra/scripts/deploy.sh`. Migration 0014 und das Nachtragen laufen beim Start von `api-test` von selbst. Keine neuen Geheimnisse.
