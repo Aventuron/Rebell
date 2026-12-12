@@ -1,6 +1,6 @@
 # Sprint 8: UX
 
-Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · wartet auf die Abnahme von Reto
+Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · von Reto abgenommen am 12.12.2026
 
 | | |
 | --- | --- |
@@ -54,7 +54,7 @@ Festlegungen von Claude, mit dem Vorschlag von Reto freigegeben (Entscheidungska
 5. Die Seiten vor der Anmeldung folgen dem Gerät oder der zuletzt auf diesem Gerät gemerkten Wahl.
 6. Wortmarke «rebell_».
 
-Weitere Festlegungen von Claude beim Bauen, von Reto bei der Abnahme zu bestätigen:
+Weitere Festlegungen von Claude beim Bauen, von Reto mit der Abnahme am 12.12.2026 bestätigt:
 
 1. **`PUT /v1/profil` nimmt jedes Feld einzeln an.** Vorname und Name gehören zusammen (nur beide oder keines). Eine leere Eingabe ist `ungueltige_eingabe`. Bisher waren Vorname und Name Pflicht; wer beide sendet, merkt keinen Unterschied.
 2. **F9 Kontenplan sieht nur der Inhaber**, weil die Seite dem Inhaber vorbehalten ist (Sprint 7).
@@ -99,6 +99,8 @@ Der Sprint berührt keine Buchhaltungsregel. Beträge stehen weiterhin in Ziffer
 
 Lokal grün am 12.12.2026: Fachlogik 41, Datenbank 106 (davon 1 neu), Gateway 4, API 101 (davon 1 neu), Oberfläche 34 (davon 3 neu), dazu 49 Abläufe im Browser (davon 13 neu), je einmal mit hellem und mit dunklem Gerät.
 
+Auf der Testumgebung ausgerollt am 12.12.2026 (Commit 732a074, Migration 0016 angewendet, Gesundheit ok). GitHub Actions grün.
+
 Bildschirmfotos beider Ansichten: Projektdateien `phase3/sprint-08/umsetzung/`. Entwürfe: `phase3/sprint-08/`.
 
 ## Für das Ausrollen
@@ -109,12 +111,12 @@ Bildschirmfotos beider Ansichten: Projektdateien `phase3/sprint-08/umsetzung/`. 
 
 ## Checkliste vor Abschluss
 
-Wird bei der Abnahme mit Reto abgehakt.
+Mit Retos Abnahme vom 12.12.2026 abgehakt (Entscheidungskarte «Ja, abnehmen und PR 29 mergen»).
 
-- [ ] Technologie-Stack: `dokumentation/01-Technologie-Stack.md` (neue Zeilen «Erscheinungsbild» und «Schriften», Tests mit axe-core und zwei Läufen); `02-Infrastruktur.md` geprüft, keine Änderung nötig
-- [ ] `dokumentation/`: `03-Datenmodell.md` (Zeile `benutzer`: Ansicht und Dichte), `05-API-und-MCP.md` (Profil in REST, GraphQL, MCP; Regel «Ansicht und Dichte»); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Ansicht und Dichte wählen»), `docs/support/wissensbasis.md` (Abschnitt «Ansicht und Dichte»), `docs/InApp/rahmen.md` (Wortmarke, Menu-Knopf, Ansicht, Dichte, Kurzbefehle), `docs/InApp/profil.md` (Ansicht, Dichte), `docs/InApp/README.md` (Dateiliste)
-- [ ] `sprints/`: dieses Dokument
+- [x] Technologie-Stack: `dokumentation/01-Technologie-Stack.md` (neue Zeilen «Erscheinungsbild» und «Schriften», Tests mit axe-core und zwei Läufen); `02-Infrastruktur.md` geprüft, keine Änderung nötig
+- [x] `dokumentation/`: `03-Datenmodell.md` (Zeile `benutzer`: Ansicht und Dichte), `05-API-und-MCP.md` (Profil in REST, GraphQL, MCP; Regel «Ansicht und Dichte»); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Ansicht und Dichte wählen»), `docs/support/wissensbasis.md` (Abschnitt «Ansicht und Dichte»), `docs/InApp/rahmen.md` (Wortmarke, Menu-Knopf, Ansicht, Dichte, Kurzbefehle), `docs/InApp/profil.md` (Ansicht, Dichte), `docs/InApp/README.md` (Dateiliste)
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
