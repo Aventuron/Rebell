@@ -14,12 +14,12 @@ import { useDarstellung } from "./Darstellung.js";
 
 /** Seiten, die es noch nicht gibt: Schlüssel in der Adresse, Bereich und Titel */
 export const PLATZHALTER = {
-  "debitoren-buchung": ["Debitorenbuchhaltung", "Buchung erfassen"],
-  "debitoren-offene-posten": ["Debitorenbuchhaltung", "Offene Posten"],
-  "debitoren-mahnlauf": ["Debitorenbuchhaltung", "Mahnlauf"],
-  "kreditoren-buchung": ["Kreditorenbuchhaltung", "Buchung erfassen"],
-  "kreditoren-offene-posten": ["Kreditorenbuchhaltung", "Offene Posten"],
-  "bank-belege-erfassen": ["Bankbuchhaltung", "Bankbelege erfassen"],
+  "debitoren-buchung": ["Kundenrechnungen", "Buchung erfassen"],
+  "debitoren-offene-posten": ["Kundenrechnungen", "Offene Posten"],
+  "debitoren-mahnlauf": ["Kundenrechnungen", "Mahnlauf"],
+  "kreditoren-buchung": ["Lieferantenrechnungen", "Buchung erfassen"],
+  "kreditoren-offene-posten": ["Lieferantenrechnungen", "Offene Posten"],
+  "bank-belege-erfassen": ["Bank & Kasse", "Bankbelege erfassen"],
   "mwst-abrechnung": ["Mehrwertsteuer", "MwSt. Abrechnung"],
   "mwst-vergangene": ["Mehrwertsteuer", "Vergangene MwSt. Abrechnungen"],
   "mwst-umsatzabstimmung": ["Mehrwertsteuer", "MwSt. Umsatzabstimmung"],
@@ -49,9 +49,9 @@ function gruppen(u: string) {
         { id: "buchung-erfassen", titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
       ],
     },
-    { titel: "Debitorenbuchhaltung", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
-    { titel: "Kreditorenbuchhaltung", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
-    { titel: "Bankbuchhaltung", punkte: [platz(u, "bank-belege-erfassen")] },
+    { titel: "Kundenrechnungen", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
+    { titel: "Lieferantenrechnungen", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
+    { titel: "Bank & Kasse", punkte: [platz(u, "bank-belege-erfassen")] },
     { titel: "Mehrwertsteuer", punkte: [platz(u, "mwst-abrechnung"), platz(u, "mwst-vergangene"), platz(u, "mwst-umsatzabstimmung")] },
     {
       titel: "Berichtswesen",

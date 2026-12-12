@@ -85,4 +85,4 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `datenuebernahme.md` | Datenübernahme aus Banana |
 | `super-admin.md` | Super-Admin (nur Betreiber) |
 
-Noch ohne Hilfe, weil erst Platzhalter: Home, Debitoren-, Kreditoren- und Bankbuchhaltung, Mehrwertsteuer, Jahresrechnung, Debitoren-, Kreditoren- und Bankbelege, Abo, Zahlungsmethoden.
+Noch ohne Hilfe, weil erst Platzhalter: Home, Kundenrechnungen, Lieferantenrechnungen, Bank & Kasse, Mehrwertsteuer, Jahresrechnung, Debitoren-, Kreditoren- und Bankbelege, Abo, Zahlungsmethoden.

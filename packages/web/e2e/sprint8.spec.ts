@@ -206,7 +206,7 @@ test("Menu: Unterpunkte sind nie grösser als die Hauptmenupunkte, und diese bre
       await seite.goto(`/u/${u}/journal`);
       await expect(html()).toHaveAttribute("data-dichte", dichte);
       const nav = seite.getByRole("navigation", { name: "Unternehmens-Menu" });
-      const titel = nav.locator("summary", { hasText: "Kreditorenbuchhaltung" });
+      const titel = nav.locator("summary", { hasText: "Lieferantenrechnungen" });
       const punkt = nav.locator("ul a").first();
       const gross = parseFloat(await titel.evaluate((e) => getComputedStyle(e).fontSize));
       expect(parseFloat(await punkt.evaluate((e) => getComputedStyle(e).fontSize)), `${ansicht} ${dichte}`).toBeLessThan(gross);

@@ -43,6 +43,7 @@ Von Reto (12.12.2026):
 5. Geräte: Desktop und Tablet.
 6. Barrierefreiheit: WCAG 2.2 Stufe AA.
 7. Menu links senkrecht je Unternehmen, oben waagrecht global, wie bisher. Aktive Menupunkte dezent. Unterpunkte sind nie grösser als die Hauptmenupunkte. Titel so klein, dass ein Titel immer auf eine Zeile passt. Das Blau des Retro-Grundes heller als im ersten Entwurf.
+8. Menutitel (Rückmeldung nach dem ersten Ausrollen): «Debitorenbuchhaltung» heisst neu «Kundenrechnungen», «Kreditorenbuchhaltung» neu «Lieferantenrechnungen», «Bankbuchhaltung» neu «Bank & Kasse». Die festen Kennungen der Menupunkte bleiben, gespeicherte Favoriten gelten weiter.
 
 Festlegungen von Claude, mit dem Vorschlag von Reto freigegeben (Entscheidungskarte «Ja, Start wie vorgeschlagen», 12.12.2026):
 
@@ -58,7 +59,7 @@ Weitere Festlegungen von Claude beim Bauen, von Reto bei der Abnahme zu bestäti
 1. **`PUT /v1/profil` nimmt jedes Feld einzeln an.** Vorname und Name gehören zusammen (nur beide oder keines). Eine leere Eingabe ist `ungueltige_eingabe`. Bisher waren Vorname und Name Pflicht; wer beide sendet, merkt keinen Unterschied.
 2. **F9 Kontenplan sieht nur der Inhaber**, weil die Seite dem Inhaber vorbehalten ist (Sprint 7).
 3. **Die Wahl wird zusätzlich auf dem Gerät gemerkt** (im Browser), damit die Seite beim Laden nicht kurz in der falschen Ansicht erscheint und die Anmeldeseiten ihr folgen. Massgebend bleibt die Wahl am Benutzer.
-4. **Kompakt lässt das Menu links gleich breit** (in der kleineren Schrift wirkt es trotzdem schmaler), damit «Kreditorenbuchhaltung» in beiden Ansichten sicher auf einer Zeile bleibt.
+4. **Kompakt lässt das Menu links gleich breit** (in der kleineren Schrift wirkt es trotzdem schmaler), damit «Lieferantenrechnungen» in beiden Ansichten sicher auf einer Zeile bleibt.
 5. **Der Status im Journal** steht neu wie im Kontenplan als Marke mit Zeichen und Text (○ ◐ ●), nicht nur als Text.
 6. **Die Seite «Zugriff erlauben» für Claude (OAuth)** kommt vom API-Server und hat ein eigenes, kleines Stylesheet. Sie hat die Farben der Ansicht Hell erhalten, folgt aber nicht der Wahl der Person.
 7. **Die Oberflächentests laufen in GitHub Actions zweimal**, einmal mit hellem und einmal mit dunklem Gerät. So sind alle bestehenden Abläufe in beiden Ansichten geprüft.

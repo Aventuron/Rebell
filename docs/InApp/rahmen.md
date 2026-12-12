@@ -47,7 +47,7 @@ Ein Klick auf den Stern neben einem Menupunkt nimmt ihn in die Favoriten auf. Ei
 
 ## rahmen.gruppen
 
-**Hauptbuch, Debitorenbuchhaltung, …** (Bereich)
+**Hauptbuch, Kundenrechnungen, …** (Bereich)
 
 Das Menu ist nach Bereichen der Buchhaltung gegliedert. Ein Klick auf den Titel klappt einen Bereich auf oder zu. Offen ist immer der Bereich der Seite, auf der du gerade bist. Den Bereich «Einstellungen» sieht nur der Inhaber des Unternehmens.
 
