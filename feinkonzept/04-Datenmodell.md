@@ -2,7 +2,7 @@
 
 Stand 6.12.2026 · Entwurf Phase 1, fachliche Durchsicht durch Reto
 
-Dieses Dokument beschreibt die Daten, die Rebell speichert, und die Regeln, die die Datenbank selbst durchsetzt. Feldlisten sind Beispiele und nicht abschliessend; Details entstehen mit den Intents. Die technischen Namen folgen im Repository.
+Dieses Dokument beschreibt die Daten, die Rebell speichert, und die Regeln, die die Datenbank selbst durchsetzt. Feldlisten sind Beispiele und nicht abschliessend; Details entstehen in den Sprints. Die technischen Namen folgen im Repository.
 
 ## Grundsätze
 
@@ -46,11 +46,11 @@ Dieses Dokument beschreibt die Daten, die Rebell speichert, und die Regeln, die 
 
 | Objekt | Wichtige Angaben (Beispiele) | Regeln |
 | --- | --- | --- |
-| Konto | Nummer, Bezeichnung (mehrsprachig), Art (Aktiv, Passiv, Aufwand, Ertrag), Gruppe im KMU-Kontenrahmen, Währung, Standard-MWST-Code, Sammelkonto Debitoren/Kreditoren ja/nein, Kostenstelle Pflicht ja/nein, MWST-Pflicht ja/nein (F10) | Konto mit Bewegungen nicht löschbar, nur sperrbar |
+| Konto | Nummer, Bezeichnung (mehrsprachig), Art (Aktiv, Passiv, Aufwand, Ertrag), Gruppe im KMU-Kontenrahmen, Währung, Standard-MWST-Code, Sammelkonto Debitoren/Kreditoren ja/nein, Kostenstelle Pflicht ja/nein, MWST-Pflicht ja/nein | Konto mit Bewegungen nicht löschbar, nur sperrbar |
 | MWST-Code | Kürzel, Art (Umsatzsteuer, Vorsteuer Material/Dienstleistung, Vorsteuer Investitionen, Bezugsteuer, Privatanteil, Eigenverbrauch, steuerbefreit, ausgenommen), Ziffer im ESTV-Formular, Konto für die Steuer | Satz kommt aus der Satztabelle nach Datum |
 | MWST-Satz | Satzart (Normal, reduziert, Beherbergung), Prozent, gültig ab | Aus den Angaben der ESTV; vor Umsetzung geprüft |
 | Kostenstelle | Nummer, Bezeichnung, aktiv | Pro Unternehmen |
-| Zahlungsbedingung | Kürzel, Bezeichnung, Tage netto, bis zwei Skontostufen (Tage, Prozent), Vorauszahlung, Raten (Prozent, Tage), aktiv | Pro Unternehmen; Skonto Stufe 2 später und mit kleinerem Satz; Raten zusammen 100 %; nie gelöscht, nur deaktiviert (F10, aus Retos Schema Buha, Entscheid Reto 10.12.2026) |
+| Zahlungsbedingung | Kürzel, Bezeichnung, Tage netto, bis zwei Skontostufen (Tage, Prozent), Vorauszahlung, Raten (Prozent, Tage), aktiv | Pro Unternehmen; Skonto Stufe 2 später und mit kleinerem Satz; Raten zusammen 100 %; nie gelöscht, nur deaktiviert (aus Retos Schema Buha, Entscheid Reto 10.12.2026) |
 | Geschäftspartner, globaler Teil | Name, Adresse, UID, MWST-Nummer, Sprache, Bankverbindungen | Nur bei zentraler Führung, gilt für alle Unternehmen des Mandanten (Entscheid Reto, 6.12.2026, analog SAP) |
 | Geschäftspartner, lokaler Teil | Unternehmen, Rolle Kunde und/oder Lieferant, Sammelkonto, Zahlungsbedingung als Kunde und als Lieferant, Mahnsperre, Standard-Konto, -MWST-Code und -Kostenstelle, Mahnverfahren | Immer pro Unternehmen; bei dezentraler Führung stehen hier auch die Angaben des globalen Teils |
 | Bankverbindung | Partner, IBAN oder QR-IBAN, gültig ab | Änderung der IBAN ist Stufe C (nur Mensch) |
@@ -72,7 +72,7 @@ Die Oberfläche zeigt das Journal wie Banana als eine Zeile mit Soll, Haben und 
 
 | Objekt | Wichtige Angaben (Beispiele) | Regeln |
 | --- | --- | --- |
-| Buchung | Unternehmen, Datum (Buchungsdatum, bestimmt die Periode), Belegdatum, Steuerdatum (beide standardmässig gleich dem Buchungsdatum, F10), Belegnummer, Text, Status (Entwurf, gebucht, storniert), storniert durch, Storno von, Idempotenz-Schlüssel, erfasst von, freigegeben von und wann, Quelle (Oberfläche, API, Agent, Import) | Entwurf änderbar; gebucht unveränderbar; Idempotenz-Schlüssel eindeutig pro Unternehmen; Belegnummer lückenlos pro Unternehmen, vergeben erst beim Buchen, nicht schon beim Entwurf (Entscheid Reto, 6.12.2026); Storno standardmässig mit Datum der Originalbuchung, wählbar, nur in offener Periode (Entscheid Reto, 6.12.2026) |
+| Buchung | Unternehmen, Datum (Buchungsdatum, bestimmt die Periode), Belegdatum, Steuerdatum (beide standardmässig gleich dem Buchungsdatum), Belegnummer, Text, Status (Entwurf, gebucht, storniert), storniert durch, Storno von, Idempotenz-Schlüssel, erfasst von, freigegeben von und wann, Quelle (Oberfläche, API, Agent, Import) | Entwurf änderbar; gebucht unveränderbar; Idempotenz-Schlüssel eindeutig pro Unternehmen; Belegnummer lückenlos pro Unternehmen, vergeben erst beim Buchen, nicht schon beim Entwurf (Entscheid Reto, 6.12.2026); Storno standardmässig mit Datum der Originalbuchung, wählbar, nur in offener Periode (Entscheid Reto, 6.12.2026) |
 | Buchungszeile | Konto, Soll oder Haben, Betrag in Buchhaltungswährung, Betrag und Kurs in Fremdwährung, MWST-Code, MWST-Betrag, Bezug MWST (Zeile, zu der die Steuer gehört), Kostenstelle, offener Posten | Summe Soll gleich Summe Haben; MWST gerundet pro Beleg und Steuersatz (Entscheid Reto, 6.12.2026) |
 
 ## Offene Posten, Rechnungen, Bank
