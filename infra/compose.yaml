@@ -6,8 +6,13 @@
 # und ist nur per SSH-Tunnel erreichbar.
 name: rebell
 
+# Das PostgreSQL-Abbild wird genau einmal gebaut, beim Dienst pg-test. pg-beta nutzt dasselbe Etikett ohne
+# eigenen Build: zwei Builds desselben Etiketts ueberschreiben sich und loesten bei jedem Ausrollen einen
+# Neustart beider Datenbanken aus.
+#
+# Namensregel: Dienste, die zur Beta-Umgebung gehoeren, enden auf «-beta». scripts/deploy.sh trennt danach:
+# «deploy.sh test» fasst keinen Dienst mit «-beta» an, «deploy.sh beta» nur diese.
 x-postgres: &postgres
-  build: ./postgres
   image: rebell/postgres:18
   restart: unless-stopped
   shm_size: 256mb
@@ -38,6 +43,7 @@ services:
   # ---------- Test (nur Testdaten) ----------
   pg-test:
     <<: *postgres
+    build: ./postgres
     environment:
       POSTGRES_DB: rebell
       POSTGRES_USER: rebell

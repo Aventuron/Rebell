@@ -69,4 +69,4 @@ ufw --force enable
 echo "== fail2ban fuer SSH"
 systemctl enable --now fail2ban
 
-echo "Fertig. Weiter mit scripts/deploy.sh als ${BENUTZER}."
+echo "Fertig. Weiter mit «scripts/deploy.sh alle» als ${BENUTZER}."
