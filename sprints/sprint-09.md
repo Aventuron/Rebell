@@ -12,7 +12,8 @@ Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · gebaut, wartet auf 
 
 Gebaut nach dem Grundsatz API-MCP-First:
 
-- **REST:** neu `POST …/konten/sammelaktion` mit `aktion` (`sperren`, `aktivieren`, `loeschen`, `aendern`) und entweder `nummern` (höchstens 500) oder `von` und `bis`; bei `aendern` dazu `mwst` und/oder `kostenstellePflicht`; mit `nurPruefen` ohne zu speichern. Antwort: `erledigt` und `uebersprungen` (je Konto mit Fehlercode und Meldung). `POST` und `PATCH …/konten` nehmen neu `sammelkonto` (`debitoren`, `kreditoren`, `null`) und `sammelkontoStandard`. `GET …/konten` liefert `sammelkonto_standard`. Geschäftspartner: `sammelkontoKunde` und `sammelkontoLieferant` (Kontonummer) beim Anlegen, Ändern und Lesen.
+- **REST:** neu `POST …/konten/sammelaktion` mit `aktion` (`sperren`, `aktivieren`, `loeschen`, `aendern`) und entweder `nummern` (höchstens 500) oder `von` und `bis`; bei `aendern` dazu `mwst` und/oder `kostenstelle`; mit `nurPruefen` ohne zu speichern. Antwort: `erledigt` und `uebersprungen` (je Konto mit Fehlercode und Meldung). `POST` und `PATCH …/konten` nehmen neu `sammelkonto` (`debitoren`, `kreditoren`, `null`) und `sammelkontoStandard`. `GET …/konten` liefert `sammelkonto_standard`. Geschäftspartner: `sammelkontoKunde` und `sammelkontoLieferant` (Kontonummer) beim Anlegen, Ändern und Lesen.
+- **Nach dem ersten Ausrollen dazu:** Konto-Feld `kostenstelle` (`pflicht`, `nicht_erlaubt`, `optional`) ersetzt `kostenstellePflicht` in REST, GraphQL und MCP; neuer Fehlercode `kostenstelle_nicht_erlaubt` (422). `PATCH /v1/unternehmen/{id}` und `unternehmen_aendern` nehmen `kostenstellenAktiv`, `debitorenAktiv`, `kreditorenAktiv`; `GET /v1/unternehmen` und GraphQL `Unternehmen` liefern sie. Seite «Einstellungen › Unternehmen» mit den drei Kästchen; Menugruppen «Debitoren» und «Kreditoren» nur bei aktiviertem Nebenbuch. Migrationen `0018_kostenstelle.sql` und `0019_nebenbuecher.sql`.
 - **GraphQL (lesend):** `Konto.sammelkontoStandard`, `Geschaeftspartner.sammelkontoKunde` und `sammelkontoLieferant`.
 - **MCP:** neu `konten_sammelaktion`. `konto_anlegen` und `konto_aendern` mit Sammelkonto und Standard. `geschaeftspartner_anlegen` mit Sammelkonto, `geschaeftspartner_suchen` zeigt es.
 - **Oberfläche:** Seite «Einstellungen › Kontenplan»: Checkbox je Zeile und im Tabellenkopf, keine Knöpfe je Zeile, Klick auf die Zeile öffnet das Konto; «Konto von», «bis» und «Bereich auswählen»; «Ändern», «Sperren», «Aktivieren», «Löschen» neben «Aus KMU-Kontenrahmen ergänzen»; Zahl der ausgewählten Konten; Ergebnis mit Liste der übersprungenen Konten und Grund; Rückfrage vor dem Löschen mit beiden Listen; Fenster «N Konten ändern»; im Fenster «Konto bearbeiten» die Felder «Sammelkonto» und «Standard für Debitoren/Kreditoren»; gesperrte Konten öffnen sich nur zum Ansehen.
@@ -28,8 +29,9 @@ Nicht in diesem Sprint: Seite für Kunden und Lieferanten in der Oberfläche (da
 | Standard | Je Art höchstens ein Standard; das erste Sammelkonto einer Art wird es von selbst. Ein neuer Standard löst den bisherigen ab, auch bei bebuchten Konten. Abwählen geht nicht, nur ablösen. | `sammelkonto_standard` |
 | Sammelkonto sperren | Nicht der Standard, und kein aktiver Kunde oder Lieferant verweist darauf. | `sammelkonto_standard`, `sammelkonto_verwendet` |
 | Sammelkonto löschen | Wie jedes Konto nur unbebucht und nicht gesperrt; nicht der Standard; kein Kunde oder Lieferant verweist darauf (auch kein inaktiver). | `konto_bebucht`, `konto_gesperrt`, `sammelkonto_standard`, `sammelkonto_verwendet` |
-| Sammelkonto bei Kunde, Lieferant | Kunde braucht ein Sammelkonto Debitoren, Lieferant eines Kreditoren, im selben Unternehmen. Ohne Angabe gilt der Standard. Ein gesperrtes lässt sich nicht neu zuordnen. | `ungueltige_eingabe`, `konto_gesperrt` |
-| Massenänderung | Ändert nur MWST und Pflicht-Kostenstelle; beides geht auch an bebuchten Konten. Gesperrte Konten werden übersprungen. MWST «Nein» entfernt den vorgeschlagenen MWST-Code des Kontos. | `konto_gesperrt` |
+| Sammelkonto bei Kunde, Lieferant | Kunde braucht ein Sammelkonto Debitoren, Lieferant eines Kreditoren, im selben Unternehmen. Ohne Angabe gilt der Standard, sofern das Nebenbuch aktiviert ist. Ein gesperrtes lässt sich nicht neu zuordnen. | `ungueltige_eingabe`, `konto_gesperrt` |
+| Kostenstelle je Konto | Pflicht: Buchung nur mit Kostenstelle. Nicht erlaubt: Buchung nur ohne. Optional: beides. Gilt nur, wenn das Unternehmen die Kostenstellen aktiviert hat. | `kostenstelle_fehlt`, `kostenstelle_nicht_erlaubt` |
+| Massenänderung | Ändert nur MWST und Kostenstelle; beides geht auch an bebuchten Konten. Gesperrte Konten werden übersprungen. MWST «Nein» entfernt den vorgeschlagenen MWST-Code des Kontos. | `konto_gesperrt` |
 | Sammelaktion | Jedes Konto wird einzeln geprüft. Erlaubte werden ausgeführt, die übrigen mit Fehlercode gemeldet. Schon im Zielzustand: `unveraendert`. | je Konto |
 
 Unverändert aus Sprint 7: Löschen nur unbebucht; gesperrte Konten nicht änderbar ausser aktivieren und nicht bebuchbar; Konten hinter aktiven MWST-Codes weder sperr- noch löschbar; nur der Inhaber ändert. Jede Änderung steht im Änderungsprotokoll. Die Regeln stehen in `dokumentation/05-API-und-MCP.md` («Regeln zum Kontenplan») und in der In-App-Hilfe, nicht als Hinweistext auf der Seite.
@@ -55,6 +57,10 @@ Von Reto (12.12.2026):
 Nach dem ersten Ausrollen (Reto, 12.12.2026):
 
 14. Im Menu links heisst «Kundenrechnungen» neu «Debitoren» und «Lieferantenrechnungen» neu «Kreditoren». Die Kennungen der Menupunkte bleiben, Favoriten bleiben gültig.
+15. Die Kostenstelle je Konto hat drei Werte wie die MWST: «Pflicht», «Nicht erlaubt», «Optional».
+16. Bilanzkonten stehen generell auf «Nicht erlaubt», Konten der Erfolgsrechnung auf «Pflicht».
+17. Unter «Einstellungen › Unternehmen» gibt es das Kästchen «Kostenstellen aktivieren». Nur wenn es angehakt ist, greift die Regel.
+18. Gleich für die Nebenbücher: Kästchen «Debitoren aktivieren» und «Kreditoren aktivieren». Ohne Haken ist die Menugruppe ausgeblendet, und Kunden bzw. Lieferanten brauchen kein Sammelkonto. Mit Haken gelten die Regeln aus diesem Sprint (Auswahl Reto auf der Karte «Menu und Sammelkonto-Regeln»).
 
 Festlegungen von Claude, mit dem Vorschlag von Reto freigegeben (12.12.2026):
 
@@ -69,7 +75,7 @@ Festlegungen von Claude, mit dem Vorschlag von Reto freigegeben (12.12.2026):
 9. Die Datenübernahme ordnet Einzelkonten von Kunden und Lieferanten dem Standard-Sammelkonto zu.
 10. Wird ein Kunde oder Lieferant wieder aktiviert, während sein Sammelkonto gesperrt ist, wird das abgelehnt.
 11. «Bereich auswählen» ergänzt die Auswahl und wirkt auf die angezeigten Konten (nach Suche und Filter).
-12. Die Massenänderung ändert nur MWST und Pflicht-Kostenstelle, nicht den MWST-Code. Das Fenster «N Konten ändern» ist die Bestätigung, eine zweite Rückfrage gibt es nicht.
+12. Die Massenänderung ändert nur MWST und Kostenstelle, nicht den MWST-Code. Das Fenster «N Konten ändern» ist die Bestätigung, eine zweite Rückfrage gibt es nicht.
 13. Über API und MCP nimmt die Sammelaktion statt einer Liste auch `von` und `bis`.
 
 Weitere Festlegungen von Claude beim Bauen, von Reto bei der Abnahme zu bestätigen:
@@ -84,6 +90,15 @@ Weitere Festlegungen von Claude beim Bauen, von Reto bei der Abnahme zu bestäti
 8. **Meldungen der Seite:** Statt «Konto 6589 ist gesperrt.» steht neu «1 Konto gesperrt: 6589.», auch bei einem einzelnen Konto.
 9. **«Nur Inhaber»** prüft wie bisher die Anwendung (REST, MCP), nicht die Datenbank; die Datenbank trennt die Mandanten.
 10. **Gewählte Zeile in der Tabelle:** Die Kennzeichen tragen dort einen Rand statt einer eigenen Fläche, damit der Kontrast in der Ansicht Retro reicht. Die Tabelle des Kontenplans hat engere Spaltenabstände, damit die Spalte «Status» in Retro ganz sichtbar ist.
+11. **Vorgabe Kostenstelle bei bestehenden Konten:** Die Umstellung setzt alle bestehenden Konten nach Entscheid 16: Aktiv und Passiv «Nicht erlaubt», Aufwand und Ertrag «Pflicht». Was bisher Pflicht war, bleibt Pflicht (auch an einem Bilanzkonto). Neue Konten ohne Angabe erhalten dieselbe Vorgabe; das Fenster «Konto anlegen» schlägt sie vor.
+12. **«Kostenstellen aktivieren» bei bestehenden Unternehmen:** Aktiviert wurden nur Unternehmen, die schon eine aktive Kostenstelle hatten. Neue Unternehmen starten ohne Haken.
+13. **Ohne «Kostenstellen aktivieren»** ruht nur die Regel je Konto. Eine Kostenstelle in der Buchung bleibt freiwillig möglich, und sie muss weiterhin aktiv sein.
+14. **Storno:** Ein Storno übernimmt die Kostenstellen der Originalbuchung und ist von «Nicht erlaubt» ausgenommen (wie bei der MWST), damit sich eine frühere Buchung nach einer geänderten Einstellung noch stornieren lässt.
+15. **Erfassungsmaske:** Die Kostenstelle der Maske geht an jede Zeile, deren Konto «Pflicht» verlangt, sonst an die erste Zeile, deren Konto sie erlaubt.
+16. **API:** Das Feld `kostenstellePflicht` gibt es nicht mehr; es heisst `kostenstelle` mit den drei Werten. Wer die API schon nutzt, muss das Feld umstellen.
+17. **«Debitoren aktivieren», «Kreditoren aktivieren» bei bestehenden Unternehmen:** Alle bestehenden Unternehmen wurden aktiviert, damit sich für sie nichts ändert. Neue Unternehmen starten ohne Haken, gleich wie bei den Kostenstellen.
+18. **Ohne aktiviertes Nebenbuch:** Ein Kunde bzw. Lieferant erhält kein Sammelkonto von selbst. Ein ausdrücklich angegebenes Sammelkonto wird weiterhin geprüft und übernommen. Beim Aktivieren erhalten alle Kunden bzw. Lieferanten ohne Sammelkonto den Standard. Deaktivieren lässt hinterlegte Sammelkonten stehen und blendet nur die Menugruppe aus; Favoriten aus der Gruppe erscheinen wieder, sobald sie aktiviert ist.
+19. **Ausgeblendet wird nur die Menugruppe.** Die Punkte «Debitorenbelege» und «Kreditorenbelege» im Dokumentenarchiv und das Kennzeichen Sammelkonto im Kontenplan bleiben sichtbar.
 
 Technologie-Stack unverändert: keine neue Bibliothek, kein neuer Dienst.
 
@@ -112,9 +127,12 @@ Technologie-Stack unverändert: keine neue Bibliothek, kein neuer Dienst.
 | AK11 Vorgabe Standard; falsche Art, kein Sammelkonto, unbekanntes Konto (auch eines anderen Unternehmens: gesucht wird nur im eigenen) und gesperrtes Konto abgelehnt | `sammelkonten.test.ts`, `api.test.ts` |
 | AK12 1100 und 2000 sind Standard; Unternehmen, das sein erstes Sammelkonto nach den Partnern anlegt, trägt es nach | `sammelkonten.test.ts`. Die Überführung bestehender Daten durch die Migration ist nicht automatisch getestet (die Tests starten mit leerer Datenbank); sie wird nach dem Ausrollen auf der Testumgebung nachgesehen. |
 | AK13 REST, MCP, GraphQL; Mandantentrennung; nur Inhaber | `api.test.ts`, `packages/api/src/mcp.test.ts`, `sammelkonten.test.ts` |
+| Kostenstelle drei Werte, Vorgabe nach Art, «Nicht erlaubt» beim Buchen, Storno ausgenommen (Entscheide 15, 16) | `packages/db/src/stammdaten.test.ts`, `api.test.ts`, `sprint7.spec.ts`, `sprint9.spec.ts` |
+| «Kostenstellen aktivieren»: Regel greift nur mit Haken; nur Inhaber (Entscheid 17) | `stammdaten.test.ts`, `api.test.ts` (REST, GraphQL), `sprint9.spec.ts` |
+| «Debitoren aktivieren», «Kreditoren aktivieren»: Sammelkonto nur mit Haken von selbst, Nachtragen beim Aktivieren, Menugruppen folgen den Haken; nur Inhaber (Entscheid 18) | `sammelkonten.test.ts`, `api.test.ts` (REST, GraphQL), `mcp.test.ts`, `sprint9.spec.ts` |
 | AK14 Barrierefreiheit (axe) in Hell und Retro: Seite mit Auswahl und Meldungen, Fenster «Ändern», Rückfrage, gesperrtes Konto | `sprint9.spec.ts`, `sprint8.spec.ts` |
 
-Lokal grün am 12.12.2026: Datenbank 125 Tests (davon 19 neu), API 106 Tests, Oberfläche 34 Tests und 57 Abläufe im Browser (davon 8 neu), die Abläufe im Browser je einmal mit hellem und mit dunklem Gerät. Bildschirmfotos der Umsetzung: Projektdateien `phase3/sprint-09/umsetzung/`; die Entwürfe zum Vorschlag liegen in `phase3/sprint-09/`.
+Lokal grün am 12.12.2026: Datenbank 129 Tests (davon 23 neu), API 107 Tests, Oberfläche 34 Tests und 58 Abläufe im Browser (davon 9 neu), die Abläufe im Browser je einmal mit hellem und mit dunklem Gerät. Bildschirmfotos der Umsetzung: Projektdateien `phase3/sprint-09/umsetzung/`; die Entwürfe zum Vorschlag liegen in `phase3/sprint-09/`.
 
 Beim Testen im Browser gefunden und behoben: `PATCH …/konten/{nummer}` lehnte `sammelkonto: null` ab (Schema); in der Ansicht Retro reichte der Kontrast der Kennzeichen in einer gewählten Zeile nicht, und die Spalte «Status» war abgeschnitten.
 
@@ -122,14 +140,16 @@ Beim Testen im Browser gefunden und behoben: `PATCH …/konten/{nummer}` lehnte 
 
 1. Keine neuen Werte in der SOPS-Datei, kein neuer Dienst.
 2. Die Migration `0017_sammelkonten.sql` wendet der Container `api-test` beim Start selbst an. Sie macht die bestehenden Sammelkonten (1100, 2000) zum Standard ihrer Art und trägt sie bei allen bestehenden Kunden und Lieferanten ein.
+3. Die Migration `0018_kostenstelle.sql` ersetzt `konto.kostenstelle_pflicht` durch `konto.kostenstelle` und setzt alle bestehenden Konten nach ihrer Art (bisher Pflicht bleibt Pflicht). Sie aktiviert die Kostenstellen bei Unternehmen mit einer aktiven Kostenstelle. Bei diesen Unternehmen verlangen danach alle Aufwand- und Ertragskonten eine Kostenstelle.
+4. Die Migration `0019_nebenbuecher.sql` aktiviert Debitoren und Kreditoren bei allen bestehenden Unternehmen.
 
 ## Checkliste vor Abschluss
 
 Wird bei der Abnahme mit Reto abgehakt.
 
 - [ ] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
-- [ ] `dokumentation/`: `03-Datenmodell.md` (Zeilen `konto` und `geschaeftspartner_rolle`, Stand der Migrationen), `05-API-und-MCP.md` (Endpunkt Sammelaktion, Felder, GraphQL, MCP `konten_sammelaktion`, Abschnitt «Regeln zum Kontenplan» mit Sammelkonten, Standard, Sammelaktion, Kontobereich); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Kontenplan»: Auswählen, mehrere Konten ändern, Sammelkonten), `docs/support/wissensbasis.md` (Abschnitt «Kontenplan», neue Fehlercodes), `docs/InApp/einstellungen-kontenplan.md` (neu geschrieben: Auswahl, Bereich, Sammelaktionen, Sammelkonto, Standard)
+- [ ] `dokumentation/`: `03-Datenmodell.md` (Zeilen `unternehmen`, `konto`, `buchungszeile` und `geschaeftspartner_rolle`, Stand der Migrationen), `05-API-und-MCP.md` (Endpunkt Sammelaktion, Felder, GraphQL, MCP `konten_sammelaktion`, Abschnitt «Regeln zum Kontenplan» mit Sammelkonten, Standard, Sammelaktion, Kontobereich, Kostenstelle je Konto; Abschnitt «Regeln zu Unternehmen und Profil» mit den drei Schaltern); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
+- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Kontenplan»: Auswählen, mehrere Konten ändern, Sammelkonten; Kostenstelle; die drei Kästchen unter «Unternehmen»), `docs/support/wissensbasis.md` (Abschnitt «Kontenplan», neue Fehlercodes, fehlende Menugruppen), `docs/InApp/einstellungen-kontenplan.md` (neu geschrieben: Auswahl, Bereich, Sammelaktionen, Sammelkonto, Standard, Kostenstelle), `docs/InApp/einstellungen-unternehmen.md` (drei Kästchen), `docs/InApp/rahmen.md` und `README.md` (Menu), `docs/InApp/buchung.md` (Kostenstelle)
 - [ ] `sprints/`: dieses Dokument
 
 ## Offenes

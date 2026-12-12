@@ -13,6 +13,7 @@ import {
   buchungStornieren,
   geschaeftsjahrEroeffnen,
   kontenListe,
+  unternehmenAendern,
   kontenplanEinrichten,
   kontoAendern,
   kostenstelleAendern,
@@ -126,7 +127,9 @@ describe("F7 AK2: Pflicht-Kostenstelle von der Datenbank erzwungen", () => {
       sql`insert into rebell.kostenstelle (mandant_id, unternehmen_id, nummer, bezeichnung) values (${k.mandantId}, ${u1}, '301', 'X')`.execute(trx));
     expect(await fehlerCode(direkt)).toBe("keine_berechtigung");
     expect((await rebell.als(lesend, "api", (trx, k) => kostenstellenListe(trx, k, u1))).map((x) => x.nummer)).toEqual(["200", "900"]);
-    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "6000", { kostenstellePflicht: true }));
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "6000", { kostenstelle: "pflicht" }));
+    // die Regeln je Konto gelten erst, wenn das Unternehmen die Kostenstellen aktiviert hat (Sprint 9)
+    expect((await rebell.als(inhaber, "api", (trx, k) => unternehmenAendern(trx, k, u1, { kostenstellenAktiv: true }))).kostenstellen_aktiv).toBe(true);
   });
 
   const zeilen = (ks?: string) => [
@@ -153,6 +156,47 @@ describe("F7 AK2: Pflicht-Kostenstelle von der Datenbank erzwungen", () => {
     const s = await rebell.als(inhaber, "api", (trx, k) => buchungStornieren(trx, k, b.buchung.id));
     expect(s.zeilen.find((z) => z.kontoId === konto["6000"])!.kostenstelleId).toBe(vertrieb);
     await rebell.als(inhaber, "api", (trx, k) => kostenstelleAendern(trx, k, u1, vertrieb, { aktiv: true }));
+  });
+
+  it("Sprint 9: Kostenstelle je Konto hat drei Werte; Vorgabe Bilanz «nicht_erlaubt», Erfolgsrechnung «pflicht»", async () => {
+    const l = await rebell.als(inhaber, "api", (trx, k) => kontenListe(trx, k, u1));
+    const falsch = l.filter((x) => x.nummer !== "6000" && x.kostenstelle !== (x.art === "aufwand" || x.art === "ertrag" ? "pflicht" : "nicht_erlaubt"));
+    expect(falsch.map((x) => x.nummer)).toEqual([]);
+    expect(new Set(l.map((x) => x.art))).toEqual(new Set(["aktiv", "passiv", "aufwand", "ertrag"]));
+    expect(await fehlerCode(rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "6000", { kostenstelle: "manchmal" as never })))).toBe("ungueltige_eingabe");
+    const direkt = rebell.als(inhaber, "api", (trx) => sql`update rebell.konto set kostenstelle = 'manchmal' where id = ${konto["6000"]!}`.execute(trx));
+    await expect(direkt).rejects.toThrow();
+  });
+
+  it("Sprint 9: «nicht_erlaubt» lehnt eine Kostenstelle beim Buchen ab, auch direkt; «optional» lässt beides zu; Storno bleibt möglich", async () => {
+    const aufBank = [{ ...zeilen(vertrieb)[0]! }, { ...zeilen()[1]!, kostenstelleId: vertrieb }];
+    expect(await fehlerCode(rebell.als(inhaber, "api", (trx, k) => buchungErfassen(trx, k, { unternehmenId: u1, datum: "2026-03-04", text: "Miete", zeilen: aufBank, buchen: true })))).toBe("kostenstelle_nicht_erlaubt");
+    const e = await rebell.als(inhaber, "api", (trx, k) => buchungErfassen(trx, k, { unternehmenId: u1, datum: "2026-03-04", text: "Miete", zeilen: aufBank }));
+    const direkt = rebell.als(inhaber, "api", (trx) => sql`update rebell.buchung set status = 'gebucht' where id = ${e.buchung.id}`.execute(trx));
+    expect(await fehlerCode(direkt)).toBe("kostenstelle_nicht_erlaubt");
+    // optional: mit und ohne Kostenstelle
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "1020", { kostenstelle: "optional" }));
+    const b = await rebell.als(inhaber, "api", (trx, k) => buchungBuchen(trx, k, e.buchung.id));
+    expect(b.status).toBe("gebucht");
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "6000", { kostenstelle: "optional" }));
+    expect((await rebell.als(inhaber, "api", (trx, k) => buchungErfassen(trx, k, { unternehmenId: u1, datum: "2026-03-04", text: "Miete", zeilen: zeilen(), buchen: true }))).buchung.status).toBe("gebucht");
+    // die Einstellung ändert danach auf «nicht_erlaubt»: die frühere Buchung lässt sich trotzdem stornieren
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "1020", { kostenstelle: "nicht_erlaubt" }));
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "6000", { kostenstelle: "nicht_erlaubt" }));
+    const s = await rebell.als(inhaber, "api", (trx, k) => buchungStornieren(trx, k, e.buchung.id));
+    expect(s.zeilen.find((z) => z.kontoId === konto["1020"])!.kostenstelleId).toBe(vertrieb);
+    await rebell.als(inhaber, "api", (trx, k) => kontoAendern(trx, k, u1, "6000", { kostenstelle: "pflicht" }));
+  });
+
+  it("Sprint 9: sind die Kostenstellen im Unternehmen nicht aktiviert, ruhen «pflicht» und «nicht_erlaubt»; nur der Inhaber schaltet um", async () => {
+    expect(await fehlerCode(rebell.als(lesend, "api", (trx, k) => unternehmenAendern(trx, k, u1, { kostenstellenAktiv: false })))).toBe("keine_berechtigung");
+    await rebell.als(inhaber, "api", (trx, k) => unternehmenAendern(trx, k, u1, { kostenstellenAktiv: false }));
+    const mit = await rebell.als(inhaber, "api", (trx, k) => buchungErfassen(trx, k, { unternehmenId: u1, datum: "2026-03-05", text: "Miete", zeilen: [{ ...zeilen(vertrieb)[0]! }, { ...zeilen()[1]!, kostenstelleId: vertrieb }], buchen: true }));
+    expect(mit.buchung.status).toBe("gebucht");
+    const ohne = await rebell.als(inhaber, "api", (trx, k) => buchungErfassen(trx, k, { unternehmenId: u1, datum: "2026-03-05", text: "Miete", zeilen: zeilen(), buchen: true }));
+    expect(ohne.buchung.status).toBe("gebucht");
+    await rebell.als(inhaber, "api", (trx, k) => unternehmenAendern(trx, k, u1, { kostenstellenAktiv: true }));
+    expect(await fehlerCode(rebell.als(inhaber, "api", (trx, k) => buchungErfassen(trx, k, { unternehmenId: u1, datum: "2026-03-05", text: "Miete", zeilen: zeilen(), buchen: true })))).toBe("kostenstelle_fehlt");
   });
 
   it("Kostenstelle oder Partner eines anderen Unternehmens: abgewiesen", async () => {

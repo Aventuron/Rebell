@@ -49,8 +49,8 @@ function gruppen(u: string) {
         { id: "buchung-erfassen", titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
       ],
     },
-    { titel: "Debitoren", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
-    { titel: "Kreditoren", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
+    { titel: "Debitoren", nebenbuch: "debitoren" as const, punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
+    { titel: "Kreditoren", nebenbuch: "kreditoren" as const, punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
     { titel: "Bank & Kasse", punkte: [platz(u, "bank-belege-erfassen")] },
     { titel: "Mehrwertsteuer", punkte: [platz(u, "mwst-abrechnung"), platz(u, "mwst-vergangene"), platz(u, "mwst-umsatzabstimmung")] },
     {
@@ -82,7 +82,10 @@ const adresse = (ziel: { to: string; params: Record<string, string> }) => ziel.t
  */
 export function UnternehmensMenu({ u, offen: menuOffen = false }: { u: string; offen?: boolean }) {
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
-  const inhaber = unternehmen.data?.find((x) => x.id === u)?.inhaber === true;
+  const firma = unternehmen.data?.find((x) => x.id === u);
+  const inhaber = firma?.inhaber === true;
+  // Nebenbücher erscheinen nur, wenn das Unternehmen sie aktiviert hat (Einstellungen › Unternehmen)
+  const nebenbuch = { debitoren: firma?.debitoren_aktiv === true, kreditoren: firma?.kreditoren_aktiv === true };
   const pfad = useLocation({ select: (l) => l.pathname });
   const alle = gruppen(u);
   const aktiv = alle.find((g) => g.punkte.some((p) => adresse(p.ziel) === pfad))?.titel;
@@ -105,7 +108,7 @@ export function UnternehmensMenu({ u, offen: menuOffen = false }: { u: string; o
     mutationFn: (v: { id: string; an: boolean }) => api.favoritSetzen(v.id, v.an),
     onSuccess: (liste) => qc.setQueryData(["favoriten"], liste),
   });
-  const sichtbar = alle.filter((g) => !g.nurInhaber || inhaber);
+  const sichtbar = alle.filter((g) => (!g.nurInhaber || inhaber) && (!g.nebenbuch || nebenbuch[g.nebenbuch]));
   const gewaehlt = new Set(favoriten.data ?? []);
   const punkte = sichtbar.flatMap((g) => g.punkte.map((p) => ({ ...p, gruppe: g.titel })));
   const mehrfach = new Set(punkte.filter((p) => punkte.some((q) => q !== p && q.titel === p.titel)).map((p) => p.titel));

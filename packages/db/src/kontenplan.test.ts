@@ -116,9 +116,9 @@ describe("AK3/AK4: Konto ändern", () => {
   it("AK3: unbebucht lässt sich alles ändern", async () => {
     await neu("6580");
     const k = await als((trx, kx) =>
-      kontoAendern(trx, kx, u1, "6580", { nummer: "1095", bezeichnung: "Durchlaufkonto", art: "aktiv", gruppe: "100 Flüssige Mittel", mwst: "ja", mwstCodeId: vst, kostenstellePflicht: true }),
+      kontoAendern(trx, kx, u1, "6580", { nummer: "1095", bezeichnung: "Durchlaufkonto", art: "aktiv", gruppe: "100 Flüssige Mittel", mwst: "ja", mwstCodeId: vst, kostenstelle: "pflicht" }),
     );
-    expect(k).toMatchObject({ nummer: "1095", bezeichnung: { de: "Durchlaufkonto" }, art: "aktiv", gruppe: "100 Flüssige Mittel", mwst: "ja", mwstCodeId: vst, kostenstellePflicht: true });
+    expect(k).toMatchObject({ nummer: "1095", bezeichnung: { de: "Durchlaufkonto" }, art: "aktiv", gruppe: "100 Flüssige Mittel", mwst: "ja", mwstCodeId: vst, kostenstelle: "pflicht" });
     expect((await liste())["6580"]).toBeUndefined();
     // Art ohne passende Gruppe geht nicht
     expect(await fehlerCode(als((trx, kx) => kontoAendern(trx, kx, u1, "1095", { art: "passiv" })))).toBe("ungueltige_eingabe");
@@ -155,10 +155,10 @@ describe("AK3/AK4: Konto ändern", () => {
       expect(await fehlerCode(als((trx) => sql`update rebell.konto set art = 'ertrag' where id = ${k.id}`.execute(trx)))).toBe("konto_bebucht");
       expect(await fehlerCode(als((trx) => sql`delete from rebell.konto where id = ${k.id}`.execute(trx)))).toBe("konto_bebucht");
       const g = await als((trx, kx) =>
-        kontoAendern(trx, kx, u1, nummer, { bezeichnung: "Neu benannt", gruppe: "67 Sonstiger betrieblicher Aufwand", mwst: "ja", mwstCodeId: vst, kostenstellePflicht: true }),
+        kontoAendern(trx, kx, u1, nummer, { bezeichnung: "Neu benannt", gruppe: "67 Sonstiger betrieblicher Aufwand", mwst: "ja", mwstCodeId: vst, kostenstelle: "pflicht" }),
       );
-      expect(g).toMatchObject({ nummer, bezeichnung: { de: "Neu benannt" }, gruppe: "67 Sonstiger betrieblicher Aufwand", mwst: "ja", mwstCodeId: vst, kostenstellePflicht: true, bebucht: true });
-      await als((trx, kx) => kontoAendern(trx, kx, u1, nummer, { mwst: "optional", kostenstellePflicht: false }));
+      expect(g).toMatchObject({ nummer, bezeichnung: { de: "Neu benannt" }, gruppe: "67 Sonstiger betrieblicher Aufwand", mwst: "ja", mwstCodeId: vst, kostenstelle: "pflicht", bebucht: true });
+      await als((trx, kx) => kontoAendern(trx, kx, u1, nummer, { mwst: "optional", kostenstelle: "optional" }));
     });
   }
 });
@@ -208,12 +208,12 @@ describe("AK5/AK6: gesperrtes Konto", () => {
   it("AK5: nur aktivieren, sonst keine Änderung und kein Löschen (auch direkt in der Datenbank)", async () => {
     const k = await neu("6611");
     expect((await als((trx, kx) => kontoAendern(trx, kx, u1, "6611", { gesperrt: true }))).gesperrt).toBe(true);
-    for (const e of [{ bezeichnung: "anders" }, { gruppe: "67 Sonstiger betrieblicher Aufwand" }, { mwst: "ja" as const }, { kostenstellePflicht: true }, { nummer: "6619" }, { gesperrt: true }, { gesperrt: false, bezeichnung: "anders" }]) {
+    for (const e of [{ bezeichnung: "anders" }, { gruppe: "67 Sonstiger betrieblicher Aufwand" }, { mwst: "ja" as const }, { kostenstelle: "pflicht" }, { nummer: "6619" }, { gesperrt: true }, { gesperrt: false, bezeichnung: "anders" }]) {
       expect(await fehlerCode(als((trx, kx) => kontoAendern(trx, kx, u1, "6611", e)))).toBe("konto_gesperrt");
     }
     expect(await fehlerCode(als((trx, kx) => kontoLoeschen(trx, kx, u1, "6611")))).toBe("konto_gesperrt");
     expect(await fehlerCode(als((trx) => sql`update rebell.konto set bezeichnung = '{"de":"x"}' where id = ${k.id}`.execute(trx)))).toBe("konto_gesperrt");
-    expect(await fehlerCode(als((trx) => sql`update rebell.konto set gesperrt = false, kostenstelle_pflicht = true where id = ${k.id}`.execute(trx)))).toBe("konto_gesperrt");
+    expect(await fehlerCode(als((trx) => sql`update rebell.konto set gesperrt = false, kostenstelle = 'optional' where id = ${k.id}`.execute(trx)))).toBe("konto_gesperrt");
     expect(await fehlerCode(als((trx) => sql`delete from rebell.konto where id = ${k.id}`.execute(trx)))).toBe("konto_gesperrt");
     expect((await liste())["6611"]).toMatchObject({ gesperrt: true, bezeichnung: { de: "Test 6611" } });
     // aktivieren, danach wieder änderbar und löschbar

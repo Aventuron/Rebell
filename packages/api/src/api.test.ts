@@ -424,9 +424,13 @@ describe("F7 Geschäftspartner und Kostenstellen über REST und GraphQL", () => 
     ksId = ks.json().id;
     const doppelt = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/kostenstellen`, headers: kopf(SCHLUESSEL_DIREKT, "kost-0002"), payload: { nummer: "200", bezeichnung: "Nochmal" } });
     expect(doppelt.json().code).toBe("doppelt");
-    const pflicht = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/6000`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "konto-0001" }, payload: { kostenstellePflicht: true } });
+    const pflicht = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/6000`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "konto-0001" }, payload: { kostenstelle: "pflicht" } });
     expect(pflicht.statusCode, pflicht.body).toBe(200);
-    expect(pflicht.json().kostenstellePflicht).toBe(true);
+    expect(pflicht.json().kostenstelle).toBe("pflicht");
+    // die Regel gilt erst, wenn das Unternehmen die Kostenstellen aktiviert hat
+    const an = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "ks-aktiv-0001" }, payload: { kostenstellenAktiv: true } });
+    expect(an.statusCode, an.body).toBe(200);
+    expect(an.json().kostenstellen_aktiv).toBe(true);
     const zeilen = (ks?: string) => [
       { kontoId: konto["6000"], seite: "S", betrag: "1800.00", ...(ks ? { kostenstelleId: ks } : {}) },
       { kontoId: konto["1020"], seite: "H", betrag: "1800.00", geschaeftspartnerId: partnerId },
@@ -441,16 +445,40 @@ describe("F7 Geschäftspartner und Kostenstellen über REST und GraphQL", () => 
 
   it("AK3: über GraphQL lesbar; fremder Zugang sieht nichts", async () => {
     const q = `query($u: ID!) { kostenstellen(unternehmenId: $u) { nummer aktiv } geschaeftspartner(unternehmenId: $u, rolle: kunde) { name uid iban kunde }
-      konten(unternehmenId: $u) { nummer kostenstellePflicht } }`;
+      konten(unternehmenId: $u) { nummer kostenstelle } }`;
     const r = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_DIREKT), payload: { query: q, variables: { u: u1 } } });
     const d = r.json().data;
     expect(d.kostenstellen).toEqual([{ nummer: "200", aktiv: true }]);
     expect(d.geschaeftspartner).toEqual([{ name: "Muster Kunde AG", uid: "CHE-116.281.710", iban: "CH9300762011623852957", kunde: true }]);
-    expect(d.konten.find((k: { nummer: string }) => k.nummer === "6000").kostenstellePflicht).toBe(true);
+    expect(d.konten.find((k: { nummer: string }) => k.nummer === "6000").kostenstelle).toBe("pflicht");
     const fremd = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_FREMD), payload: { query: q, variables: { u: u1 } } });
     expect(fremd.json().errors[0].extensions.code).toBe("keine_berechtigung");
     const rest = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/geschaeftspartner?suche=muster`, headers: kopf(SCHLUESSEL_FREMD) });
     expect(rest.statusCode).toBe(403);
+  });
+
+  it("Sprint 9: Kostenstelle «nicht_erlaubt» lehnt die Kostenstelle ab (422); ohne «Kostenstellen aktivieren» im Unternehmen ruhen die Regeln", async () => {
+    const k = (await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/konten`, headers: kopf(SCHLUESSEL_DIREKT) })).json() as { nummer: string; art: string; kostenstelle: string }[];
+    // Vorgabe: Bilanzkonten «nicht_erlaubt», Erfolgsrechnung «pflicht»
+    expect(k.filter((x) => x.kostenstelle !== (x.art === "aufwand" || x.art === "ertrag" ? "pflicht" : "nicht_erlaubt")).map((x) => x.nummer)).toEqual([]);
+    const zeilen = (ks: string | null) => [
+      { kontoId: konto["6000"], seite: "S", betrag: "10.00", kostenstelleId: ksId },
+      { kontoId: konto["1020"], seite: "H", betrag: "10.00", ...(ks ? { kostenstelleId: ks } : {}) },
+    ];
+    const mit = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, "ks-nein-0001"), payload: { datum: "2026-06-02", text: "Miete", zeilen: zeilen(ksId), buchen: true } });
+    expect(mit.statusCode).toBe(422);
+    expect(mit.json().code).toBe("kostenstelle_nicht_erlaubt");
+    const falsch = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/6000`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "konto-ks-0001" }, payload: { kostenstelle: "manchmal" } });
+    expect(falsch.statusCode).toBe(400);
+    // Kostenstellen im Unternehmen ausgeschaltet: die Regeln je Konto ruhen; ein API-Schlüssel darf nicht umschalten
+    expect((await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}`, headers: kopf(SCHLUESSEL_DIREKT, "ks-aktiv-0002"), payload: { kostenstellenAktiv: false } })).statusCode).toBe(403);
+    const aus = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "ks-aktiv-0003" }, payload: { kostenstellenAktiv: false } });
+    expect(aus.statusCode, aus.body).toBe(200);
+    expect(aus.json().kostenstellen_aktiv).toBe(false);
+    const gq = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_DIREKT), payload: { query: "{ unternehmen { id kostenstellenAktiv } }" } });
+    expect(gq.json().data.unternehmen.find((x: { id: string }) => x.id === u1).kostenstellenAktiv).toBe(false);
+    const ohne = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, "ks-nein-0002"), payload: { datum: "2026-06-02", text: "Miete", zeilen: [{ kontoId: konto["6000"], seite: "S", betrag: "10.00" }, { kontoId: konto["1020"], seite: "H", betrag: "10.00" }], buchen: true } });
+    expect(ohne.statusCode, ohne.body).toBe(201);
   });
 });
 
@@ -639,7 +667,7 @@ describe("Sprint 7: Kontenplan über die API", () => {
 
   it("AK1/AK11: die Liste zeigt MWST, Status und die Kennzeichen bebucht und systemkonto; Kontengruppen abrufbar", async () => {
     const k = await konten();
-    expect(k["1020"]).toMatchObject({ nummer: "1020", art: "aktiv", gruppe: "100 Flüssige Mittel", mwst: "optional", gesperrt: false, systemkonto: false, kostenstelle_pflicht: false });
+    expect(k["1020"]).toMatchObject({ nummer: "1020", art: "aktiv", gruppe: "100 Flüssige Mittel", mwst: "optional", gesperrt: false, systemkonto: false, kostenstelle: "nicht_erlaubt" });
     expect(k["1100"]).toMatchObject({ sammelkonto: "debitoren", sammelkonto_standard: true, systemkonto: false });
     expect(k["2200"]).toMatchObject({ systemkonto: true });
     expect(k["1000"].bebucht).toBe(true);
@@ -681,7 +709,7 @@ describe("Sprint 7: Kontenplan über die API", () => {
 
     const codes = (await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/mwst-codes`, headers: inhaber() })).json() as { id: string; kuerzel: string }[];
     const vn = codes.find((c) => c.kuerzel === "VN")!.id;
-    const ja = await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { mwst: "ja", mwstCodeId: vn, gruppe: "67 Sonstiger betrieblicher Aufwand", kostenstellePflicht: false } });
+    const ja = await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { mwst: "ja", mwstCodeId: vn, gruppe: "67 Sonstiger betrieblicher Aufwand", kostenstelle: "optional" } });
     expect(ja.json()).toMatchObject({ mwst: "ja", mwstCodeId: vn, gruppe: "67 Sonstiger betrieblicher Aufwand", bebucht: true });
     expect((await buchen()).json().code).toBe("mwst_code_fehlt");
     expect((await buchen(vn)).statusCode).toBe(201);
@@ -789,6 +817,18 @@ describe("Sprint 9: Sammelkonten, Sammelaktion und Sammelkonto je Kunde und Lief
   });
 
   it("AK10/AK11: Sammelkonto je Kunde und Lieferant: Vorgabe Standard, eigene Wahl, falsche Art; Sperre nur ohne aktive Verweise", async () => {
+    // Nebenbücher: ohne Aktivierung kein Sammelkonto von selbst; aktivieren darf nur der Inhaber, dann wird nachgetragen
+    const k0 = await app.inject({ method: "POST", url: partner(), headers: inhaber(neuerSchluessel()), payload: { name: "Sprint Neun Früh AG", kunde: true, lieferant: true } });
+    expect(k0.json()).toMatchObject({ sammelkontoKunde: null, sammelkontoLieferant: null });
+    expect((await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { debitorenAktiv: true } })).statusCode).toBe(403);
+    const an = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}`, headers: inhaber(neuerSchluessel()), payload: { debitorenAktiv: true, kreditorenAktiv: true } });
+    expect(an.json()).toMatchObject({ debitoren_aktiv: true, kreditoren_aktiv: true });
+    const liste = await app.inject({ method: "GET", url: "/v1/unternehmen", headers: inhaber() });
+    expect(liste.json().find((x: { id: string }) => x.id === u1)).toMatchObject({ debitoren_aktiv: true, kreditoren_aktiv: true });
+    const gq = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_DIREKT), payload: { query: "{ unternehmen { id debitorenAktiv kreditorenAktiv } }" } });
+    expect(gq.json().data.unternehmen.find((x: { id: string }) => x.id === u1)).toMatchObject({ debitorenAktiv: true, kreditorenAktiv: true });
+    const nach = (await app.inject({ method: "GET", url: `${partner()}?suche=${encodeURIComponent("Sprint Neun Früh")}`, headers: inhaber() })).json();
+    expect(nach[0]).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: "2000" });
     const k1 = await app.inject({ method: "POST", url: partner(), headers: inhaber(neuerSchluessel()), payload: { name: "Sprint Neun Kunde AG", kunde: true } });
     expect(k1.statusCode).toBe(201);
     expect(k1.json()).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: null });
@@ -819,6 +859,7 @@ describe("Sprint 9: Sammelkonten, Sammelaktion und Sammelkonto je Kunde und Lief
     ]);
     expect(g.json().data.geschaeftspartner).toEqual([
       { name: "Sprint Neun Ausland GmbH", sammelkontoKunde: "1100", sammelkontoLieferant: "2000" },
+      { name: "Sprint Neun Früh AG", sammelkontoKunde: "1100", sammelkontoLieferant: "2000" },
       { name: "Sprint Neun Kunde AG", sammelkontoKunde: "1100", sammelkontoLieferant: null },
     ]);
   });
@@ -831,11 +872,11 @@ describe("Sprint 9: Sammelkonten, Sammelaktion und Sammelkonto je Kunde und Lief
     expect(sperren.json()).toMatchObject({ aktion: "sperren", nurPruefen: false, erledigt: [{ nummer: "6801", bezeichnung: "Sammel 6801" }] });
     expect(sperren.json().uebersprungen.map((x: { nummer: string; code: string }) => [x.nummer, x.code])).toEqual([["1100", "sammelkonto_standard"], ["2200", "konto_systemkonto"], ["9990", "nicht_gefunden"]]);
     expect(sperren.json().uebersprungen[0].meldung).toContain("Standard-Sammelkonto");
-    const aendern = await aktion({ aktion: "aendern", von: "6801", bis: "6803", mwst: "ja", kostenstellePflicht: true });
+    const aendern = await aktion({ aktion: "aendern", von: "6801", bis: "6803", mwst: "ja", kostenstelle: "nicht_erlaubt" });
     expect(aendern.json().erledigt.map((x: { nummer: string }) => x.nummer)).toEqual(["6802", "6803"]);
     expect(aendern.json().uebersprungen.map((x: { nummer: string; code: string }) => [x.nummer, x.code])).toEqual([["6801", "konto_gesperrt"]]);
     let k = await konten();
-    expect([k["6801"].mwst, k["6802"].mwst, k["6803"].kostenstelle_pflicht]).toEqual(["optional", "ja", true]);
+    expect([k["6801"].mwst, k["6802"].mwst, k["6803"].kostenstelle]).toEqual(["optional", "ja", "nicht_erlaubt"]);
     const pruefen = await aktion({ aktion: "loeschen", von: "6801", bis: "6803", nurPruefen: true });
     expect(pruefen.json()).toMatchObject({ nurPruefen: true });
     expect(pruefen.json().erledigt.map((x: { nummer: string }) => x.nummer)).toEqual(["6802", "6803"]);

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { api, type Journalzeile, type Status } from "../api.js";
+import { api, type Journalzeile, type Konto, type Status } from "../api.js";
 import { betragAnzeigen, betragLesen, datumAnzeigen, datumLesen, heute, summe } from "../eingabe.js";
 import { KontoListe, KostenstellenListe, useKonten, useKostenstellen } from "./konten.js";
 
@@ -114,6 +114,7 @@ export function Erfassung({ u }: { u: string }) {
   const qc = useQueryClient();
   const konten = useKonten(u);
   const kst = useKostenstellen(u);
+  const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const [kostenstelle, setKostenstelle] = useState("");
   const [bezug, setBezug] = useState(heute());
   const [datum, setDatum] = useState(datumAnzeigen(heute()));
@@ -157,15 +158,23 @@ export function Erfassung({ u }: { u: string }) {
       if (!ks) return setFehler(`Kostenstelle ${kostenstelle} gibt es nicht`);
       ksId = ks.id;
     }
-    const ksHaben = !!h.kostenstelle_pflicht && !s.kostenstelle_pflicht;
-    if ((s.kostenstelle_pflicht || h.kostenstelle_pflicht) && !ksId) return setFehler("Dieses Konto verlangt eine Kostenstelle");
+    // Die Regeln je Konto gelten nur, wenn das Unternehmen die Kostenstellen aktiviert hat. Die Kostenstelle geht an jede Zeile,
+    // deren Konto sie verlangt; verlangt sie keines, an die erste Zeile, deren Konto sie erlaubt.
+    const fuehrt = unternehmen.data?.find((x) => x.id === u)?.kostenstellen_aktiv === true;
+    const pflicht = (k: Konto) => fuehrt && k.kostenstelle === "pflicht";
+    const erlaubt = (k: Konto) => !fuehrt || k.kostenstelle !== "nicht_erlaubt";
+    if ((pflicht(s) || pflicht(h)) && !ksId) return setFehler("Dieses Konto verlangt eine Kostenstelle");
+    if (ksId && !erlaubt(s) && !erlaubt(h)) return setFehler("Auf diesen Konten ist keine Kostenstelle erlaubt");
+    const keinePflicht = !pflicht(s) && !pflicht(h);
+    const ksSoll = pflicht(s) || (keinePflicht && erlaubt(s));
+    const ksHaben = pflicht(h) || (keinePflicht && !erlaubt(s) && erlaubt(h));
     setBezug(d);
     setDatum(datumAnzeigen(d));
     erfassen.mutate({
       datum: d,
       text: text.trim(),
       zeilen: [
-        { kontoId: s.id, seite: "S", betrag: bt, kostenstelleId: ksHaben ? null : ksId },
+        { kontoId: s.id, seite: "S", betrag: bt, kostenstelleId: ksSoll ? ksId : null },
         { kontoId: h.id, seite: "H", betrag: bt, kostenstelleId: ksHaben ? ksId : null },
       ],
     });

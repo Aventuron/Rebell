@@ -41,8 +41,9 @@ beforeAll(async () => {
   u2 = b.unternehmen_id;
   for (const [m, u, s] of [[a, u1, ENTWURF], [b, u2, FREMD]] as const) {
     await rebell.als({ typ: "benutzer", benutzerId: m.benutzer_id }, "api", async (trx, k) => {
-      const { kontenplanEinrichten, geschaeftsjahrEroeffnen } = await import("@rebell/db");
+      const { kontenplanEinrichten, geschaeftsjahrEroeffnen, unternehmenAendern } = await import("@rebell/db");
       await kontenplanEinrichten(trx, k, u, "gmbh", "schlank", "effektiv");
+      await unternehmenAendern(trx, k, u, { debitorenAktiv: true, kreditorenAktiv: true });
       await geschaeftsjahrEroeffnen(trx, k, u, "2026-01-01");
       const sch = await trx.insertInto("rebell.api_schluessel").values({ mandant_id: k.mandantId, bezeichnung: "Claude", praefix: s.slice(0, 8), hash: schluesselHash(s), agent_name: "Claude Desktop" }).returning("id").executeTakeFirstOrThrow();
       await trx.insertInto("rebell.api_schluessel_berechtigung").values({ mandant_id: k.mandantId, api_schluessel_id: sch.id, unternehmen_id: u, rolle: "buchhalter" }).execute();
@@ -115,7 +116,7 @@ describe("F5 MCP-Server", () => {
     const konten = JSON.parse(inhalt(await c.callTool({ name: "konto_abfragen", arguments: { unternehmenId: u1 } }))) as { nummer: string; sammelkonto: string | null; sammelkonto_standard: boolean; systemkonto: boolean }[];
     expect(konten.find((k) => k.nummer === "1100")).toMatchObject({ sammelkonto: "debitoren", sammelkonto_standard: true, systemkonto: false });
     const werkzeug = (await c.listTools()).tools.find((w) => w.name === "konten_sammelaktion")!;
-    expect(Object.keys(werkzeug.inputSchema.properties ?? {}).sort()).toEqual(["aktion", "bis", "idempotenzSchluessel", "kostenstellePflicht", "mwst", "nummern", "nurPruefen", "unternehmenId", "von"]);
+    expect(Object.keys(werkzeug.inputSchema.properties ?? {}).sort()).toEqual(["aktion", "bis", "idempotenzSchluessel", "kostenstelle", "mwst", "nummern", "nurPruefen", "unternehmenId", "von"]);
     for (const args of [{ aktion: "sperren", nummern: ["6500"] }, { aktion: "aendern", von: "6000", bis: "6999", mwst: "nein" }, { aktion: "loeschen", nummern: ["6500"], nurPruefen: true }]) {
       const r = await c.callTool({ name: "konten_sammelaktion", arguments: { unternehmenId: u1, ...args, idempotenzSchluessel: `mcp-s9-${JSON.stringify(args).length}` } });
       expect(r.isError).toBe(true);

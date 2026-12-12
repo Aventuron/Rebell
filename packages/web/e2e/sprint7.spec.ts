@@ -93,14 +93,16 @@ test("AK3: unbebuchtes Konto: alles änderbar, auch Nummer und Art", async () =>
   await dialog().getByLabel("Nummer").fill("6589");
   await dialog().getByLabel("Bezeichnung").fill("Cloud und Hosting");
   await dialog().locator("select[name=mwst]").selectOption("optional");
-  await dialog().getByLabel("Kostenstelle ist Pflicht").check();
+  // Aufwandkonto: Vorgabe «Pflicht»
+  await expect(dialog().locator("select[name=kostenstelle]")).toHaveValue("pflicht");
+  await dialog().locator("select[name=kostenstelle]").selectOption("nicht_erlaubt");
   await dialog().getByRole("button", { name: "Speichern" }).click();
   await expect(seite.getByRole("status")).toHaveText("Konto 6589 ist gespeichert.");
   await expect(zeile("6588")).toHaveCount(0);
   await expect(zeile("6589")).toContainText("Cloud und Hosting");
-  await expect(zeile("6589")).toContainText("Pflicht");
+  await expect(zeile("6589").locator("td").nth(6)).toHaveText("Nicht erlaubt");
   await zeile("6589").getByRole("button", { name: "Konto 6589 bearbeiten" }).click();
-  await dialog().getByLabel("Kostenstelle ist Pflicht").uncheck();
+  await dialog().locator("select[name=kostenstelle]").selectOption("optional");
   await dialog().getByRole("button", { name: "Speichern" }).click();
   await expect(seite.getByRole("status")).toHaveText("Konto 6589 ist gespeichert.");
 });

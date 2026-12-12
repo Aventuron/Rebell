@@ -308,6 +308,8 @@ table.kontenplan { font-size: 0.93rem; }
 table.kontenplan th, table.kontenplan td { padding-left: 0.5rem; padding-right: 0.5rem; }
 table.kontenplan th:first-child, table.kontenplan td:first-child { padding-left: 0.85rem; }
 table.kontenplan td.nummer, table.raster td.nummer { white-space: nowrap; }
+/* «Nicht erlaubt» bleibt auf einer Zeile; in Retro (breitere Schrift) darf es umbrechen, damit die Spalte «Status» Platz hat */
+:not([data-ansicht="retro"]) > body table.kontenplan td.kurz { white-space: nowrap; }
 table.kontenplan tr.gesperrt td { color: var(--gedaempft); }
 table.kontenplan .marke { margin: 0 0.3rem 0 0; }
 table.kontenplan tbody tr { cursor: pointer; }

@@ -12,6 +12,7 @@ export const FEHLER = {
   buchung_nicht_stornierbar: { status: 409, titel: "Diese Buchung kann nicht storniert werden" },
   konto_gesperrt: { status: 422, titel: "Das Konto ist gesperrt: weder buchen noch ändern, nur wieder aktivieren" },
   kostenstelle_fehlt: { status: 422, titel: "Dieses Konto verlangt eine Kostenstelle" },
+  kostenstelle_nicht_erlaubt: { status: 422, titel: "Auf diesem Konto ist keine Kostenstelle erlaubt" },
   mwst_code_fehlt: { status: 422, titel: "Dieses Konto verlangt einen MWST-Code" },
   mwst_code_nicht_erlaubt: { status: 422, titel: "Auf diesem Konto ist kein MWST-Code erlaubt (MWST: nein)" },
   konto_bebucht: { status: 409, titel: "Das Konto ist bebucht: Nummer und Art bleiben fest, Löschen ist nicht möglich" },

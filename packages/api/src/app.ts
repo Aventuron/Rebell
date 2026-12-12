@@ -46,6 +46,7 @@ import {
   type KontoArt,
   type KontoEingabe,
   type KontoMwst,
+  type KontoKostenstelle,
   kostenstelleAendern,
   kostenstelleAnlegen,
   kostenstellenListe,
@@ -284,7 +285,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
   app.get("/v1/unternehmen", { schema: { tags: ["Zugang"], summary: "Unternehmen, für die der Zugang eine Rolle hat", response: fehler(401) } }, (req) =>
     // «inhaber» steuert in der Oberfläche, wer die Einstellungen im Menu sieht; die Rechte selbst prüft jeder Aufruf
     als(req, async (trx, k) =>
-      (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land", "eingerichtet"]).orderBy("name").execute()).map((x) => ({
+      (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "kostenstellen_aktiv", "debitoren_aktiv", "kreditoren_aktiv", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land", "eingerichtet"]).orderBy("name").execute()).map((x) => ({
         ...x,
         inhaber: k.inhaber.includes(x.id),
       })),
@@ -343,7 +344,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       schema: {
         tags: ["Zugang"],
         summary:
-          "Unternehmen ändern (nur Inhaber): Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode (solange nichts mit MWST gebucht ist). " +
+          "Unternehmen ändern (nur Inhaber): Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode (solange nichts mit MWST gebucht ist), Kostenstellen aktivieren. " +
           "Eine neue Rechtsform ändert nichts am Kontenplan.",
         params: UP,
         headers: idemKopf,
@@ -360,6 +361,9 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
             uid: { type: "string", nullable: true },
             mwstNummer: { type: "string", nullable: true, maxLength: 40 },
             mwstMethode: { type: "string", enum: ["keine", "effektiv", "saldo"] },
+            kostenstellenAktiv: { type: "boolean", description: "true: die Einstellung Kostenstelle je Konto (pflicht, nicht_erlaubt) gilt beim Buchen; false: sie ruht" },
+            debitorenAktiv: { type: "boolean", description: "true: Nebenbuch Debitoren aktiv; Kunden erhalten ohne Angabe das Standard-Sammelkonto Debitoren" },
+            kreditorenAktiv: { type: "boolean", description: "true: Nebenbuch Kreditoren aktiv; Lieferanten erhalten ohne Angabe das Standard-Sammelkonto Kreditoren" },
           },
         },
         response: fehler(400, 401, 403, 409, 422),
@@ -540,7 +544,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     gruppe: { type: "string", minLength: 1, maxLength: 120, description: "Kontengruppe des KMU-Kontenrahmens, passend zur Art (siehe GET …/kontengruppen)" },
     mwst: { type: "string", enum: ["ja", "nein", "optional"], description: "ja: beim Buchen ist ein MWST-Code Pflicht; nein: ein MWST-Code wird abgelehnt; optional: beides geht (gilt bei Unternehmen mit MWST)" },
     mwstCodeId: { ...Uuid, nullable: true, description: "Vorgeschlagener MWST-Code beim Erfassen; null entfernt ihn" },
-    kostenstellePflicht: { type: "boolean" },
+    kostenstelle: { type: "string", enum: ["pflicht", "nicht_erlaubt", "optional"], description: "pflicht: jede Buchungszeile auf dem Konto braucht eine Kostenstelle; nicht_erlaubt: eine Kostenstelle wird abgelehnt; optional: beides geht" },
     sammelkonto: {
       type: "string", enum: ["debitoren", "kreditoren", null], nullable: true,
       description: "Sammelkonto Debitoren (nur Aktivkonto) oder Kreditoren (nur Passivkonto); null entfernt das Kennzeichen. Nur am unbebuchten Konto änderbar (konto_bebucht).",
@@ -560,7 +564,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     },
   );
 
-  app.post<U & { Body: { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string; mwst?: KontoMwst; mwstCodeId?: string | null; kostenstellePflicht?: boolean; sammelkonto?: Sammelkonto | null; sammelkontoStandard?: boolean } }>(
+  app.post<U & { Body: { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string; mwst?: KontoMwst; mwstCodeId?: string | null; kostenstelle?: KontoKostenstelle; sammelkonto?: Sammelkonto | null; sammelkontoStandard?: boolean } }>(
     "/v1/unternehmen/:unternehmenId/konten",
     {
       schema: {
@@ -631,7 +635,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
           "10001 liegt in 1000 bis 1199). Jedes Konto wird einzeln nach den Regeln zum Kontenplan geprüft: Was erlaubt ist, wird ausgeführt und steht unter «erledigt»; " +
           "jedes andere bleibt, wie es ist, und steht mit Fehlercode unter «uebersprungen» (z. B. konto_bebucht, konto_gesperrt, konto_systemkonto, sammelkonto_standard, " +
           "sammelkonto_verwendet, nicht_gefunden; unveraendert, wenn das Konto schon im gewünschten Zustand ist). " +
-          "«aendern» setzt MWST und/oder Pflicht-Kostenstelle; was nicht angegeben ist, bleibt je Konto. " +
+          "«aendern» setzt MWST und/oder Kostenstelle (pflicht, nicht_erlaubt, optional); was nicht angegeben ist, bleibt je Konto. " +
           "Mit «nurPruefen» wird nichts gespeichert; die Antwort zeigt, was geschehen würde.",
         params: UP,
         headers: idemKopf,
@@ -643,7 +647,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
             von: { type: "string", pattern: "^\\d{1,6}$", description: "Anfang des Kontobereichs (statt nummern), zusammen mit bis" },
             bis: { type: "string", pattern: "^\\d{1,6}$", description: "Ende des Kontobereichs, eingeschlossen" },
             mwst: { type: "string", enum: ["ja", "nein", "optional"], description: "nur bei aendern" },
-            kostenstellePflicht: { type: "boolean", description: "nur bei aendern" },
+            kostenstelle: { type: "string", enum: ["pflicht", "nicht_erlaubt", "optional"], description: "nur bei aendern" },
             nurPruefen: { type: "boolean", description: "true: nichts speichern, nur zeigen, was geschehen würde" },
           },
         },

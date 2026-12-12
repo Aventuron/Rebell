@@ -20,6 +20,7 @@ import {
   partnerAendern,
   partnerAnlegen,
   partnerLesen,
+  unternehmenAendern,
   type Absender,
   type SammelaktionEingabe,
 } from "./index.js";
@@ -180,6 +181,26 @@ describe("AK8/AK9/AK12: Standard-Sammelkonto", () => {
 
 describe("AK10/AK11: Sammelkonto bei Kunden und Lieferanten", () => {
   let kunde: string;
+  it("Nebenbücher: ohne Aktivierung erhält niemand ein Sammelkonto von selbst; beim Aktivieren wird der Standard nachgetragen", async () => {
+    // neue Unternehmen starten ohne Debitoren und Kreditoren
+    const vorher = await partner({ name: "Früh AG", kunde: true, lieferant: true });
+    expect(vorher).toMatchObject({ sammelkontoKunde: null, sammelkontoLieferant: null });
+    // ein angegebenes Sammelkonto wird auch ohne Aktivierung geprüft und übernommen
+    expect(await fehlerCode(partner({ name: "Früh Falsch AG", kunde: true, sammelkontoKunde: "2000" }))).toBe("ungueltige_eingabe");
+    expect(await partner({ name: "Früh Gewählt AG", kunde: true, sammelkontoKunde: "1100" })).toMatchObject({ sammelkontoKunde: "1100" });
+    // nur der Inhaber aktiviert; jedes Nebenbuch für sich
+    expect(await fehlerCode(rebell.als(buchhalter, "api", (trx, k) => unternehmenAendern(trx, k, u1, { debitorenAktiv: true })))).toBe("keine_berechtigung");
+    expect(await als((trx, k) => unternehmenAendern(trx, k, u1, { debitorenAktiv: true }))).toMatchObject({ debitoren_aktiv: true, kreditoren_aktiv: false });
+    expect(await als((trx, k) => partnerLesen(trx, k, u1, vorher.id))).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: null });
+    expect(await partner({ name: "Halb AG", kunde: true, lieferant: true })).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: null });
+    await als((trx, k) => unternehmenAendern(trx, k, u1, { kreditorenAktiv: true }));
+    expect(await als((trx, k) => partnerLesen(trx, k, u1, vorher.id))).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: "2000" });
+    // deaktivieren lässt hinterlegte Sammelkonten stehen
+    await als((trx, k) => unternehmenAendern(trx, k, u1, { kreditorenAktiv: false }));
+    expect((await als((trx, k) => partnerLesen(trx, k, u1, vorher.id))).sammelkontoLieferant).toBe("2000");
+    await als((trx, k) => unternehmenAendern(trx, k, u1, { kreditorenAktiv: true }));
+  });
+
   it("AK11: ohne Angabe gilt der Standard der Art; nur für die Rollen, die der Partner hat", async () => {
     const k = await partner({ name: "Kunde Muster AG", kunde: true });
     kunde = k.id;
@@ -230,6 +251,7 @@ describe("AK10/AK11: Sammelkonto bei Kunden und Lieferanten", () => {
 
   it("legt ein Unternehmen sein erstes Sammelkonto erst nach den Partnern an, erhalten sie es nachträglich", async () => {
     const id = await rebell.als(fremd, "api", async (trx, k) => {
+      await unternehmenAendern(trx, k, u2, { kreditorenAktiv: true });
       await kontoAendern(trx, k, u2, "2000", { sammelkonto: null });
       const p = await partnerAnlegen(trx, k, u2, { name: "Lieferant ohne Sammelkonto", lieferant: true });
       expect(p.sammelkontoLieferant).toBeNull();
@@ -282,20 +304,21 @@ describe("AK4/AK5/AK6: Sammelaktion", () => {
 
   it("AK6b: ändern setzt MWST und Kostenstelle; «nicht angegeben» bleibt je Konto; gesperrte werden übersprungen", async () => {
     for (const n of ["6711", "6712", "6713"]) await neu(n);
-    await aendern("6712", { kostenstellePflicht: true });
+    // neue Aufwandkonten stehen auf «pflicht» (Vorgabe nach der Art)
+    await aendern("6712", { kostenstelle: "optional" });
     await buchen("6711", "1020");
     const r = await aktion({ aktion: "aendern", nummern: ["6711", "6712", "6713", "6703"], mwst: "nein" });
     expect(r.erledigt.map((x) => x.nummer)).toEqual(["6711", "6712", "6713"]);
     expect(r.uebersprungen.map((x) => [x.nummer, x.code])).toEqual([["6703", "konto_gesperrt"]]);
     let l = await liste();
     expect([l["6711"]!.mwst, l["6712"]!.mwst, l["6713"]!.mwst, l["6703"]!.mwst]).toEqual(["nein", "nein", "nein", "optional"]);
-    expect([l["6711"]!.kostenstelle_pflicht, l["6712"]!.kostenstelle_pflicht]).toEqual([false, true]);
+    expect([l["6711"]!.kostenstelle, l["6712"]!.kostenstelle]).toEqual(["pflicht", "optional"]);
     // Bereich über von und bis, beide Felder
-    const b = await aktion({ aktion: "aendern", von: "6711", bis: "6713", mwst: "nein", kostenstellePflicht: true });
+    const b = await aktion({ aktion: "aendern", von: "6711", bis: "6713", mwst: "nein", kostenstelle: "optional" });
     expect(b.erledigt.map((x) => x.nummer)).toEqual(["6711", "6713"]);
     expect(b.uebersprungen.map((x) => [x.nummer, x.code])).toEqual([["6712", "unveraendert"]]);
     l = await liste();
-    expect([l["6711"]!.kostenstelle_pflicht, l["6712"]!.kostenstelle_pflicht, l["6713"]!.kostenstelle_pflicht]).toEqual([true, true, true]);
+    expect([l["6711"]!.kostenstelle, l["6712"]!.kostenstelle, l["6713"]!.kostenstelle]).toEqual(["optional", "optional", "optional"]);
   });
 
   it("Bereich für sperren; ungültige Aufrufe werden abgelehnt", async () => {

@@ -27,11 +27,11 @@ const schema = /* GraphQL */ `
   type Unternehmen {
     id: ID! name: String! rechtsform: String
     strasse: String strasseNr: String plz: String ort: String "ISO 3166-1, zweistellig" land: String
-    uid: String mwstNummer: String mwstMethode: String! waehrung: String!
+    uid: String mwstNummer: String mwstMethode: String! kostenstellenAktiv: Boolean! debitorenAktiv: Boolean! kreditorenAktiv: Boolean! waehrung: String!
   }
   "Profil des angemeldeten Benutzers"
   type Profil { vorname: String! name: String! email: String! "neue Adresse, die auf die Bestätigung wartet" emailNeu: String "Ansicht der Oberfläche: system, hell oder retro" ansicht: String! "Dichte der Seiten: uebersichtlich oder kompakt" dichte: String! }
-  type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String sammelkontoStandard: Boolean! kostenstellePflicht: Boolean! mwst: String! mwstCodeId: ID bebucht: Boolean! systemkonto: Boolean! }
+  type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String sammelkontoStandard: Boolean! kostenstelle: String! mwst: String! mwstCodeId: ID bebucht: Boolean! systemkonto: Boolean! }
   type Kostenstelle { id: ID! nummer: String! bezeichnung: String! aktiv: Boolean! }
   type Geschaeftspartner {
     id: ID! zentral: Boolean! name: String! zusatz: String strasse: String plz: String ort: String land: String!
@@ -117,14 +117,14 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
       Query: {
         unternehmen: (_: unknown, __: unknown, { req }: Ctx) =>
           ausfuehren(req, async (trx) =>
-            (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "strasse", "strasse_nr", "plz", "ort", "land", "uid", "mwst_nummer", "mwst_methode", "waehrung"]).orderBy("name").execute()).map(
-              (u) => ({ ...u, strasseNr: u.strasse_nr, mwstNummer: u.mwst_nummer, mwstMethode: u.mwst_methode }),
+            (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "strasse", "strasse_nr", "plz", "ort", "land", "uid", "mwst_nummer", "mwst_methode", "kostenstellen_aktiv", "debitoren_aktiv", "kreditoren_aktiv", "waehrung"]).orderBy("name").execute()).map(
+              (u) => ({ ...u, strasseNr: u.strasse_nr, mwstNummer: u.mwst_nummer, mwstMethode: u.mwst_methode, kostenstellenAktiv: u.kostenstellen_aktiv, debitorenAktiv: u.debitoren_aktiv, kreditorenAktiv: u.kreditoren_aktiv }),
             ),
           ),
         profil: (_: unknown, __: unknown, { req }: Ctx) => ausfuehren(req, (trx, k) => profilLesen(trx, k)),
         konten: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) =>
           ausfuehren(req, async (trx, k) =>
-            (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung), kostenstellePflicht: kt.kostenstelle_pflicht, mwstCodeId: kt.mwst_code_id, sammelkontoStandard: kt.sammelkonto_standard })),
+            (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung), mwstCodeId: kt.mwst_code_id, sammelkontoStandard: kt.sammelkonto_standard })),
           ),
         kostenstellen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => kostenstellenListe(trx, k, a.unternehmenId)),
         zahlungsbedingungen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => zahlungsbedingungenListe(trx, k, a.unternehmenId)),

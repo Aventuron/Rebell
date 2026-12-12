@@ -33,6 +33,9 @@ export interface Unternehmen {
   waehrung: Standard<string>;
   gj_beginn_monat: Standard<number>;
   mwst_methode: Standard<"keine" | "effektiv" | "saldo">;
+  debitoren_aktiv: Standard<boolean>;
+  kreditoren_aktiv: Standard<boolean>;
+  kostenstellen_aktiv: Standard<boolean>;
   mwst_abrechnungsart: Standard<"vereinbart" | "vereinnahmt">;
   mwst_periodizitaet: Standard<"quartal" | "semester" | "jahr">;
   erstellt_am: Zeitpunkt;
@@ -122,7 +125,7 @@ export interface Konto {
   mwst_code_id: string | null;
   sammelkonto: "debitoren" | "kreditoren" | null;
   sammelkonto_standard: Standard<boolean>;
-  kostenstelle_pflicht: Standard<boolean>;
+  kostenstelle: Standard<"pflicht" | "nicht_erlaubt" | "optional">;
   mwst: Standard<"ja" | "nein" | "optional">;
   gesperrt: Standard<boolean>;
   erstellt_am: Zeitpunkt;

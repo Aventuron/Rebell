@@ -67,7 +67,7 @@ Zeigt die Konten des vollständigen KMU-Kontenrahmens, die in deinem Kontenplan 
 
 **Ändern** (Schaltfläche)
 
-Öffnet ein Fenster, in dem du MWST und Pflicht-Kostenstelle für alle ausgewählten Konten auf einmal setzt. Gesperrte Konten werden übersprungen.
+Öffnet ein Fenster, in dem du MWST und Kostenstelle für alle ausgewählten Konten auf einmal setzt. Gesperrte Konten werden übersprungen.
 
 ## einstellungen-kontenplan.sperren
 
@@ -139,7 +139,7 @@ Ja, Nein oder Optional, in Klammern der vorgeschlagene MWST-Code. Was die drei W
 
 **Kostenstelle** (Spalte)
 
-«Pflicht» heisst: Jede Buchung auf diesem Konto braucht eine Kostenstelle.
+Pflicht, Nicht erlaubt oder Optional. Was die drei Werte bedeuten, steht beim Feld «Kostenstelle».
 
 ## einstellungen-kontenplan.spalte-kennzeichen
 
@@ -202,11 +202,15 @@ Die Einstellung wirkt nur bei Unternehmen, die mit MWST abrechnen, und gilt für
 
 Der MWST-Code, der zu diesem Konto üblicherweise gehört. Bei MWST «Nein» ist das Feld leer.
 
-## einstellungen-kontenplan.kostenstelle-pflicht
+## einstellungen-kontenplan.kostenstelle
 
-**Kostenstelle ist Pflicht** (Kästchen)
+**Kostenstelle** (Auswahl)
 
-Angehakt: Jede Buchung auf diesem Konto braucht eine Kostenstelle.
+- «Pflicht»: Jede Buchung auf diesem Konto braucht eine Kostenstelle.
+- «Nicht erlaubt»: Auf diesem Konto wird eine Kostenstelle abgelehnt.
+- «Optional»: Beides geht.
+
+Rebell schlägt den Wert nach der Art vor: «Nicht erlaubt» bei Bilanzkonten (Aktiv, Passiv), «Pflicht» bei Konten der Erfolgsrechnung (Aufwand, Ertrag). Die Einstellung wirkt nur, wenn unter «Einstellungen › Unternehmen» das Kästchen «Kostenstellen aktivieren» angehakt ist, und gilt für Buchungen ab der Änderung.
 
 ## einstellungen-kontenplan.sammelkonto
 
@@ -230,4 +234,4 @@ Setzt MWST für alle ausgewählten Konten auf «Ja», «Nein» oder «Optional»
 
 **Kostenstelle** (Auswahl im Fenster «Konten ändern»)
 
-Setzt für alle ausgewählten Konten «Pflicht» oder «Keine Pflicht». «Nicht ändern» lässt den Wert je Konto, wie er ist.
+Setzt die Kostenstelle für alle ausgewählten Konten auf «Pflicht», «Nicht erlaubt» oder «Optional». «Nicht ändern» lässt den Wert je Konto, wie er ist.

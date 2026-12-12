@@ -165,22 +165,26 @@ test("AK6a/AK6b: «Konto von/bis» hakt die Konten im Bereich an; «Ändern» se
   await expect(dialog().getByRole("heading")).toHaveText(`${erwartet.length} Konten ändern`);
   await expect(dialog().getByRole("button", { name: `${erwartet.length} Konten ändern` })).toBeDisabled();
   await dialog().getByLabel("MWST").selectOption({ label: "Ja" });
-  await dialog().getByLabel("Kostenstelle").selectOption({ label: "Pflicht" });
+  await expect(dialog().getByLabel("Kostenstelle").locator("option")).toHaveText(["Nicht ändern", "Pflicht", "Nicht erlaubt", "Optional"]);
+  await dialog().getByLabel("Kostenstelle").selectOption({ label: "Nicht erlaubt" });
   await bild("7-aendern-fenster");
   await dialog().getByRole("button", { name: `${erwartet.length} Konten ändern` }).click();
   await expect(meldung()).toHaveText(`${erwartet.length} Konten geändert: ${erwartet.join(", ")}.`);
   for (const n of erwartet) {
     await expect(zeile(n)).toContainText("Ja");
-    await expect(zeile(n)).toContainText("Pflicht");
+    await expect(zeile(n).locator("td").nth(6)).toHaveText("Nicht erlaubt");
   }
   // nur ein Feld ändern, das andere bleibt
   await bereich("6500", "65");
   await aktion("Ändern").click();
-  await dialog().getByLabel("Kostenstelle").selectOption({ label: "Keine Pflicht" });
+  await dialog().getByLabel("Kostenstelle").selectOption({ label: "Optional" });
   await dialog().getByRole("button", { name: /ändern$/ }).click();
   await expect(meldung()).toContainText("geändert");
   await expect(zeile(erwartet[0]!)).toContainText("Ja");
-  await expect(zeile(erwartet[0]!)).not.toContainText("Pflicht");
+  await expect(zeile(erwartet[0]!).locator("td").nth(6)).toHaveText("Optional");
+  // Vorgabe in der Spalte: Bilanzkonto «Nicht erlaubt», Erfolgsrechnung «Pflicht»
+  await expect(zeile("1100").locator("td").nth(6)).toHaveText("Nicht erlaubt");
+  await expect(zeile("6801").locator("td").nth(6)).toHaveText("Pflicht");
   // ungültiger und leerer Bereich
   await bereich("7x", "8");
   await expect(seite.locator("p.fehler[role=alert]")).toHaveText("Konto von und bis: je 1 bis 6 Ziffern");
@@ -234,6 +238,40 @@ test("AK7–AK9: Sammelkonto und Standard im Fenster; der neue Standard löst de
   await zeile("6589").locator("td").nth(2).click();
   await expect(dialog().locator("select[name=sammelkonto]")).toBeDisabled();
   await dialog().getByRole("button", { name: "Abbrechen" }).click();
+});
+
+test("Einstellungen › Unternehmen: Kostenstellen, Debitoren und Kreditoren aktivieren; die Menugruppen folgen den Haken", async () => {
+  await seite.goto(`/u/${u}/einstellungen`);
+  await expect(seite.getByRole("heading", { level: 1, name: "Einstellungen" })).toBeVisible();
+  const nav = seite.getByRole("navigation", { name: "Unternehmens-Menu" });
+  const gruppe = (titel: string) => nav.locator("summary", { hasText: new RegExp(`^${titel}$`) });
+  const kasten = (name: string) => seite.getByRole("checkbox", { name: `${name} aktivieren` });
+  // ein neu registriertes Unternehmen startet ohne Kostenstellen und ohne Nebenbücher
+  for (const name of ["Kostenstellen", "Debitoren", "Kreditoren"]) await expect(kasten(name)).not.toBeChecked();
+  await expect(gruppe("Hauptbuch")).toBeVisible();
+  await expect(gruppe("Debitoren")).toHaveCount(0);
+  await expect(gruppe("Kreditoren")).toHaveCount(0);
+  await kasten("Debitoren").check();
+  await kasten("Kostenstellen").check();
+  await seite.getByRole("button", { name: "Speichern" }).click();
+  await expect(meldung()).toHaveText("Gespeichert.");
+  await expect(gruppe("Debitoren")).toBeVisible();
+  await expect(gruppe("Kreditoren")).toHaveCount(0);
+  await seite.reload();
+  await expect(kasten("Debitoren")).toBeChecked();
+  await expect(kasten("Kostenstellen")).toBeChecked();
+  await expect(kasten("Kreditoren")).not.toBeChecked();
+  await bild("8-einstellungen-unternehmen");
+  // Kreditoren dazu, Kostenstellen wieder aus
+  await kasten("Kreditoren").check();
+  await kasten("Kostenstellen").uncheck();
+  await seite.getByRole("button", { name: "Speichern" }).click();
+  await expect(meldung()).toHaveText("Gespeichert.");
+  await expect(gruppe("Kreditoren")).toBeVisible();
+  await expect(gruppe("Debitoren")).toBeVisible();
+  await axe("einstellungen unternehmen");
+  await seite.goto(`/u/${u}/kontenplan`);
+  await expect(seite.getByRole("heading", { level: 1, name: "Kontenplan" })).toBeVisible();
 });
 
 for (const ansicht of ["hell", "retro"] as const) {

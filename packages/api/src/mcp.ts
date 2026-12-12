@@ -82,7 +82,8 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     {
       title: "Unternehmen ändern",
       description:
-        "Ändert die Stammdaten eines Unternehmens: Name, Rechtsform, Adresse (Strasse, Nr., PLZ, Ort, Land), UID, MWST-Nummer, MWST-Methode. " +
+        "Ändert die Stammdaten eines Unternehmens: Name, Rechtsform, Adresse (Strasse, Nr., PLZ, Ort, Land), UID, MWST-Nummer, MWST-Methode, " +
+        "sowie die Schalter Kostenstellen, Debitoren und Kreditoren aktivieren. " +
         "Nur der Inhaber darf das; nur die angegebenen Felder ändern sich. Die MWST-Methode lässt sich nur wechseln, solange nichts mit MWST gebucht ist. " +
         "Eine neue Rechtsform ändert nichts am Kontenplan. " +
         "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
@@ -98,6 +99,9 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
         uid: z.string().nullable().optional().describe("CHE-123.456.789; null löscht die Angabe"),
         mwstNummer: z.string().max(40).nullable().optional(),
         mwstMethode: z.enum(["keine", "effektiv", "saldo"]).optional(),
+        kostenstellenAktiv: z.boolean().optional().describe("true: die Einstellung Kostenstelle je Konto (pflicht, nicht_erlaubt) gilt beim Buchen; false: sie ruht"),
+        debitorenAktiv: z.boolean().optional().describe("true: Nebenbuch Debitoren aktiv; Kunden erhalten ohne Angabe das Standard-Sammelkonto Debitoren"),
+        kreditorenAktiv: z.boolean().optional().describe("true: Nebenbuch Kreditoren aktiv; Lieferanten erhalten ohne Angabe das Standard-Sammelkonto Kreditoren"),
         idempotenzSchluessel: z.string().min(8).max(200),
       },
       annotations: { destructiveHint: false, idempotentHint: true },
@@ -173,7 +177,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     gruppe: z.string().min(1).max(120).optional().describe("Kontengruppe des KMU-Kontenrahmens, passend zur Art, z. B. «100 Flüssige Mittel»"),
     mwst: z.enum(["ja", "nein", "optional"]).optional().describe("ja: MWST-Code beim Buchen Pflicht; nein: MWST-Code wird abgelehnt; optional: beides geht"),
     mwstCodeId: z.string().uuid().nullable().optional().describe("Vorgeschlagener MWST-Code; null entfernt ihn"),
-    kostenstellePflicht: z.boolean().optional(),
+    kostenstelle: z.enum(["pflicht", "nicht_erlaubt", "optional"]).optional().describe("pflicht: Kostenstelle beim Buchen Pflicht; nicht_erlaubt: Kostenstelle wird abgelehnt; optional: beides geht"),
     sammelkonto: z.enum(["debitoren", "kreditoren"]).nullable().optional().describe("Sammelkonto Debitoren (nur Aktivkonto) oder Kreditoren (nur Passivkonto); null entfernt das Kennzeichen. Nur solange das Konto nicht bebucht ist"),
     sammelkontoStandard: z.boolean().optional().describe("true: Standard-Sammelkonto seiner Art (löst den bisherigen Standard ab); neue Kunden und Lieferanten ohne Angabe erhalten es"),
   };
@@ -261,7 +265,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     {
       title: "Mehrere Konten sperren, aktivieren, löschen oder ändern",
       description:
-        "Führt eine Aktion für mehrere Konten in einem Aufruf aus: sperren, aktivieren, loeschen oder aendern (MWST ja/nein/optional und/oder Pflicht-Kostenstelle). " +
+        "Führt eine Aktion für mehrere Konten in einem Aufruf aus: sperren, aktivieren, loeschen oder aendern (MWST ja/nein/optional und/oder Kostenstelle pflicht/nicht_erlaubt/optional). " +
         "Die Konten entweder als Liste (nummern) oder als Bereich (von, bis; Kontonummern von links verglichen, 1000 bis 1199 umfasst auch 10001). " +
         "Jedes Konto wird einzeln geprüft: Erlaubtes wird ausgeführt (erledigt), der Rest bleibt unverändert und steht mit Grund unter uebersprungen " +
         "(z. B. bebucht, gesperrt, Standard-Sammelkonto). Mit nurPruefen true wird nichts gespeichert; so lässt sich vor dem Löschen zeigen, was geschehen würde. " +
@@ -273,7 +277,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
         von: z.string().regex(/^\d{1,6}$/).optional().describe("Anfang des Kontobereichs, z. B. 1000"),
         bis: z.string().regex(/^\d{1,6}$/).optional().describe("Ende des Kontobereichs (eingeschlossen), z. B. 1199"),
         mwst: z.enum(["ja", "nein", "optional"]).optional().describe("nur bei aendern"),
-        kostenstellePflicht: z.boolean().optional().describe("nur bei aendern"),
+        kostenstelle: z.enum(["pflicht", "nicht_erlaubt", "optional"]).optional().describe("nur bei aendern"),
         nurPruefen: z.boolean().optional().describe("true: nichts speichern, nur zeigen, was geschehen würde"),
         idempotenzSchluessel: z.string().min(8).max(200),
       },
@@ -343,7 +347,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
               seite: z.enum(["S", "H"]),
               betrag: z.string().regex(/^\d{1,17}\.\d{2}$/),
               mwstCodeId: z.string().uuid().optional().describe("MWST-Code; Pflicht bei Konten mit MWST «ja», nicht erlaubt bei «nein» (siehe konto_abfragen, Feld mwst)"),
-              kostenstelleId: z.string().uuid().optional().describe("Kostenstelle; Pflicht bei Konten mit Pflicht-Kostenstelle (siehe kostenstellen_auflisten)"),
+              kostenstelleId: z.string().uuid().optional().describe("Kostenstelle; Pflicht bei Konten mit Kostenstelle «pflicht», abgelehnt bei «nicht_erlaubt» (siehe kostenstellen_auflisten)"),
               geschaeftspartnerId: z.string().uuid().optional().describe("Kunde oder Lieferant (siehe geschaeftspartner_suchen)"),
             }),
           )
@@ -389,7 +393,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     "kostenstellen_auflisten",
     {
       title: "Kostenstellen auflisten",
-      description: "Kostenstellen eines Unternehmens (Nummer, Bezeichnung, aktiv). Konten mit Pflicht-Kostenstelle lassen sich nur mit Kostenstelle buchen.",
+      description: "Kostenstellen eines Unternehmens (Nummer, Bezeichnung, aktiv). Konten mit Kostenstelle «pflicht» lassen sich nur mit Kostenstelle buchen, Konten mit «nicht_erlaubt» nur ohne.",
       inputSchema: { unternehmenId: z.string().uuid() },
       annotations: { readOnlyHint: true },
     },
