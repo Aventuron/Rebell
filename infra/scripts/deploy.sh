@@ -26,10 +26,7 @@ docker compose up -d --remove-orphans
 echo "== Warten auf die Datenbanken"
 for svc in pg-test pg-beta; do
   for _ in $(seq 1 30); do
-    [ "$(docker inspect -f '{{.State.Health.Status}}' "$(echo "== Prometheus-Konfiguration neu laden (Abrufziele und Alarmregeln; SIGHUP, ohne Unterbruch)"
-docker compose kill -s HUP prometheus
-
-docker compose ps -q "$svc")")" = healthy ] && break
+    [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$svc")")" = healthy ] && break
     sleep 2
   done
 done

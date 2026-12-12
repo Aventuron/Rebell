@@ -46,6 +46,7 @@ Festlegungen von Claude beim Bauen (Reto noch vorzulegen):
 1. Scheitert das Nachtragen beim Start (z. B. Speicher nicht erreichbar), startet die API trotzdem; die Nachtprüfung meldet dann «Glied ohne Siegel».
 2. Zusätzlicher Alarm `VersiegelungNichtBereit`, wenn die API nicht erreichbar ist oder Schlüssel bzw. Speicher fehlen.
 3. Wer nicht alle Unternehmen eines Mandanten lesen darf, prüft mit «Archiv prüfen» nur die Glieder seiner Unternehmen; nach unbekannten Objekten im Speicher sucht dann nur die Nachtprüfung.
+4. Die Prüfung meldet ein Glied, wenn der Zeitpunkt, den der Speicher für die Ablage führt, mehr als 5 Minuten vom Zeitpunkt des Siegels abweicht.
 
 ## Fachregeln
 
@@ -70,12 +71,14 @@ Technologie-Stack unverändert. Speicher (Hetzner Object Storage über AWS SDK v
 | AK3 Datenbank verweigert Abschluss ohne Anker | `packages/db/src/archiv.test.ts` «AK3» |
 | AK4 Abweichungen werden erkannt | beide Dateien «AK4» |
 | AK5, AK6 alte Tagessiegel bleiben geprüft, Nachtragen einmalig | `packages/db/src/archiv.test.ts` «AK5/AK6» |
-| AK7 Nachtprüfung aller Mandanten | `packages/db/src/archiv.test.ts` «AK7»; Alarm auf der Testumgebung: NACHWEIS_TEST |
+| AK7 Nachtprüfung aller Mandanten | `packages/db/src/archiv.test.ts` «AK7»; Testumgebung 12.12.2026: erster Lauf nach dem Ausrollen «ERGEBNIS 1 12 0» (1 Mandant, 12 Glieder, 0 Abweichungen), Prometheus-Ziel `rebell-api` «up» |
 | AK8 Kennzahl für den Fehleralarm | `packages/api/src/archiv.test.ts` «AK8» |
 | AK9 Mandantentrennung | `packages/db/src/archiv.test.ts` «AK9», `packages/api/src/archiv.test.ts` «AK4» (fremder Mandant) |
-| AK10 Zeitpunkt des Speichers beim Zeitpunkt des Glieds | Dateispeicher: `packages/api/src/archiv.test.ts` «AK1»; am Bucket der Testumgebung: NACHWEIS_TEST |
+| AK10 Zeitpunkt des Speichers beim Zeitpunkt des Glieds | Dateispeicher: `packages/api/src/archiv.test.ts` «AK1»; am Bucket der Testumgebung prüft die Nachtprüfung bei jedem Glied, dass der Zeitpunkt des Speichers höchstens 5 Minuten vom Siegel abweicht (`packages/db/src/archiv.test.ts` «AK4») |
 
-Lokal: 251 Tests und 28 Oberflächentests grün. Bild: `phase3/sprint-06/sprint-06-archiv-pruefen.png` in den Projektdateien.
+Lokal: 251 Tests und 28 Oberflächentests grün.
+
+Testumgebung 12.12.2026 (Commit 42debd6): Migration 0014 angewendet, 12 alte Glieder nachgetragen (12 Glieder, 12 Anker, alle «nachgetragen»), Kennzahl `rebell_archiv_versiegelung_bereit 1`, `/kennzahlen` von aussen ohne Kennzahlen. Bild: `phase3/sprint-06/sprint-06-archiv-pruefen.png` in den Projektdateien.
 
 ## Hinweise für das Ausrollen
 

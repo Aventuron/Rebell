@@ -307,6 +307,8 @@ describe("Sprint 6: sofortige Versiegelung", () => {
     expect(await mit(() => void speicher.objekte.set(g.objekt!, als({ inhalt: o.inhalt.replace("api", "mcp") })))).toEqual([`${g.nr}: Glied weicht vom Speicher ab`]);
     expect(await mit(() => void speicher.objekte.set(g.objekt!, als({ versiegeltAm: "2020-01-01T00:00:00.000Z" })))).toEqual([`${g.nr}: Siegel weicht vom Speicher ab`]);
     expect(await mit(() => void speicher.objekte.set(g.objekt!, { ...original, bis: "2026-01-01T00:00:00.000Z" }))).toEqual([`${g.nr}: Glied im Speicher ist nicht gesperrt`]);
+    // AK10: der Speicher führt einen anderen Zeitpunkt der Ablage als das Siegel (z. B. später untergeschobenes Objekt)
+    expect(await mit(() => void speicher.objekte.set(g.objekt!, { ...original, abgelegtAm: "2027-06-01T00:00:00.000Z" }))).toEqual([`${g.nr}: Zeitpunkt der Ablage im Speicher weicht vom Siegel ab`]);
     // Objekt, das die Datenbank nicht kennt (z. B. ein aus der Datenbank entferntes Glied)
     const fremd = gliedSchluessel(a.mandant, Number(g.nr) + 1, "f".repeat(64));
     speicher.objekte.set(fremd, original);

@@ -146,6 +146,9 @@ export async function neueGliederVersiegeln(trx: Trx, k: Kontext, versiegler: Ve
 // ---------------------------------------------------------------------------
 // Prüfung gegen den Speicher
 // ---------------------------------------------------------------------------
+/** Erlaubte Abweichung zwischen unserer Uhr und der Uhr des Speichers */
+export const ZEIT_TOLERANZ_MS = 5 * 60 * 1000;
+
 async function inGruppen<T>(liste: T[], groesse: number, fn: (x: T) => Promise<void>) {
   for (let i = 0; i < liste.length; i += groesse) await Promise.all(liste.slice(i, i + groesse).map(fn));
 }
@@ -190,8 +193,12 @@ export async function ankerImSpeicherPruefen(trx: Trx, k: Kontext, speicher: Ket
         befunde.push({ nr, befund: "Signatur im Speicher ungültig" });
       }
     }
-    const s = await speicher.sperre(g.objekt).catch(() => ({ modus: null, bis: null }));
+    const s: Awaited<ReturnType<KettenSpeicher["sperre"]>> = await speicher.sperre(g.objekt).catch(() => ({ modus: null, bis: null }));
     if (s.modus !== "COMPLIANCE" || !s.bis || s.bis.slice(0, 10) < g.gesperrt_bis) befunde.push({ nr, befund: "Glied im Speicher ist nicht gesperrt" });
+    // Zeitpunkt, den der Speicher selbst für die Ablage führt, muss beim Zeitpunkt des Siegels liegen (unabhängiger Zeitnachweis)
+    if (s.abgelegtAm && Math.abs(Date.parse(s.abgelegtAm) - Date.parse(g.versiegelt_am)) > ZEIT_TOLERANZ_MS) {
+      befunde.push({ nr, befund: "Zeitpunkt der Ablage im Speicher weicht vom Siegel ab" });
+    }
   });
   // Objekte, die die Datenbank nicht kennt: nur beurteilbar, wenn alle Glieder des Mandanten sichtbar sind
   const kopf = await trx.selectFrom("rebell.archiv_kopf").select("nr").where("mandant_id", "=", k.mandantId).executeTakeFirst();
