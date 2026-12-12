@@ -1,6 +1,6 @@
 # Sprint 7: Kontenplan
 
-Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · Abnahme durch Reto offen
+Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · von Reto abgenommen am 12.12.2026
 
 | | |
 | --- | --- |
@@ -56,7 +56,7 @@ Festlegungen von Claude, mit dem Vorschlag von Reto freigegeben («Sonst passts�
 7. MWST «Nein» heisst: Ein MWST-Code auf dem Konto wird beim Buchen abgelehnt. Überführung: bisher MWST-Pflicht wird «Ja», alle anderen Konten «Optional».
 8. Eine geänderte MWST-Einstellung gilt für Buchungen ab der Änderung. Gebuchtes bleibt, Stornos früherer Buchungen bleiben möglich.
 
-Weitere Festlegungen von Claude beim Bauen (Reto bei der Abnahme vorlegen):
+Weitere Festlegungen von Claude beim Bauen, von Reto mit der Abnahme am 12.12.2026 bestätigt:
 
 1. **MWST «Nein» entfernt den vorgeschlagenen MWST-Code des Kontos.** Beides zusammen lehnt die Datenbank ab.
 2. **Steuerzeilen sind von «Nein» ausgenommen.** Eine Zeile, die als Steuer zu einer anderen Zeile gehört (Bezug MWST), trägt deren Code und wird nicht abgelehnt.
@@ -92,6 +92,8 @@ Technologie-Stack unverändert: keine neue Bibliothek, kein neuer Dienst.
 
 Lokal grün am 12.12.2026, zusammen mit Sprint 6 (main b36e79e): Datenbank 105 Tests (davon 21 neu), API 100 Tests (davon 8 neu), Oberfläche 36 Abläufe im Browser (davon 8 neu). Bildschirmfotos: Projektdateien `phase3/sprint-07/`.
 
+Auf der Testumgebung ausgerollt am 12.12.2026 (Commit e0e10b3, zusammen mit Sprint 6; Migration 0015 angewendet, Gesundheit ok).
+
 Über MCP gilt dasselbe Recht wie über die API: Ein API-Schlüssel ist nie Inhaber und kann den Kontenplan nur lesen. Wer sich in Claude per OAuth als Inhaber anmeldet, kann Konten anlegen, ändern und löschen.
 
 ## Für das Ausrollen
@@ -102,12 +104,12 @@ Lokal grün am 12.12.2026, zusammen mit Sprint 6 (main b36e79e): Datenbank 105 T
 
 ## Checkliste vor Abschluss
 
-Wird bei der Abnahme mit Reto abgehakt.
+Mit Retos Abnahme vom 12.12.2026 abgehakt (Entscheidungskarte «Ja, abnehmen und PR 28 mergen»).
 
-- [ ] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
-- [ ] `dokumentation/`: `03-Datenmodell.md` (Zeile `konto`: MWST mit drei Werten, Regeln zu bebucht, gesperrt, Systemkonto), `05-API-und-MCP.md` (Endpunkte, GraphQL, drei neue MCP-Werkzeuge, neuer Abschnitt «Regeln zum Kontenplan»); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Kontenplan» neu geschrieben, MWST je Konto), `docs/support/wissensbasis.md` (Fehlercodes, neuer Abschnitt «Kontenplan»), `docs/InApp/einstellungen-kontenplan.md` (neu), `docs/InApp/README.md` (Dateiliste)
-- [ ] `sprints/`: dieses Dokument
+- [x] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
+- [x] `dokumentation/`: `03-Datenmodell.md` (Zeile `konto`: MWST mit drei Werten, Regeln zu bebucht, gesperrt, Systemkonto), `05-API-und-MCP.md` (Endpunkte, GraphQL, drei neue MCP-Werkzeuge, neuer Abschnitt «Regeln zum Kontenplan»); `00-Grundlegendes.md`, `04-Admin-Panel.md`, `README.md` geprüft, keine Änderung nötig
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt «Kontenplan» neu geschrieben, MWST je Konto), `docs/support/wissensbasis.md` (Fehlercodes, neuer Abschnitt «Kontenplan»), `docs/InApp/einstellungen-kontenplan.md` (neu), `docs/InApp/README.md` (Dateiliste)
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
