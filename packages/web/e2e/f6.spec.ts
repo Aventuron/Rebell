@@ -164,6 +164,12 @@ test("Entwurf prüfen, ändern und freigeben; Gebuchtes nur stornieren (Gegenbuc
 
 test("Einstellungen: UID mit Prüfziffer, MWST-Methode (nur Inhaber)", async () => {
   await menuPunkt("Einstellungen", "Unternehmen");
+  // Sprint 5: Die Muster GmbH stammt nicht aus einer Registrierung, die Adresse ist noch leer und wird hier erfasst
+  await expect(page.getByLabel("Rechtsform")).toHaveValue("gmbh");
+  await page.getByLabel("Strasse", { exact: true }).fill("Musterweg");
+  await page.getByLabel("Strasse Nr.").fill("1");
+  await page.getByLabel("PLZ").fill("8000");
+  await page.getByLabel("Ort", { exact: true }).fill("Zürich");
   await page.getByLabel("UID").fill("CHE-116.281.711");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "UID" })).toContainText("UID ungültig");
@@ -172,6 +178,7 @@ test("Einstellungen: UID mit Prüfziffer, MWST-Methode (nur Inhaber)", async () 
   await expect(page.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("UID")).toHaveValue("CHE-116.281.710");
+  await expect(page.getByLabel("Ort", { exact: true })).toHaveValue("Zürich");
   await expect(page.getByLabel("MWST-Methode")).toHaveValue("effektiv");
 });
 

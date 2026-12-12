@@ -200,6 +200,9 @@ export function KundenMenu({ name }: { name: string }) {
         <DropdownMenu.Portal>
           <DropdownMenu.Content className="aufklappmenu" align="end" sideOffset={4}>
             <DropdownMenu.Item asChild>
+              <Link to="/profil">Profil</Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item asChild>
               <Link to="/sicherheit">Sicherheit</Link>
             </DropdownMenu.Item>
             <DropdownMenu.Item onSelect={() => abmelden.mutate()}>Abmelden</DropdownMenu.Item>

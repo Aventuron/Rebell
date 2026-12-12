@@ -18,12 +18,13 @@ Alle Tabellen liegen im Schema `rebell`. Die Tabellen der Anmeldung (Better Auth
 | Tabelle | Wichtige Angaben | Regeln |
 | --- | --- | --- |
 | `mandant` | Name, Status (Test, aktiv, gesperrt, gekündigt), Führung der Geschäftspartner (zentral oder dezentral) | |
-| `unternehmen` | Name, Rechtsform (Einzelfirma, GmbH, AG, Andere), UID, MWST-Nummer, Währung, Beginn des Geschäftsjahrs (Monat), MWST-Methode (effektiv, Saldosteuersatz), Abrechnungsart (vereinbart, vereinnahmt), Periodizität (Quartal, Semester, Jahr), eingerichtet ja/nein | Mehrere pro Mandant; UID im Format CHE-123.456.789; MWST-Methode nur änderbar, solange nichts mit MWST gebucht ist |
-| `benutzer` | Name, E-Mail, Typ (Mitarbeiter, Treuhänder, Revisor), Zwei-Faktor, Verknüpfung zur Anmeldung, aktiv | Gehört zu genau einem Mandanten |
+| `unternehmen` | Name, Rechtsform (Einzelfirma, GmbH, AG, Andere), Adresse (Strasse, Nr., PLZ, Ort, Land), UID, MWST-Nummer, Währung, Beginn des Geschäftsjahrs (Monat), MWST-Methode (effektiv, Saldosteuersatz), Abrechnungsart (vereinbart, vereinnahmt), Periodizität (Quartal, Semester, Jahr), eingerichtet ja/nein | Mehrere pro Mandant; UID im Format CHE-123.456.789; MWST-Methode nur änderbar, solange nichts mit MWST gebucht ist; ändern darf nur der Inhaber; Rechtsform jederzeit änderbar, auch nach Buchungen: der Kontenplan bleibt bestehen, fehlende Konten der neuen Rechtsform aus dem schlanken Kontenplan werden ergänzt, nichts wird gelöscht; PLZ in der Schweiz vier Ziffern |
+| `benutzer` | Anzeigename, Vorname, Name, E-Mail, Typ (Mitarbeiter, Treuhänder, Revisor), Zwei-Faktor, Verknüpfung zur Anmeldung, aktiv | Gehört zu genau einem Mandanten; E-Mail einzigartig über alle Mandanten; Vorname und Name ändert die Person selbst im Profil, der Anzeigename («Vorname Name») folgt; bei Konten ohne Registrierung sind Vorname und Name leer, bis die Person ihr Profil speichert |
 | `berechtigung` | Benutzer, Unternehmen, Rolle (Inhaber, Buchhalter, Lesend) | Pro Unternehmen |
 | `api_schluessel` | Bezeichnung, Präfix, Hash, «direkt buchen» ja/nein, Agentenname, widerrufen am | Gespeichert wird nur der Hash; Standard: nur Entwürfe |
 | `api_schluessel_berechtigung` | API-Schlüssel, Unternehmen, Rolle (Buchhalter, Lesend) | Pro Unternehmen |
 | `benutzer_favorit` | Benutzer, Menupunkt | Favoriten im Menu, pro Benutzer |
+| `email_wechsel` | Benutzer, neue E-Mail, Token (nur Hash) mit Ablauf | Höchstens ein offener Wechsel pro Benutzer; nur die Person selbst sieht ihn; die neue Adresse gilt erst nach der Bestätigung über den Link (24 Stunden, einmal verwendbar) und nur, wenn sie dann noch frei ist; bis dahin gilt die alte Adresse; der Wechsel steht im Änderungsprotokoll |
 
 ## Registrierung und Betreiber
 

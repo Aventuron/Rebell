@@ -3,7 +3,7 @@ import pg from "pg";
 import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import { FachFehler, istFehlerCode, uidNormalisieren, pruefeAusgeglichen, pruefeBetraege, stornoZeilen, type ZeileEingabe } from "@rebell/domain";
 import type { DB, Quelle } from "./schema.js";
-import { kontenFuer, MWST_CODES_EFFEKTIV, MWST_CODES_SALDO, type KontenplanVorlage, type Rechtsform } from "./vorlagen.js";
+import { kontenFuer, RECHTSFORMEN, MWST_CODES_EFFEKTIV, MWST_CODES_SALDO, type KontenplanVorlage, type Rechtsform } from "./vorlagen.js";
 
 // Datum als Zeichenkette (keine Zeitzonen-Verschiebung), numeric und bigint als Zeichenkette (kein Gleitkomma)
 pg.types.setTypeParser(1082, (v) => v);
@@ -231,22 +231,81 @@ export async function unternehmenEinrichten(
   await geschaeftsjahrEroeffnen(trx, k, unternehmenId, e.geschaeftsjahrBeginn);
 }
 
+/** Felder, die «Unternehmen ändern» annimmt; Rechtsform und Adresse sind dieselben wie bei der Registrierung (Sprint 5). */
+export interface UnternehmenAenderung {
+  name?: string;
+  rechtsform?: Rechtsform;
+  strasse?: string;
+  strasseNr?: string;
+  plz?: string;
+  ort?: string;
+  land?: string;
+  uid?: string | null;
+  mwstNummer?: string | null;
+  mwstMethode?: "keine" | "effektiv" | "saldo";
+}
+
+const UNTERNEHMEN_FELDER = ["id", "name", "rechtsform", "strasse", "strasse_nr", "plz", "ort", "land", "uid", "mwst_nummer", "mwst_methode", "waehrung", "eingerichtet"] as const;
+
 /**
  * Ändert Angaben des Unternehmens (nur Inhaber). Die MWST-Methode lässt sich nur wechseln, solange keine gebuchte
  * Zeile einen MWST-Code trägt; fehlende MWST-Codes der neuen Methode werden ergänzt.
+ * Die Rechtsform ist jederzeit änderbar, auch nach Buchungen (Entscheid Reto 12.12.2026). Der Kontenplan bleibt dabei
+ * bestehen; Konten der neuen Rechtsform aus dem schlanken Kontenplan, die noch fehlen, werden ergänzt. Nichts wird gelöscht.
  */
-export async function unternehmenAendern(
-  trx: Trx,
-  k: Kontext,
-  unternehmenId: string,
-  e: { name?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: "keine" | "effektiv" | "saldo" },
-) {
+export async function unternehmenAendern(trx: Trx, k: Kontext, unternehmenId: string, e: UnternehmenAenderung) {
   istInhaber(k, unternehmenId);
-  const set: { name?: string; uid?: string | null; mwst_nummer?: string | null; mwst_methode?: "keine" | "effektiv" | "saldo" } = {};
-  if (e.name !== undefined) set.name = e.name.trim();
+  const pflicht = (wert: string, feld: string, max: number) => {
+    const t = wert.trim();
+    if (t.length < 1 || t.length > max) throw new FachFehler("ungueltige_eingabe", `${feld}: 1 bis ${max} Zeichen`);
+    return t;
+  };
+  const set: {
+    name?: string; rechtsform?: Rechtsform; strasse?: string; strasse_nr?: string; plz?: string; ort?: string; land?: string;
+    uid?: string | null; mwst_nummer?: string | null; mwst_methode?: "keine" | "effektiv" | "saldo";
+  } = {};
+  if (e.name !== undefined) set.name = pflicht(e.name, "Name", 200);
+  if (e.strasse !== undefined) set.strasse = pflicht(e.strasse, "Strasse", 200);
+  if (e.strasseNr !== undefined) set.strasse_nr = pflicht(e.strasseNr, "Strasse Nr.", 20);
+  if (e.plz !== undefined) set.plz = pflicht(e.plz, "PLZ", 12);
+  if (e.ort !== undefined) set.ort = pflicht(e.ort, "Ort", 100);
+  if (e.land !== undefined) {
+    if (!/^[A-Z]{2}$/.test(e.land)) throw new FachFehler("ungueltige_eingabe", "Land: zweistelliger Code nach ISO 3166-1");
+    set.land = e.land;
+  }
   if (e.uid !== undefined) set.uid = e.uid ? uidNormalisieren(e.uid) : null;
   if (e.mwstNummer !== undefined) set.mwst_nummer = e.mwstNummer || null;
-  const alt = await trx.selectFrom("rebell.unternehmen").select(["mwst_methode"]).where("id", "=", unternehmenId).executeTakeFirstOrThrow();
+  const alt = await trx.selectFrom("rebell.unternehmen").select(["mwst_methode", "rechtsform", "eingerichtet", "plz", "land"]).where("id", "=", unternehmenId).executeTakeFirstOrThrow();
+  // wie bei der Registrierung: in der Schweiz hat die PLZ vier Ziffern (geprüft, sobald PLZ oder Land ändern)
+  if ((set.plz !== undefined || set.land !== undefined) && (set.land ?? alt.land) === "CH") {
+    const plz = set.plz ?? alt.plz;
+    if (plz != null && !/^\d{4}$/.test(plz)) throw new FachFehler("ungueltige_eingabe", "PLZ: in der Schweiz vier Ziffern");
+  }
+  if (e.rechtsform !== undefined && e.rechtsform !== alt.rechtsform) {
+    if (!RECHTSFORMEN.includes(e.rechtsform)) throw new FachFehler("ungueltige_eingabe", "Rechtsform");
+    set.rechtsform = e.rechtsform;
+    // Ohne Kontenplan (noch nicht eingerichtet) gibt es nichts zu ergänzen
+    if (alt.eingerichtet) {
+      const vorhanden = new Set((await trx.selectFrom("rebell.konto").select("nummer").where("unternehmen_id", "=", unternehmenId).execute()).map((x) => x.nummer));
+      const fehlend = kontenFuer(e.rechtsform, "schlank").filter((kt) => kt.rechtsform !== "" && !vorhanden.has(kt.nummer));
+      if (fehlend.length) {
+        await trx
+          .insertInto("rebell.konto")
+          .values(
+            fehlend.map((kt) => ({
+              mandant_id: k.mandantId,
+              unternehmen_id: unternehmenId,
+              nummer: kt.nummer,
+              bezeichnung: JSON.stringify({ de: kt.bezeichnung }),
+              art: kt.art,
+              gruppe: kt.gruppe,
+              sammelkonto: kt.sammelkonto,
+            })),
+          )
+          .execute();
+      }
+    }
+  }
   if (e.mwstMethode !== undefined && e.mwstMethode !== alt.mwst_methode) {
     const benutzt = await trx
       .selectFrom("rebell.buchungszeile as z")
@@ -290,7 +349,7 @@ export async function unternehmenAendern(
   if (Object.keys(set).length) await trx.updateTable("rebell.unternehmen").set(set).where("id", "=", unternehmenId).execute();
   return trx
     .selectFrom("rebell.unternehmen")
-    .select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "waehrung"])
+    .select(UNTERNEHMEN_FELDER)
     .where("id", "=", unternehmenId)
     .executeTakeFirstOrThrow();
 }

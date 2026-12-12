@@ -41,12 +41,24 @@ export interface Unternehmen {
 export interface Benutzer {
   id: Generated<string>;
   mandant_id: string;
+  /** Anzeigename «Vorname Name» (Kopfzeile, Protokoll) */
   name: string;
+  /** getrennt seit Migration 0013; null bei älteren Konten, bis die Person ihr Profil speichert */
+  vorname: string | null;
+  nachname: string | null;
   email: string;
   typ: Standard<"mitarbeiter" | "treuhaender" | "revisor">;
   zwei_faktor: Standard<boolean>;
   auth_id: string | null;
   aktiv: Standard<boolean>;
+  erstellt_am: Zeitpunkt;
+}
+
+/** Offener Wechsel der E-Mail-Adresse (Sprint 5); der Token-Hash ist für die API nicht lesbar */
+export interface EmailWechsel {
+  benutzer_id: string;
+  neue_email: string;
+  gueltig_bis: Zeitpunkt;
   erstellt_am: Zeitpunkt;
 }
 
@@ -368,6 +380,7 @@ export interface DB {
   "rebell.aenderung": Aenderung;
   "rebell.kostenstelle": Kostenstelle;
   "rebell.benutzer_favorit": BenutzerFavorit;
+  "rebell.email_wechsel": EmailWechsel;
   "rebell.geschaeftspartner": Geschaeftspartner;
   "rebell.geschaeftspartner_rolle": GeschaeftspartnerRolle;
   "rebell.bankverbindung": Bankverbindung;

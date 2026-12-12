@@ -100,6 +100,95 @@ describe("Anmeldung und Rechte", () => {
     expect((await app.inject({ method: "DELETE", url: "/v1/favoriten/bilanz", headers: ich })).json()).toEqual([]);
   });
 
+  it("Sprint 5: Inhaber ändert Rechtsform und Adresse des Unternehmens; Prüfungen wie bei der Registrierung", async () => {
+    const ich = (idem: string) => ({ "x-test-benutzer": inhaberId, "idempotency-key": idem });
+    const url = `/v1/unternehmen/${u1}`;
+    const r = await app.inject({ method: "PATCH", url, headers: ich("s5-adresse-0001"), payload: { strasse: " Bahnhofstrasse ", strasseNr: "12a", plz: "8001", ort: "Zürich", land: "CH" } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ name: "API GmbH", rechtsform: "gmbh", strasse: "Bahnhofstrasse", strasse_nr: "12a", plz: "8001", ort: "Zürich", land: "CH" });
+    const liste = await app.inject({ method: "GET", url: "/v1/unternehmen", headers: { "x-test-benutzer": inhaberId } });
+    expect(liste.json().find((u: { id: string }) => u.id === u1)).toMatchObject({ strasse: "Bahnhofstrasse", ort: "Zürich", land: "CH" });
+    // nur das genannte Feld ändert sich
+    const nurOrt = await app.inject({ method: "PATCH", url, headers: ich("s5-adresse-0002"), payload: { ort: "Winterthur" } });
+    expect(nurOrt.json()).toMatchObject({ strasse: "Bahnhofstrasse", plz: "8001", ort: "Winterthur" });
+    // ungültig: leer, zu lang, unbekanntes Land, unbekannte Rechtsform, unbekanntes Feld
+    for (const [i, payload] of [{ plz: "80010" }, { plz: "80331", land: "CH" }, { ort: "   " }, { strasseNr: "x".repeat(21) }, { plz: "1234567890123" }, { land: "XX" }, { land: "ch" }, { rechtsform: "verein" }, { email: "a@b.ch" }].entries()) {
+      const f = await app.inject({ method: "PATCH", url, headers: ich(`s5-ungueltig-${i}000`), payload });
+      expect(f.statusCode, JSON.stringify(payload)).toBe(400);
+    }
+    // Ausland: PLZ frei; zurück in die Schweiz nur mit vierstelliger PLZ
+    expect((await app.inject({ method: "PATCH", url, headers: ich("s5-ausland-0001"), payload: { land: "DE", plz: "80331" } })).statusCode).toBe(200);
+    expect((await app.inject({ method: "PATCH", url, headers: ich("s5-ausland-0002"), payload: { land: "CH" } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PATCH", url, headers: ich("s5-ausland-0003"), payload: { land: "CH", plz: "8001" } })).statusCode).toBe(200);
+    // GraphQL liefert die Felder lesend
+    const g = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_DIREKT), payload: { query: "{ unternehmen { name rechtsform strasse strasseNr plz ort land uid mwstNummer } }" } });
+    expect(g.json().data.unternehmen[0]).toMatchObject({ strasse: "Bahnhofstrasse", strasseNr: "12a", plz: "8001", ort: "Winterthur", land: "CH" });
+    // die Änderung steht im Protokoll, mit Absender
+    const p = await t.admin.query("select absender_typ, absender_id, vorher ->> 'ort' as vorher, nachher ->> 'ort' as nachher from rebell.aenderung where tabelle = 'unternehmen' and datensatz_id = $1 and vorher ->> 'ort' = 'Zürich' and nachher ->> 'ort' <> 'Zürich'", [u1]);
+    expect(p.rows[0]).toEqual({ absender_typ: "benutzer", absender_id: inhaberId, vorher: "Zürich", nachher: "Winterthur" });
+  });
+
+  it("Sprint 5: Rechtsform ist jederzeit änderbar, auch nach Buchungen; der Kontenplan bleibt, fehlende Konten kommen dazu", async () => {
+    const ich = (idem: string) => ({ "x-test-benutzer": inhaberId, "idempotency-key": idem });
+    const neu = await app.inject({ method: "POST", url: "/v1/unternehmen", headers: ich("s5-rf-anlegen-1"), payload: { name: "Wechsel GmbH", rechtsform: "gmbh", kontenplan: "schlank" } });
+    const u = neu.json().id as string;
+    await app.inject({ method: "POST", url: `/v1/unternehmen/${u}/geschaeftsjahre`, headers: ich("s5-rf-gj-00001"), payload: { beginn: "2026-01-01" } });
+    const konten = async () => (await app.inject({ method: "GET", url: `/v1/unternehmen/${u}/konten`, headers: { "x-test-benutzer": inhaberId } })).json() as { nummer: string; id: string }[];
+    const vorher = await konten();
+    expect(vorher.some((k) => k.nummer === "2850")).toBe(false);
+    const id = (n: string) => vorher.find((k) => k.nummer === n)!.id;
+    const b = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u}/buchungen`, headers: ich("s5-rf-buchung-1"),
+      payload: { datum: "2026-03-01", text: "Einlage", buchen: true, zeilen: [{ kontoId: id("1000"), seite: "S", betrag: "100.00" }, { kontoId: id("2800"), seite: "H", betrag: "100.00" }] },
+    });
+    expect(b.json().status).toBe("gebucht");
+    const r = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u}`, headers: ich("s5-rf-wechsel-1"), payload: { rechtsform: "einzelfirma" } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().rechtsform).toBe("einzelfirma");
+    const nachher = await konten();
+    // nichts gelöscht, Privat (2850) und Jahresgewinn Einzelfirma (2891) ergänzt
+    for (const k of vorher) expect(nachher.some((n) => n.id === k.id)).toBe(true);
+    expect(nachher.map((k) => k.nummer)).toEqual(expect.arrayContaining(["2850", "2891", "2970"]));
+    // zurück und zu einer anderen Kapitalgesellschaft: ohne Fehler, ohne doppelte Konten
+    for (const [i, rechtsform] of ["ag", "andere", "gmbh"].entries()) {
+      expect((await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u}`, headers: ich(`s5-rf-zurueck-${i}`), payload: { rechtsform } })).json().rechtsform).toBe(rechtsform);
+    }
+    expect((await konten()).length).toBe(nachher.length);
+  });
+
+  it("Sprint 5: nur der Inhaber ändert das Unternehmen; kein Schlüssel, kein fremder Mandant", async () => {
+    const url = `/v1/unternehmen/${u1}`;
+    expect((await app.inject({ method: "PATCH", url, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { ort: "Basel" } })).statusCode).toBe(403);
+    expect((await app.inject({ method: "PATCH", url, headers: kopf(SCHLUESSEL_FREMD, neuerSchluessel()), payload: { ort: "Basel" } })).statusCode).toBe(403);
+    expect((await app.inject({ method: "PATCH", url, payload: { ort: "Basel" } })).statusCode).toBe(401);
+    const r = await t.admin.query("select ort from rebell.unternehmen where id = $1", [u1]);
+    expect(r.rows[0].ort).not.toBe("Basel");
+  });
+
+  it("Sprint 5: Profil lesen und ändern; Anzeigename folgt; E-Mail nicht änderbar; nicht für Schlüssel", async () => {
+    const ich = { "x-test-benutzer": inhaberId };
+    // Konto ohne Registrierung: der Anzeigename wird als Vorschlag geteilt
+    expect((await app.inject({ method: "GET", url: "/v1/profil", headers: ich })).json()).toEqual({ vorname: "", name: "Inhaber", email: "i@alpha.test", emailNeu: null });
+    const r = await app.inject({ method: "PUT", url: "/v1/profil", headers: ich, payload: { vorname: " Anna ", name: "Muster" } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ vorname: "Anna", name: "Muster", email: "i@alpha.test", emailNeu: null });
+    const b = await t.admin.query("select name, vorname, nachname, email from rebell.benutzer where id = $1", [inhaberId]);
+    expect(b.rows[0]).toEqual({ name: "Anna Muster", vorname: "Anna", nachname: "Muster", email: "i@alpha.test" });
+    const p = await t.admin.query("select absender_id, nachher ->> 'name' as name from rebell.aenderung where tabelle = 'benutzer' and datensatz_id = $1 order by zeitpunkt desc limit 1", [inhaberId]);
+    expect(p.rows[0]).toEqual({ absender_id: inhaberId, name: "Anna Muster" });
+    for (const payload of [{ vorname: "", name: "Muster" }, { vorname: "Anna", name: "  " }, { vorname: "x".repeat(101), name: "Muster" }, { vorname: "Anna" }, { vorname: "Anna", name: "Muster", email: "neu@alpha.test" }]) {
+      expect((await app.inject({ method: "PUT", url: "/v1/profil", headers: ich, payload })).statusCode, JSON.stringify(payload)).toBe(400);
+    }
+    expect((await app.inject({ method: "GET", url: "/v1/profil", headers: kopf(SCHLUESSEL_DIREKT) })).statusCode).toBe(403);
+    expect((await app.inject({ method: "PUT", url: "/v1/profil", headers: kopf(SCHLUESSEL_DIREKT), payload: { vorname: "A", name: "B" } })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: "/v1/profil" })).statusCode).toBe(401);
+    // der Inhaber des anderen Mandanten ist unverändert
+    const fremd = await t.admin.query("select name, vorname from rebell.benutzer where email = 'i@beta.test'");
+    expect(fremd.rows[0]).toEqual({ name: "Inhaber", vorname: null });
+    const g = await app.inject({ method: "POST", url: "/v1/graphql", headers: ich, payload: { query: "{ profil { vorname name email } }" } });
+    expect(g.json().data.profil).toEqual({ vorname: "Anna", name: "Muster", email: "i@alpha.test" });
+  });
+
   it("F1 AK1: ein Schlüssel sieht nur seine Unternehmen", async () => {
     const r = await app.inject({ method: "GET", url: "/v1/unternehmen", headers: kopf(SCHLUESSEL_DIREKT) });
     expect(r.json().map((u: { id: string }) => u.id)).toEqual([u1]);

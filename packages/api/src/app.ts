@@ -1,4 +1,5 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { verifyPassword } from "better-auth/crypto";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import swagger from "@fastify/swagger";
 import { FachFehler, FEHLER, type Entscheid } from "@rebell/domain";
@@ -20,6 +21,12 @@ import {
   protokollBuchung,
   unternehmenAnlegen,
   unternehmenAendern,
+  profilLesen,
+  profilAendern,
+  eigenerPasswortHash,
+  emailWechselAnfordern,
+  emailWechselBestaetigen,
+  type UnternehmenAenderung,
   unternehmenEinrichten,
   bankverbindungen,
   bankverbindungHinzufuegen,
@@ -67,6 +74,7 @@ import type { Auth } from "./auth.js";
 import { graphqlAnbinden } from "./graphql.js";
 import type { Speicher } from "./speicher.js";
 import type { Post } from "./post.js";
+import { LAENDER } from "./laender.js";
 import { registrierungAnbinden } from "./registrierung.js";
 import { alsCsv, alsPdf, bilanzZeilen, erZeilen, saldenlisteZeilen, type Bericht } from "./bericht-export.js";
 
@@ -150,7 +158,9 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       req.url.startsWith("/v1/openapi.json") ||
       req.url.startsWith("/v1/gesundheit") ||
       req.url.startsWith("/v1/auth/") ||
-      /^\/v1\/registrierungen(\/|\?|$)/.test(req.url)
+      /^\/v1\/registrierungen(\/|\?|$)/.test(req.url) ||
+      // der Link aus der E-Mail ist der Nachweis; die Person muss dafür nicht angemeldet sein
+      /^\/v1\/profil\/email\/bestaetigen(\?|$)/.test(req.url)
     )
       return;
     const intern = req.headers["x-rebell-intern"] === INTERN;
@@ -292,19 +302,27 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     },
   );
 
-  // ---------------- Konten und MWST ----------------
-  app.patch<U & { Body: { name?: string; uid?: string | null; mwstNummer?: string | null; mwstMethode?: "keine" | "effektiv" | "saldo" } }>(
+  const kurz = (max: number) => ({ type: "string", minLength: 1, maxLength: max, pattern: "\\S" });
+  app.patch<U & { Body: UnternehmenAenderung }>(
     "/v1/unternehmen/:unternehmenId",
     {
       schema: {
         tags: ["Zugang"],
-        summary: "Unternehmen ändern (nur Inhaber): Name, UID, MWST-Nummer, MWST-Methode (solange nichts mit MWST gebucht ist)",
+        summary:
+          "Unternehmen ändern (nur Inhaber): Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode (solange nichts mit MWST gebucht ist). " +
+          "Bei neuer Rechtsform bleibt der Kontenplan bestehen; fehlende Konten der neuen Rechtsform werden ergänzt.",
         params: UP,
         headers: idemKopf,
         body: {
           type: "object", additionalProperties: false, minProperties: 1,
           properties: {
-            name: { type: "string", minLength: 1, maxLength: 200 },
+            name: kurz(200),
+            rechtsform: { type: "string", enum: RECHTSFORMEN },
+            strasse: kurz(200),
+            strasseNr: kurz(20),
+            plz: kurz(12),
+            ort: kurz(100),
+            land: { type: "string", enum: LAENDER, description: "ISO 3166-1, zweistellig (Schweiz: CH)" },
             uid: { type: "string", nullable: true },
             mwstNummer: { type: "string", nullable: true, maxLength: 40 },
             mwstMethode: { type: "string", enum: ["keine", "effektiv", "saldo"] },
@@ -319,6 +337,127 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     },
   );
 
+  // ---------------- Profil (Sprint 5) ----------------
+  // Vorname und Name der angemeldeten Person; die E-Mail-Adresse wird nur angezeigt. PUT ist von sich aus wiederholbar.
+  const ProfilAntwort = {
+    type: "object",
+    properties: { vorname: { type: "string" }, name: { type: "string" }, email: { type: "string" }, emailNeu: { type: "string", nullable: true, description: "neue Adresse, die auf die Bestätigung wartet" } },
+  };
+  app.get("/v1/profil", { schema: { tags: ["Zugang"], summary: "Profil des angemeldeten Benutzers: Vorname, Name, E-Mail-Adresse", response: { 200: ProfilAntwort, ...fehler(401, 403) } } }, (req) =>
+    als(req, (trx, k) => profilLesen(trx, k)),
+  );
+  app.put<{ Body: { vorname: string; name: string } }>(
+    "/v1/profil",
+    {
+      schema: {
+        tags: ["Zugang"],
+        summary: "Vorname und Name des angemeldeten Benutzers ändern (die E-Mail-Adresse ist nicht änderbar)",
+        body: { type: "object", additionalProperties: false, required: ["vorname", "name"], properties: { vorname: kurz(100), name: kurz(100) } },
+        response: { 200: ProfilAntwort, ...fehler(400, 401, 403) },
+      },
+    },
+    (req) => als(req, (trx, k) => profilAendern(trx, k, req.body)),
+  );
+
+  // E-Mail-Adresse ändern (Vorgabe Reto 12.12.2026): einzigartig in Rebell und erneut bestätigt. Die alte Adresse gilt,
+  // bis der Link an die neue Adresse geöffnet ist. Nur die Person selbst mit ihrem Passwort, nicht über MCP oder Schlüssel.
+  const emailVersuche = new Map<string, { n: number; bis: number }>();
+  const emailTokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
+  app.post<{ Body: { email: string; passwort: string } }>(
+    "/v1/profil/email",
+    {
+      schema: {
+        tags: ["Zugang"],
+        summary:
+          "E-Mail-Adresse ändern: sendet einen Link an die neue Adresse (24 Stunden gültig, einmal verwendbar). Verlangt das aktuelle Passwort. " +
+          "Die Antwort ist dieselbe, ob die Adresse frei oder schon vergeben ist.",
+        body: {
+          type: "object", additionalProperties: false, required: ["email", "passwort"],
+          properties: { email: { type: "string", maxLength: 254, pattern: "^\\s*[^@\\s]+@[^@\\s]+\\.[^@\\s]+\\s*$" }, passwort: { type: "string", minLength: 1, maxLength: 128 } },
+        },
+        response: fehler(400, 401, 403, 429, 503),
+      },
+    },
+    async (req, reply) => {
+      const post = opt.post;
+      if (!post || !herkunft) throw new FachFehler("post_fehler");
+      if (req.absender?.typ !== "benutzer" || weg(req) === "mcp") throw new FachFehler("nur_mensch", "Die E-Mail-Adresse ändert nur die angemeldete Person in der Oberfläche");
+      // Bremse pro Person: höchstens fünf Versuche in zehn Minuten (Passwort raten, Mails auslösen)
+      const jetzt = Date.now();
+      const z = emailVersuche.get(req.absender.benutzerId);
+      if (!z || z.bis < jetzt) emailVersuche.set(req.absender.benutzerId, { n: 1, bis: jetzt + 600_000 });
+      else if (++z.n > 5) return problem(reply, "zu_viele_anfragen");
+      const neu = req.body.email.trim().toLowerCase();
+      const token = randomBytes(32).toString("base64url");
+      const r = await als(req, async (trx, k) => {
+        const hash = await eigenerPasswortHash(trx, k);
+        if (!hash || !(await verifyPassword({ hash, password: req.body.passwort }))) throw new FachFehler("passwort_falsch");
+        const p = await profilLesen(trx, k);
+        return { ergebnis: await emailWechselAnfordern(trx, k, neu, emailTokenHash(token)), vorname: p.vorname || p.name, alt: p.email };
+      });
+      if (r.ergebnis === "gleich") throw new FachFehler("ungueltige_eingabe", "Das ist bereits deine E-Mail-Adresse");
+      const gruss = "\n\nFreundliche Grüsse\nRebell";
+      if (r.ergebnis === "angelegt") {
+        try {
+          await post.senden({
+            an: neu,
+            betreff: "Rebell: Bitte bestätige deine neue E-Mail-Adresse",
+            text:
+              `Hallo ${r.vorname}\n\nDu möchtest dich bei Rebell künftig mit dieser E-Mail-Adresse anmelden. Bitte bestätige sie über diesen Link:\n\n` +
+              `${herkunft}/profil/email-bestaetigen#token=${token}\n\n` +
+              "Der Link gilt 24 Stunden und nur einmal. Bis dahin meldest du dich weiter mit der bisherigen Adresse an.\n\n" +
+              `Hast du das nicht verlangt? Dann kannst du diese Nachricht ignorieren; es ändert sich nichts.${gruss}`,
+          });
+        } catch (err) {
+          req.log.error(err, "Bestätigungsmail für die neue E-Mail-Adresse nicht versendet");
+          throw new FachFehler("post_fehler");
+        }
+      } else {
+        // Die Antwort bleibt dieselbe; nur die Inhaberin der Adresse erfährt, dass sie schon ein Konto hat
+        post
+          .senden({
+            an: neu,
+            betreff: "Rebell: Für diese E-Mail-Adresse gibt es schon ein Konto",
+            text:
+              `Hallo\n\nJemand wollte diese E-Mail-Adresse für sein Konto bei Rebell verwenden. Für die Adresse gibt es aber schon ein Konto oder eine Registrierung, die auf die Genehmigung wartet.\n\n` +
+              `Du musst nichts tun; an deinem Konto ändert sich nichts.${gruss}`,
+          })
+          .catch((err) => req.log.error(err, "Hinweis «Adresse vergeben» nicht versendet"));
+      }
+      return reply.status(202).send({ status: "bestaetigung_gesendet", email: neu });
+    },
+  );
+
+  app.post<{ Body: { token: string } }>(
+    "/v1/profil/email/bestaetigen",
+    {
+      schema: {
+        tags: ["Zugang"],
+        security: [],
+        summary: "Neue E-Mail-Adresse mit dem Token aus der Bestätigungsmail bestätigen (24 Stunden gültig, einmal verwendbar); danach gilt sie für die Anmeldung",
+        body: { type: "object", additionalProperties: false, required: ["token"], properties: { token: { type: "string", minLength: 20, maxLength: 200 } } },
+        response: fehler(400, 409, 410),
+      },
+    },
+    async (req) => {
+      const r = await emailWechselBestaetigen(opt.rebell.pool, emailTokenHash(req.body.token));
+      if (r.ergebnis === "vorhanden") throw new FachFehler("doppelt", "Für diese E-Mail-Adresse gibt es schon ein Konto");
+      if (r.ergebnis !== "bestaetigt") throw new FachFehler("link_ungueltig");
+      // Hinweis an die bisherige Adresse; ein Ausfall des Versands ändert nichts am Wechsel
+      opt.post
+        ?.senden({
+          an: r.alteEmail!,
+          betreff: "Rebell: Deine E-Mail-Adresse wurde geändert",
+          text:
+            `Hallo ${r.anzeige}\n\nDie E-Mail-Adresse deines Kontos bei Rebell wurde geändert. Du meldest dich ab jetzt mit der neuen Adresse an; Passwort und Zwei-Faktor bleiben gleich.\n\n` +
+            "Warst du das nicht? Dann melde dich bitte umgehend bei uns.\n\nFreundliche Grüsse\nRebell",
+        })
+        .catch((err) => req.log.error(err, "Hinweis an die bisherige E-Mail-Adresse nicht versendet"));
+      return { status: "bestaetigt", email: r.neueEmail };
+    },
+  );
+
+  // ---------------- Konten und MWST ----------------
   app.get<U>("/v1/unternehmen/:unternehmenId/konten", { schema: { tags: ["Stammdaten"], summary: "Kontenplan", params: UP, response: fehler(401, 403) } }, (req) =>
     als(req, (trx, k) => kontenListe(trx, k, req.params.unternehmenId)),
   );

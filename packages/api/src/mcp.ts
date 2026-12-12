@@ -5,6 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { verifyBearerToken } from "better-auth/oauth2";
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
+import { RECHTSFORMEN } from "@rebell/db";
 import { INTERN } from "./app.js";
 import type { Auth } from "./auth.js";
 
@@ -53,7 +54,7 @@ function fehler(daten: { code?: string; title?: string; detail?: string }) {
 
 function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
   const server = new McpServer({ name: "rebell", version: "0.1.0" });
-  const aufruf = async (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown, idem?: string, typ?: string) => {
+  const aufruf = async (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown, idem?: string, typ?: string) => {
     const r = await app.inject({
       method,
       url,
@@ -73,6 +74,69 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     async () => {
       const r = await aufruf("GET", "/v1/unternehmen");
       return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "unternehmen_aendern",
+    {
+      title: "Unternehmen ändern",
+      description:
+        "Ändert die Stammdaten eines Unternehmens: Name, Rechtsform, Adresse (Strasse, Nr., PLZ, Ort, Land), UID, MWST-Nummer, MWST-Methode. " +
+        "Nur der Inhaber darf das; nur die angegebenen Felder ändern sich. Die MWST-Methode lässt sich nur wechseln, solange nichts mit MWST gebucht ist. " +
+        "Bei neuer Rechtsform bleibt der Kontenplan bestehen, fehlende Konten der neuen Rechtsform werden ergänzt. " +
+        "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        name: z.string().min(1).max(200).optional(),
+        rechtsform: z.enum(RECHTSFORMEN).optional(),
+        strasse: z.string().min(1).max(200).optional(),
+        strasseNr: z.string().min(1).max(20).optional(),
+        plz: z.string().min(1).max(12).optional(),
+        ort: z.string().min(1).max(100).optional(),
+        land: z.string().regex(/^[A-Z]{2}$/).optional().describe("ISO 3166-1, zweistellig (Schweiz: CH)"),
+        uid: z.string().nullable().optional().describe("CHE-123.456.789; null löscht die Angabe"),
+        mwstNummer: z.string().max(40).nullable().optional(),
+        mwstMethode: z.enum(["keine", "effektiv", "saldo"]).optional(),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      if (!Object.keys(rest).length) return fehler({ code: "ungueltige_eingabe", title: "Mindestens ein Feld angeben" });
+      const r = await aufruf("PATCH", `/v1/unternehmen/${unternehmenId}`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Unternehmen geändert.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "profil_abrufen",
+    {
+      title: "Profil abrufen",
+      description: "Vorname, Name und E-Mail-Adresse des angemeldeten Benutzers. Nur mit persönlicher Anmeldung, nicht mit API-Schlüssel.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const r = await aufruf("GET", "/v1/profil");
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "profil_aendern",
+    {
+      title: "Profil ändern",
+      description:
+        "Ändert Vorname und Name des angemeldeten Benutzers. Die E-Mail-Adresse lässt sich nicht ändern. Nur mit persönlicher Anmeldung, nicht mit API-Schlüssel. " +
+        "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: { vorname: z.string().min(1).max(100), name: z.string().min(1).max(100) },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async (eingabe) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("PUT", "/v1/profil", eingabe);
+      return r.ok ? text(r.daten, "Profil geändert.") : fehler(r.daten);
     },
   );
 

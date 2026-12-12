@@ -1,34 +1,49 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { api } from "../api.js";
+import { api, RECHTSFORMEN } from "../api.js";
+import { laender } from "./Registrieren.js";
 
 const METHODE: Record<string, string> = { keine: "nicht MWST-pflichtig", effektiv: "effektive Methode", saldo: "Saldosteuersatz" };
 
-/** Angaben des Unternehmens (nur Inhaber): Name, UID, MWST-Nummer, MWST-Methode */
+/**
+ * Angaben des Unternehmens (nur Inhaber): alle Unternehmensfelder der Registrierung (Name, Rechtsform, Adresse),
+ * dazu UID, MWST-Nummer und MWST-Methode. Die Regeln dazu stehen in der Dokumentation und in der Hilfe, nicht auf der Seite.
+ */
 export function Einstellungen() {
   const { u } = useParams({ from: "/u/$u/einstellungen" });
   const qc = useQueryClient();
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const x = unternehmen.data?.find((y) => y.id === u);
+  const liste = useMemo(laender, []);
+  const [landWahl, setLandWahl] = useState<{ id: string; land: string } | null>(null);
   const [meldung, setMeldung] = useState("");
   const [fehler, setFehler] = useState("");
 
   if (!x) return <p className="hinweis">Laden …</p>;
+  const land = landWahl?.id === x.id ? landWahl.land : (x.land ?? "CH");
 
   async function speichern(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setFehler("");
     setMeldung("");
     const f = new FormData(e.currentTarget);
+    const t = (n: string) => String(f.get(n) ?? "").trim();
     try {
       await api.unternehmenAendern(u, {
-        name: String(f.get("name")),
-        uid: String(f.get("uid") ?? "") || null,
-        mwstNummer: String(f.get("mwst") ?? "") || null,
-        mwstMethode: String(f.get("methode")),
+        name: t("name"),
+        rechtsform: t("rechtsform"),
+        strasse: t("strasse"),
+        strasseNr: t("strasseNr"),
+        plz: t("plz"),
+        ort: t("ort"),
+        land,
+        uid: t("uid") || null,
+        mwstNummer: t("mwst") || null,
+        mwstMethode: t("methode"),
       });
       await qc.invalidateQueries({ queryKey: ["unternehmen"] });
+      await qc.invalidateQueries({ queryKey: ["konten", u] });
       setMeldung("Gespeichert.");
     } catch (err) {
       setFehler((err as Error).message);
@@ -40,7 +55,52 @@ export function Einstellungen() {
       <h1>Einstellungen</h1>
       <form onSubmit={speichern} className="formular" key={x.id}>
         <label>
-          Name <input name="name" defaultValue={x.name} required maxLength={200} />
+          Unternehmen <input name="name" defaultValue={x.name} autoComplete="organization" required maxLength={200} />
+        </label>
+        <label>
+          Rechtsform
+          <select name="rechtsform" defaultValue={x.rechtsform ?? ""} required>
+            {!x.rechtsform && (
+              <option value="" disabled>
+                Bitte wählen …
+              </option>
+            )}
+            {RECHTSFORMEN.map((r) => (
+              <option key={r.wert} value={r.wert}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="paar breit-schmal">
+          <label>
+            Strasse <input name="strasse" defaultValue={x.strasse ?? ""} autoComplete="address-line1" required maxLength={200} />
+          </label>
+          <label>
+            Strasse Nr. <input name="strasseNr" defaultValue={x.strasse_nr ?? ""} required maxLength={20} />
+          </label>
+        </div>
+        <div className="paar schmal-breit">
+          <label>
+            PLZ
+            <input
+              name="plz" defaultValue={x.plz ?? ""} autoComplete="postal-code" required maxLength={12}
+              {...(land === "CH" ? { inputMode: "numeric" as const, pattern: "[0-9]{4}", title: "Vier Ziffern" } : {})}
+            />
+          </label>
+          <label>
+            Ort <input name="ort" defaultValue={x.ort ?? ""} autoComplete="address-level2" required maxLength={100} />
+          </label>
+        </div>
+        <label>
+          Land
+          <select name="land" autoComplete="country" value={land} onChange={(e) => setLandWahl({ id: x.id, land: e.target.value })} required>
+            {liste.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           UID <input name="uid" defaultValue={x.uid ?? ""} placeholder="CHE-123.456.789" />
@@ -58,7 +118,6 @@ export function Einstellungen() {
             ))}
           </select>
         </label>
-        <p className="hinweis">Die MWST-Methode lässt sich nur wechseln, solange nichts mit MWST gebucht ist. Ändern darf nur der Inhaber.</p>
         <button>Speichern</button>
         <p className="ok" role="status">
           {meldung}
