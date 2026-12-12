@@ -74,6 +74,7 @@ beforeAll(async () => {
   u2 = b.unternehmen_id;
   const bh = await rebell.als(inhaber, "api", async (trx, k) => {
     await kontenplanEinrichten(trx, k, u1, "gmbh", "schlank", "keine");
+    await unternehmenAendern(trx, k, u1, { debitorenAktiv: true, kreditorenAktiv: true });
     await geschaeftsjahrEroeffnen(trx, k, u1, "2026-01-01");
     const id = (await trx.insertInto("rebell.benutzer").values({ mandant_id: k.mandantId, name: "Buchhalter", email: "bh@a9.test" }).returning("id").executeTakeFirstOrThrow()).id;
     await trx.insertInto("rebell.berechtigung").values({ mandant_id: k.mandantId, benutzer_id: id, unternehmen_id: u1, rolle: "buchhalter" }).execute();
@@ -182,7 +183,14 @@ describe("AK8/AK9/AK12: Standard-Sammelkonto", () => {
 describe("AK10/AK11: Sammelkonto bei Kunden und Lieferanten", () => {
   let kunde: string;
   it("Nebenbücher: ohne Aktivierung erhält niemand ein Sammelkonto von selbst; beim Aktivieren wird der Standard nachgetragen", async () => {
-    // neue Unternehmen starten ohne Debitoren und Kreditoren
+    // neue Unternehmen starten ohne Debitoren und Kreditoren (hier für die übrigen Prüffälle aktiviert: zurückstellen)
+    await als((trx, k) => unternehmenAendern(trx, k, u1, { debitorenAktiv: false, kreditorenAktiv: false }));
+    // ohne aktiviertes Nebenbuch ist eine Buchung auf sein Sammelkonto nicht erlaubt, auch direkt in der Datenbank; ein Entwurf bleibt möglich
+    expect(await fehlerCode(buchen("1100", "3200"))).toBe("nebenbuch_nicht_aktiv");
+    expect(await fehlerCode(buchen("6500", "2000"))).toBe("nebenbuch_nicht_aktiv");
+    const l0 = await liste();
+    const entwurf = await als((trx, k) => buchungErfassen(trx, k, { unternehmenId: u1, datum: "2026-03-01", zeilen: [{ kontoId: l0["1100"]!.id, seite: "S", betrag: "10.00" }, { kontoId: l0["3200"]!.id, seite: "H", betrag: "10.00" }] }));
+    expect(await fehlerCode(als((trx) => sql`update rebell.buchung set status = 'gebucht' where id = ${entwurf.buchung.id}`.execute(trx)))).toBe("nebenbuch_nicht_aktiv");
     const vorher = await partner({ name: "Früh AG", kunde: true, lieferant: true });
     expect(vorher).toMatchObject({ sammelkontoKunde: null, sammelkontoLieferant: null });
     // ein angegebenes Sammelkonto wird auch ohne Aktivierung geprüft und übernommen
@@ -193,6 +201,9 @@ describe("AK10/AK11: Sammelkonto bei Kunden und Lieferanten", () => {
     expect(await als((trx, k) => unternehmenAendern(trx, k, u1, { debitorenAktiv: true }))).toMatchObject({ debitoren_aktiv: true, kreditoren_aktiv: false });
     expect(await als((trx, k) => partnerLesen(trx, k, u1, vorher.id))).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: null });
     expect(await partner({ name: "Halb AG", kunde: true, lieferant: true })).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: null });
+    // Debitoren ist aktiv, Kreditoren nicht: nur das Sammelkonto Debitoren ist bebuchbar
+    expect((await buchen("1100", "3200")).buchung.status).toBe("gebucht");
+    expect(await fehlerCode(buchen("6500", "2000"))).toBe("nebenbuch_nicht_aktiv");
     await als((trx, k) => unternehmenAendern(trx, k, u1, { kreditorenAktiv: true }));
     expect(await als((trx, k) => partnerLesen(trx, k, u1, vorher.id))).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: "2000" });
     // deaktivieren lässt hinterlegte Sammelkonten stehen
@@ -251,14 +262,24 @@ describe("AK10/AK11: Sammelkonto bei Kunden und Lieferanten", () => {
 
   it("legt ein Unternehmen sein erstes Sammelkonto erst nach den Partnern an, erhalten sie es nachträglich", async () => {
     const id = await rebell.als(fremd, "api", async (trx, k) => {
-      await unternehmenAendern(trx, k, u2, { kreditorenAktiv: true });
       await kontoAendern(trx, k, u2, "2000", { sammelkonto: null });
       const p = await partnerAnlegen(trx, k, u2, { name: "Lieferant ohne Sammelkonto", lieferant: true });
       expect(p.sammelkontoLieferant).toBeNull();
-      await kontoAendern(trx, k, u2, "2000", { sammelkonto: "kreditoren" });
       return p.id;
     });
+    // ohne Sammelkonto der Art lässt sich das Nebenbuch nicht aktivieren
+    expect(await fehlerCode(rebell.als(fremd, "api", (trx, k) => unternehmenAendern(trx, k, u2, { kreditorenAktiv: true })))).toBe("sammelkonto_fehlt");
+    expect((await rebell.als(fremd, "api", (trx, k) => unternehmenAendern(trx, k, u2, { debitorenAktiv: true }))).debitoren_aktiv).toBe(true);
+    await rebell.als(fremd, "api", async (trx, k) => {
+      await kontoAendern(trx, k, u2, "2000", { sammelkonto: "kreditoren" });
+      await unternehmenAendern(trx, k, u2, { kreditorenAktiv: true });
+    });
     expect((await rebell.als(fremd, "api", (trx, k) => partnerLesen(trx, k, u2, id))).sammelkontoLieferant).toBe("2000");
+    // solange das Nebenbuch aktiv ist, gibt das letzte Sammelkonto der Art sein Kennzeichen nicht ab
+    await rebell.als(fremd, "api", (trx, k) => partnerAendern(trx, k, u2, id, { lieferant: false, kunde: true }));
+    expect(await fehlerCode(rebell.als(fremd, "api", (trx, k) => kontoAendern(trx, k, u2, "2000", { sammelkonto: null })))).toBe("sammelkonto_fehlt");
+    await rebell.als(fremd, "api", (trx, k) => unternehmenAendern(trx, k, u2, { kreditorenAktiv: false }));
+    expect((await rebell.als(fremd, "api", (trx, k) => kontoAendern(trx, k, u2, "2000", { sammelkonto: null }))).sammelkonto).toBeNull();
   });
 });
 

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatenbank, type TestDb } from "./test/setup.js";
-import { Rebell, bilanz, buchungErfassen, geschaeftsjahrEroeffnen, kontenListe, kontenplanEinrichten, unternehmenAnlegen, uebernahmeAusfuehren, uebernahmeVorschau, type Absender } from "./index.js";
+import { Rebell, bilanz, buchungErfassen, geschaeftsjahrEroeffnen, kontenListe, kontenplanEinrichten, unternehmenAendern, unternehmenAnlegen, uebernahmeAusfuehren, uebernahmeVorschau, type Absender } from "./index.js";
 
 const EXPORT = readFileSync(new URL("../../domain/testdaten/banana-excel-muster.xml", import.meta.url), "utf8");
 const ENTSCHEIDE = { "1091": { aktion: "anlegen" as const, gruppe: "100 Flüssige Mittel" } };
@@ -27,6 +27,8 @@ beforeAll(async () => {
   u = a.unternehmen_id;
   await rebell.als(inhaber, "api", async (trx, k) => {
     await kontenplanEinrichten(trx, k, u, "gmbh", "schlank", "keine");
+    // Sprint 9: Buchungen auf Sammelkonten brauchen das aktivierte Nebenbuch
+    await unternehmenAendern(trx, k, u, { debitorenAktiv: true, kreditorenAktiv: true });
     await geschaeftsjahrEroeffnen(trx, k, u, "2025-01-01");
     belegtU = await unternehmenAnlegen(trx, k, { name: "Belegt GmbH", rechtsform: "gmbh", kontenplan: "schlank" });
   });

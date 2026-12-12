@@ -246,25 +246,43 @@ test("Einstellungen › Unternehmen: Kostenstellen, Debitoren und Kreditoren akt
   const nav = seite.getByRole("navigation", { name: "Unternehmens-Menu" });
   const gruppe = (titel: string) => nav.locator("summary", { hasText: new RegExp(`^${titel}$`) });
   const kasten = (name: string) => seite.getByRole("checkbox", { name: `${name} aktivieren` });
-  // ein neu registriertes Unternehmen startet ohne Kostenstellen und ohne Nebenbücher
-  for (const name of ["Kostenstellen", "Debitoren", "Kreditoren"]) await expect(kasten(name)).not.toBeChecked();
+  // ein neu registriertes Unternehmen startet ohne Nebenbücher (die Kostenstellen hat sprint7.spec.ts aktiviert)
+  await expect(kasten("Kostenstellen")).toBeChecked();
+  for (const name of ["Debitoren", "Kreditoren"]) await expect(kasten(name)).not.toBeChecked();
   await expect(gruppe("Hauptbuch")).toBeVisible();
   await expect(gruppe("Debitoren")).toHaveCount(0);
   await expect(gruppe("Kreditoren")).toHaveCount(0);
   await kasten("Debitoren").check();
-  await kasten("Kostenstellen").check();
+  await kasten("Kostenstellen").uncheck();
   await seite.getByRole("button", { name: "Speichern" }).click();
   await expect(meldung()).toHaveText("Gespeichert.");
   await expect(gruppe("Debitoren")).toBeVisible();
   await expect(gruppe("Kreditoren")).toHaveCount(0);
   await seite.reload();
   await expect(kasten("Debitoren")).toBeChecked();
-  await expect(kasten("Kostenstellen")).toBeChecked();
+  await expect(kasten("Kostenstellen")).not.toBeChecked();
   await expect(kasten("Kreditoren")).not.toBeChecked();
   await bild("8-einstellungen-unternehmen");
-  // Kreditoren dazu, Kostenstellen wieder aus
+  // ohne aktivierte Kostenstellen: keine Spalte «Kostenstelle» im Kontenplan, kein Feld im Fenster und in «Ändern»
+  const kopf = () => seite.locator("table.kontenplan thead th");
+  await seite.goto(`/u/${u}/kontenplan`);
+  await expect(kopf().filter({ hasText: "MWST" })).toHaveCount(1);
+  await expect(kopf().filter({ hasText: "Kostenstelle" })).toHaveCount(0);
+  await bild("9-kontenplan-ohne-kostenstelle");
+  await zeile("1000").locator("td.nummer").click();
+  await expect(dialog().locator("select[name=mwst]")).toBeVisible();
+  await expect(dialog().locator("select[name=kostenstelle]")).toHaveCount(0);
+  await dialog().getByRole("button", { name: "Abbrechen" }).click();
+  await haken("1000").check();
+  await aktion("Ändern").click();
+  await expect(dialog().getByLabel("MWST")).toBeVisible();
+  await expect(dialog().getByLabel("Kostenstelle")).toHaveCount(0);
+  await dialog().getByRole("button", { name: "Abbrechen" }).click();
+  await haken("1000").uncheck();
+  // Kreditoren dazu, Kostenstellen wieder an: die Spalte ist zurück, Aufwand steht auf «Pflicht», Bilanz auf «Nicht erlaubt»
+  await seite.goto(`/u/${u}/einstellungen`);
   await kasten("Kreditoren").check();
-  await kasten("Kostenstellen").uncheck();
+  await kasten("Kostenstellen").check();
   await seite.getByRole("button", { name: "Speichern" }).click();
   await expect(meldung()).toHaveText("Gespeichert.");
   await expect(gruppe("Kreditoren")).toBeVisible();
@@ -272,6 +290,9 @@ test("Einstellungen › Unternehmen: Kostenstellen, Debitoren und Kreditoren akt
   await axe("einstellungen unternehmen");
   await seite.goto(`/u/${u}/kontenplan`);
   await expect(seite.getByRole("heading", { level: 1, name: "Kontenplan" })).toBeVisible();
+  await expect(kopf().filter({ hasText: "Kostenstelle" })).toHaveCount(1);
+  await expect(zeile("6589").locator("td").nth(6)).toHaveText("Pflicht");
+  await expect(zeile("1000").locator("td").nth(6)).toHaveText("Nicht erlaubt");
 });
 
 for (const ansicht of ["hell", "retro"] as const) {

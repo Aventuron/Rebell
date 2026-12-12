@@ -76,19 +76,19 @@ Wie das Unternehmen die Mehrwertsteuer abrechnet: nicht MWST-pflichtig, effektiv
 
 **Kostenstellen aktivieren** (Kästchen)
 
-Angehakt: Beim Buchen gilt, was im Kontenplan je Konto unter «Kostenstelle» steht (Pflicht, Nicht erlaubt, Optional). Ohne Haken ruht diese Einstellung; eine Kostenstelle kannst du trotzdem freiwillig angeben.
+Angehakt: Beim Buchen gilt, was im Kontenplan je Konto unter «Kostenstelle» steht (Pflicht, Nicht erlaubt, Optional). Beim Anhaken setzt Rebell alle Konten der Erfolgsrechnung (Aufwand, Ertrag) auf «Pflicht» und alle Bilanzkonten auf «Nicht erlaubt»; gesperrte Konten bleiben, wie sie sind. Danach passt du einzelne Konten im Kontenplan an. Ohne Haken gibt es keine Kostenstellen: Die Spalte «Kostenstelle» im Kontenplan und das Feld beim Erfassen sind ausgeblendet, und eine Buchung mit Kostenstelle ist nicht erlaubt.
 
 ## einstellungen-unternehmen.debitoren
 
 **Debitoren aktivieren** (Kästchen)
 
-Angehakt: Im Menu links erscheint der Bereich «Debitoren», und jeder Kunde erhält ein Sammelkonto Debitoren (ohne Angabe das Standard-Sammelkonto). Ohne Haken ist der Bereich ausgeblendet, und Kunden brauchen kein Sammelkonto.
+Angehakt: Im Menu links erscheint der Bereich «Debitoren», und jeder Kunde erhält ein Sammelkonto Debitoren (ohne Angabe das Standard-Sammelkonto). Ohne Haken ist der Bereich ausgeblendet, Kunden brauchen kein Sammelkonto, und eine Buchung auf ein Sammelkonto Debitoren ist nicht erlaubt. Anhaken kannst du erst, wenn im Kontenplan mindestens ein Sammelkonto Debitoren definiert ist.
 
 ## einstellungen-unternehmen.kreditoren
 
 **Kreditoren aktivieren** (Kästchen)
 
-Angehakt: Im Menu links erscheint der Bereich «Kreditoren», und jeder Lieferant erhält ein Sammelkonto Kreditoren (ohne Angabe das Standard-Sammelkonto). Ohne Haken ist der Bereich ausgeblendet, und Lieferanten brauchen kein Sammelkonto.
+Angehakt: Im Menu links erscheint der Bereich «Kreditoren», und jeder Lieferant erhält ein Sammelkonto Kreditoren (ohne Angabe das Standard-Sammelkonto). Ohne Haken ist der Bereich ausgeblendet, Lieferanten brauchen kein Sammelkonto, und eine Buchung auf ein Sammelkonto Kreditoren ist nicht erlaubt. Anhaken kannst du erst, wenn im Kontenplan mindestens ein Sammelkonto Kreditoren definiert ist.
 
 ## einstellungen-unternehmen.speichern
 

@@ -23,6 +23,13 @@ test.beforeAll(async ({ browser }) => {
   await seite.getByLabel("Passwort").fill(PASSWORT);
   await seite.getByRole("button", { name: "Anmelden" }).click();
   await expect(seite.getByRole("heading", { name: "Journal" })).toBeVisible();
+  // Sprint 9: Die Spalte und das Feld «Kostenstelle» gibt es nur mit aktivierten Kostenstellen (neue Unternehmen starten ohne)
+  const u = /\/u\/([^/]+)\//.exec(seite.url())![1]!;
+  const status = await seite.evaluate(
+    async (u) => (await fetch(`/v1/unternehmen/${u}`, { method: "PATCH", headers: { "content-type": "application/json", "idempotency-key": `s7-ks-${Date.now()}` }, body: JSON.stringify({ kostenstellenAktiv: true }) })).status,
+    u,
+  );
+  expect(status).toBe(200);
 });
 
 test.afterAll(async () => {

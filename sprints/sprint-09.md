@@ -13,7 +13,7 @@ Stand 12.12.2026 · Inhalt von Reto bestimmt (12.12.2026) · gebaut, wartet auf 
 Gebaut nach dem Grundsatz API-MCP-First:
 
 - **REST:** neu `POST …/konten/sammelaktion` mit `aktion` (`sperren`, `aktivieren`, `loeschen`, `aendern`) und entweder `nummern` (höchstens 500) oder `von` und `bis`; bei `aendern` dazu `mwst` und/oder `kostenstelle`; mit `nurPruefen` ohne zu speichern. Antwort: `erledigt` und `uebersprungen` (je Konto mit Fehlercode und Meldung). `POST` und `PATCH …/konten` nehmen neu `sammelkonto` (`debitoren`, `kreditoren`, `null`) und `sammelkontoStandard`. `GET …/konten` liefert `sammelkonto_standard`. Geschäftspartner: `sammelkontoKunde` und `sammelkontoLieferant` (Kontonummer) beim Anlegen, Ändern und Lesen.
-- **Nach dem ersten Ausrollen dazu:** Konto-Feld `kostenstelle` (`pflicht`, `nicht_erlaubt`, `optional`) ersetzt `kostenstellePflicht` in REST, GraphQL und MCP; neuer Fehlercode `kostenstelle_nicht_erlaubt` (422). `PATCH /v1/unternehmen/{id}` und `unternehmen_aendern` nehmen `kostenstellenAktiv`, `debitorenAktiv`, `kreditorenAktiv`; `GET /v1/unternehmen` und GraphQL `Unternehmen` liefern sie. Seite «Einstellungen › Unternehmen» mit den drei Kästchen; Menugruppen «Debitoren» und «Kreditoren» nur bei aktiviertem Nebenbuch. Migrationen `0018_kostenstelle.sql` und `0019_nebenbuecher.sql`.
+- **Nach dem ersten Ausrollen dazu:** Konto-Feld `kostenstelle` (`pflicht`, `nicht_erlaubt`, `optional`) ersetzt `kostenstellePflicht` in REST, GraphQL und MCP; neuer Fehlercode `kostenstelle_nicht_erlaubt` (422). `PATCH /v1/unternehmen/{id}` und `unternehmen_aendern` nehmen `kostenstellenAktiv`, `debitorenAktiv`, `kreditorenAktiv`; `GET /v1/unternehmen` und GraphQL `Unternehmen` liefern sie. Seite «Einstellungen › Unternehmen» mit den drei Kästchen; Menugruppen «Debitoren» und «Kreditoren» nur bei aktiviertem Nebenbuch. Migrationen `0018_kostenstelle.sql`, `0019_nebenbuecher.sql` und `0020_schalter_regeln.sql`. Neue Fehlercodes `kostenstellen_nicht_aktiv` (422), `nebenbuch_nicht_aktiv` (422), `sammelkonto_fehlt` (409).
 - **GraphQL (lesend):** `Konto.sammelkontoStandard`, `Geschaeftspartner.sammelkontoKunde` und `sammelkontoLieferant`.
 - **MCP:** neu `konten_sammelaktion`. `konto_anlegen` und `konto_aendern` mit Sammelkonto und Standard. `geschaeftspartner_anlegen` mit Sammelkonto, `geschaeftspartner_suchen` zeigt es.
 - **Oberfläche:** Seite «Einstellungen › Kontenplan»: Checkbox je Zeile und im Tabellenkopf, keine Knöpfe je Zeile, Klick auf die Zeile öffnet das Konto; «Konto von», «bis» und «Bereich auswählen»; «Ändern», «Sperren», «Aktivieren», «Löschen» neben «Aus KMU-Kontenrahmen ergänzen»; Zahl der ausgewählten Konten; Ergebnis mit Liste der übersprungenen Konten und Grund; Rückfrage vor dem Löschen mit beiden Listen; Fenster «N Konten ändern»; im Fenster «Konto bearbeiten» die Felder «Sammelkonto» und «Standard für Debitoren/Kreditoren»; gesperrte Konten öffnen sich nur zum Ansehen.
@@ -31,6 +31,10 @@ Nicht in diesem Sprint: Seite für Kunden und Lieferanten in der Oberfläche (da
 | Sammelkonto löschen | Wie jedes Konto nur unbebucht und nicht gesperrt; nicht der Standard; kein Kunde oder Lieferant verweist darauf (auch kein inaktiver). | `konto_bebucht`, `konto_gesperrt`, `sammelkonto_standard`, `sammelkonto_verwendet` |
 | Sammelkonto bei Kunde, Lieferant | Kunde braucht ein Sammelkonto Debitoren, Lieferant eines Kreditoren, im selben Unternehmen. Ohne Angabe gilt der Standard, sofern das Nebenbuch aktiviert ist. Ein gesperrtes lässt sich nicht neu zuordnen. | `ungueltige_eingabe`, `konto_gesperrt` |
 | Kostenstelle je Konto | Pflicht: Buchung nur mit Kostenstelle. Nicht erlaubt: Buchung nur ohne. Optional: beides. Gilt nur, wenn das Unternehmen die Kostenstellen aktiviert hat. | `kostenstelle_fehlt`, `kostenstelle_nicht_erlaubt` |
+| Kostenstellen nicht aktiviert | Eine Buchung mit Kostenstelle ist nicht erlaubt. Spalte und Feld «Kostenstelle» sind ausgeblendet. | `kostenstellen_nicht_aktiv` |
+| Kostenstellen aktivieren | Setzt alle Konten der Erfolgsrechnung auf Pflicht und alle Bilanzkonten auf Nicht erlaubt. | |
+| Nebenbuch nicht aktiviert | Eine Buchung auf ein Sammelkonto der Art ist nicht erlaubt. | `nebenbuch_nicht_aktiv` |
+| Nebenbuch aktivieren | Nur mit mindestens einem Sammelkonto der Art. | `sammelkonto_fehlt` |
 | Massenänderung | Ändert nur MWST und Kostenstelle; beides geht auch an bebuchten Konten. Gesperrte Konten werden übersprungen. MWST «Nein» entfernt den vorgeschlagenen MWST-Code des Kontos. | `konto_gesperrt` |
 | Sammelaktion | Jedes Konto wird einzeln geprüft. Erlaubte werden ausgeführt, die übrigen mit Fehlercode gemeldet. Schon im Zielzustand: `unveraendert`. | je Konto |
 
@@ -62,6 +66,13 @@ Nach dem ersten Ausrollen (Reto, 12.12.2026):
 17. Unter «Einstellungen › Unternehmen» gibt es das Kästchen «Kostenstellen aktivieren». Nur wenn es angehakt ist, greift die Regel.
 18. Gleich für die Nebenbücher: Kästchen «Debitoren aktivieren» und «Kreditoren aktivieren». Ohne Haken ist die Menugruppe ausgeblendet, und Kunden bzw. Lieferanten brauchen kein Sammelkonto. Mit Haken gelten die Regeln aus diesem Sprint (Auswahl Reto auf der Karte «Menu und Sammelkonto-Regeln»).
 
+Nach dem zweiten Ausrollen (Reto, 12.12.2026):
+
+19. Kostenstellen nicht aktiv: Die Spalte «Kostenstelle» im Kontenplan ist ausgeblendet, und Buchungen mit Kostenstelle sind nicht erlaubt.
+20. Debitoren nicht aktiv: Eine Buchung auf Debitoren ist nicht erlaubt. Kreditoren nicht aktiv: Eine Buchung auf Kreditoren ist nicht erlaubt.
+21. Ein Nebenbuch lässt sich nur aktivieren, wenn mindestens ein Sammelkonto der Art definiert ist.
+22. Wird «Kostenstellen aktivieren» angehakt, werden alle Konten der Erfolgsrechnung auf «Pflicht» und alle Bilanzkonten auf «Nicht erlaubt» gesetzt.
+
 Festlegungen von Claude, mit dem Vorschlag von Reto freigegeben (12.12.2026):
 
 1. Die Checkbox im Tabellenkopf wählt alle angezeigten Konten (nach Suche und Filter), nicht den ganzen Kontenplan.
@@ -92,13 +103,17 @@ Weitere Festlegungen von Claude beim Bauen, von Reto bei der Abnahme zu bestäti
 10. **Gewählte Zeile in der Tabelle:** Die Kennzeichen tragen dort einen Rand statt einer eigenen Fläche, damit der Kontrast in der Ansicht Retro reicht. Die Tabelle des Kontenplans hat engere Spaltenabstände, damit die Spalte «Status» in Retro ganz sichtbar ist.
 11. **Vorgabe Kostenstelle bei bestehenden Konten:** Die Umstellung setzt alle bestehenden Konten nach Entscheid 16: Aktiv und Passiv «Nicht erlaubt», Aufwand und Ertrag «Pflicht». Was bisher Pflicht war, bleibt Pflicht (auch an einem Bilanzkonto). Neue Konten ohne Angabe erhalten dieselbe Vorgabe; das Fenster «Konto anlegen» schlägt sie vor.
 12. **«Kostenstellen aktivieren» bei bestehenden Unternehmen:** Aktiviert wurden nur Unternehmen, die schon eine aktive Kostenstelle hatten. Neue Unternehmen starten ohne Haken.
-13. **Ohne «Kostenstellen aktivieren»** ruht nur die Regel je Konto. Eine Kostenstelle in der Buchung bleibt freiwillig möglich, und sie muss weiterhin aktiv sein.
+13. **Ohne «Kostenstellen aktivieren»** (ersetzt durch Entscheid 19): Eine Buchung mit Kostenstelle wird abgelehnt. Ein Entwurf darf eine Kostenstelle tragen, lässt sich so aber nicht freigeben. Mit den Kostenstellen verschwinden auch das Feld «Kostenstelle» im Fenster «Konto bearbeiten», in «Ändern» und beim Erfassen; beim Bearbeiten eines Entwurfs bleibt die Spalte sichtbar, wenn der Entwurf schon eine Kostenstelle trägt.
 14. **Storno:** Ein Storno übernimmt die Kostenstellen der Originalbuchung und ist von «Nicht erlaubt» ausgenommen (wie bei der MWST), damit sich eine frühere Buchung nach einer geänderten Einstellung noch stornieren lässt.
 15. **Erfassungsmaske:** Die Kostenstelle der Maske geht an jede Zeile, deren Konto «Pflicht» verlangt, sonst an die erste Zeile, deren Konto sie erlaubt.
 16. **API:** Das Feld `kostenstellePflicht` gibt es nicht mehr; es heisst `kostenstelle` mit den drei Werten. Wer die API schon nutzt, muss das Feld umstellen.
 17. **«Debitoren aktivieren», «Kreditoren aktivieren» bei bestehenden Unternehmen:** Alle bestehenden Unternehmen wurden aktiviert, damit sich für sie nichts ändert. Neue Unternehmen starten ohne Haken, gleich wie bei den Kostenstellen.
 18. **Ohne aktiviertes Nebenbuch:** Ein Kunde bzw. Lieferant erhält kein Sammelkonto von selbst. Ein ausdrücklich angegebenes Sammelkonto wird weiterhin geprüft und übernommen. Beim Aktivieren erhalten alle Kunden bzw. Lieferanten ohne Sammelkonto den Standard. Deaktivieren lässt hinterlegte Sammelkonten stehen und blendet nur die Menugruppe aus; Favoriten aus der Gruppe erscheinen wieder, sobald sie aktiviert ist.
 19. **Ausgeblendet wird nur die Menugruppe.** Die Punkte «Debitorenbelege» und «Kreditorenbelege» im Dokumentenarchiv und das Kennzeichen Sammelkonto im Kontenplan bleiben sichtbar.
+20. **«Buchung auf Debitoren/Kreditoren»** heisst: eine Buchungszeile auf einem Konto mit dem Kennzeichen Sammelkonto der Art. Geprüft wird beim Buchen (Freigeben), nicht beim Entwurf. Ein Storno ist ausgenommen, wie bei den Kostenstellen, damit sich frühere Buchungen nach dem Deaktivieren noch stornieren lassen.
+21. **Übernahme aus Banana:** Der Saldovortrag ist eine normale Buchung. Hat die Quelle Salden auf Debitoren oder Kreditoren und ist das Nebenbuch nicht aktiviert, wird die Übernahme mit `nebenbuch_nicht_aktiv` abgelehnt; zuerst aktivieren.
+22. **Letztes Sammelkonto:** Solange ein Nebenbuch aktiv ist, gibt das letzte Sammelkonto der Art sein Kennzeichen nicht ab (`sammelkonto_fehlt`). Das ergänzt Festlegung 5.
+23. **Kostenstellen aktivieren (Entscheid 22):** Gesetzt wird bei jedem Aktivieren, auch beim Wiederaktivieren; eigene Abweichungen je Konto gehen dabei verloren. Gesperrte Konten bleiben, wie sie sind, weil sich gesperrte Konten nicht ändern lassen.
 
 Technologie-Stack unverändert: keine neue Bibliothek, kein neuer Dienst.
 
@@ -130,6 +145,8 @@ Technologie-Stack unverändert: keine neue Bibliothek, kein neuer Dienst.
 | Kostenstelle drei Werte, Vorgabe nach Art, «Nicht erlaubt» beim Buchen, Storno ausgenommen (Entscheide 15, 16) | `packages/db/src/stammdaten.test.ts`, `api.test.ts`, `sprint7.spec.ts`, `sprint9.spec.ts` |
 | «Kostenstellen aktivieren»: Regel greift nur mit Haken; nur Inhaber (Entscheid 17) | `stammdaten.test.ts`, `api.test.ts` (REST, GraphQL), `sprint9.spec.ts` |
 | «Debitoren aktivieren», «Kreditoren aktivieren»: Sammelkonto nur mit Haken von selbst, Nachtragen beim Aktivieren, Menugruppen folgen den Haken; nur Inhaber (Entscheid 18) | `sammelkonten.test.ts`, `api.test.ts` (REST, GraphQL), `mcp.test.ts`, `sprint9.spec.ts` |
+| Kostenstellen nicht aktiv: Buchung mit Kostenstelle abgelehnt, Spalte und Felder ausgeblendet; Aktivieren setzt Erfolgsrechnung «Pflicht», Bilanz «Nicht erlaubt» (Entscheide 19, 22) | `stammdaten.test.ts`, `api.test.ts`, `sprint9.spec.ts` |
+| Nebenbuch nicht aktiv: Buchung auf Sammelkonto abgelehnt; Aktivieren nur mit Sammelkonto; letztes Sammelkonto bleibt (Entscheide 20, 21) | `sammelkonten.test.ts`, `api.test.ts` |
 | AK14 Barrierefreiheit (axe) in Hell und Retro: Seite mit Auswahl und Meldungen, Fenster «Ändern», Rückfrage, gesperrtes Konto | `sprint9.spec.ts`, `sprint8.spec.ts` |
 
 Lokal grün am 12.12.2026: Datenbank 129 Tests (davon 23 neu), API 107 Tests, Oberfläche 34 Tests und 58 Abläufe im Browser (davon 9 neu), die Abläufe im Browser je einmal mit hellem und mit dunklem Gerät. Bildschirmfotos der Umsetzung: Projektdateien `phase3/sprint-09/umsetzung/`; die Entwürfe zum Vorschlag liegen in `phase3/sprint-09/`.
@@ -142,6 +159,7 @@ Beim Testen im Browser gefunden und behoben: `PATCH …/konten/{nummer}` lehnte 
 2. Die Migration `0017_sammelkonten.sql` wendet der Container `api-test` beim Start selbst an. Sie macht die bestehenden Sammelkonten (1100, 2000) zum Standard ihrer Art und trägt sie bei allen bestehenden Kunden und Lieferanten ein.
 3. Die Migration `0018_kostenstelle.sql` ersetzt `konto.kostenstelle_pflicht` durch `konto.kostenstelle` und setzt alle bestehenden Konten nach ihrer Art (bisher Pflicht bleibt Pflicht). Sie aktiviert die Kostenstellen bei Unternehmen mit einer aktiven Kostenstelle. Bei diesen Unternehmen verlangen danach alle Aufwand- und Ertragskonten eine Kostenstelle.
 4. Die Migration `0019_nebenbuecher.sql` aktiviert Debitoren und Kreditoren bei allen bestehenden Unternehmen.
+5. Die Migration `0020_schalter_regeln.sql` ändert keine Daten; sie bringt die Regeln beim Buchen und beim Aktivieren.
 
 ## Checkliste vor Abschluss
 

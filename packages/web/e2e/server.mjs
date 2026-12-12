@@ -32,11 +32,11 @@ await rebell.als({ typ: "benutzer", benutzerId: m.benutzer_id }, "api", async (t
   await geschaeftsjahrEroeffnen(trx, k, m.unternehmen_id, "2026-01-01");
   // F7: Kostenstelle und Pflicht-Kostenstelle auf dem Mietaufwand
   await kostenstelleAnlegen(trx, k, m.unternehmen_id, { nummer: "100", bezeichnung: "Verwaltung" });
-  // Sprint 9: Die Vorgabe «Pflicht» für Aufwand und Ertrag gilt hier nur für den Mietaufwand; die übrigen
-  // Erfolgskonten sind «optional», damit die Prüffälle F6 ohne Kostenstelle buchen.
-  await trx.updateTable("rebell.konto").set({ kostenstelle: "optional" }).where("unternehmen_id", "=", m.unternehmen_id).where("art", "in", ["aufwand", "ertrag"]).execute();
-  await kontoAendern(trx, k, m.unternehmen_id, "6000", { kostenstelle: "pflicht" });
+  // Sprint 9: Kostenstellen und Nebenbücher aktiviert (das Aktivieren setzt Aufwand und Ertrag auf «Pflicht»).
+  // Danach gilt «Pflicht» hier nur für den Mietaufwand; die übrigen Erfolgskonten sind «optional», damit die
+  // Prüffälle F6 ohne Kostenstelle buchen.
   await unternehmenAendern(trx, k, m.unternehmen_id, { kostenstellenAktiv: true, debitorenAktiv: true, kreditorenAktiv: true });
+  await trx.updateTable("rebell.konto").set({ kostenstelle: "optional" }).where("unternehmen_id", "=", m.unternehmen_id).where("art", "in", ["aufwand", "ertrag"]).where("nummer", "<>", "6000").execute();
   const s = await trx
     .insertInto("rebell.api_schluessel")
     .values({ mandant_id: k.mandantId, bezeichnung: "Claude", praefix: CLAUDE.slice(0, 8), hash: schluesselHash(CLAUDE), agent_name: "Claude" })

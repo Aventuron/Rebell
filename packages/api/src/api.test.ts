@@ -479,6 +479,10 @@ describe("F7 Geschäftspartner und Kostenstellen über REST und GraphQL", () => 
     expect(gq.json().data.unternehmen.find((x: { id: string }) => x.id === u1).kostenstellenAktiv).toBe(false);
     const ohne = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, "ks-nein-0002"), payload: { datum: "2026-06-02", text: "Miete", zeilen: [{ kontoId: konto["6000"], seite: "S", betrag: "10.00" }, { kontoId: konto["1020"], seite: "H", betrag: "10.00" }], buchen: true } });
     expect(ohne.statusCode, ohne.body).toBe(201);
+    // ohne aktivierte Kostenstellen ist eine Buchung mit Kostenstelle nicht erlaubt
+    const nichtAktiv = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, "ks-nein-0003"), payload: { datum: "2026-06-02", text: "Miete", zeilen: zeilen(null), buchen: true } });
+    expect(nichtAktiv.statusCode).toBe(422);
+    expect(nichtAktiv.json().code).toBe("kostenstellen_nicht_aktiv");
   });
 });
 
@@ -820,6 +824,11 @@ describe("Sprint 9: Sammelkonten, Sammelaktion und Sammelkonto je Kunde und Lief
     // Nebenbücher: ohne Aktivierung kein Sammelkonto von selbst; aktivieren darf nur der Inhaber, dann wird nachgetragen
     const k0 = await app.inject({ method: "POST", url: partner(), headers: inhaber(neuerSchluessel()), payload: { name: "Sprint Neun Früh AG", kunde: true, lieferant: true } });
     expect(k0.json()).toMatchObject({ sammelkontoKunde: null, sammelkontoLieferant: null });
+    // ohne aktiviertes Nebenbuch ist eine Buchung auf sein Sammelkonto nicht erlaubt
+    const kt = await konten();
+    const aufDebitoren = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { datum: "2026-06-03", text: "Rechnung", zeilen: [{ kontoId: kt["1100"].id, seite: "S", betrag: "10.00" }, { kontoId: kt["1020"].id, seite: "H", betrag: "10.00" }], buchen: true } });
+    expect(aufDebitoren.statusCode).toBe(422);
+    expect(aufDebitoren.json().code).toBe("nebenbuch_nicht_aktiv");
     expect((await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { debitorenAktiv: true } })).statusCode).toBe(403);
     const an = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}`, headers: inhaber(neuerSchluessel()), payload: { debitorenAktiv: true, kreditorenAktiv: true } });
     expect(an.json()).toMatchObject({ debitoren_aktiv: true, kreditoren_aktiv: true });

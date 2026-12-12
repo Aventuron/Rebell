@@ -49,7 +49,7 @@ Der Betrag, wenn die Zeile im Haben steht. Jede Zeile hat genau einen Betrag: en
 
 **Kostenstelle** (Feld)
 
-Die Nummer der Kostenstelle dieser Zeile. Pflicht, wenn das Konto eine Kostenstelle verlangt; nicht möglich, wenn das Konto keine erlaubt; sonst freiwillig. Beides gilt nur, wenn das Unternehmen die Kostenstellen aktiviert hat.
+Die Nummer der Kostenstelle dieser Zeile. Pflicht, wenn das Konto eine Kostenstelle verlangt; nicht möglich, wenn das Konto keine erlaubt; sonst freiwillig. Das Feld erscheint nur, wenn das Unternehmen die Kostenstellen aktiviert hat oder der Entwurf schon eine Kostenstelle trägt.
 
 ## buchung.zeile-text
 

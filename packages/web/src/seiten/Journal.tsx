@@ -115,6 +115,8 @@ export function Erfassung({ u }: { u: string }) {
   const konten = useKonten(u);
   const kst = useKostenstellen(u);
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
+  // Kostenstellen gibt es beim Erfassen nur, wenn das Unternehmen sie aktiviert hat (Einstellungen › Unternehmen)
+  const kostenstellenAktiv = unternehmen.data?.find((x) => x.id === u)?.kostenstellen_aktiv === true;
   const [kostenstelle, setKostenstelle] = useState("");
   const [bezug, setBezug] = useState(heute());
   const [datum, setDatum] = useState(datumAnzeigen(heute()));
@@ -153,16 +155,15 @@ export function Erfassung({ u }: { u: string }) {
     if (!bt) return setFehler("Betrag ungültig (z. B. 49.00)");
     // Kostenstelle gilt für die Zeile, deren Konto eine verlangt (sonst für die Soll-Zeile)
     let ksId: string | null = null;
-    if (kostenstelle.trim()) {
+    if (kostenstellenAktiv && kostenstelle.trim()) {
       const ks = kst.nachNummer.get(kostenstelle.trim());
       if (!ks) return setFehler(`Kostenstelle ${kostenstelle} gibt es nicht`);
       ksId = ks.id;
     }
-    // Die Regeln je Konto gelten nur, wenn das Unternehmen die Kostenstellen aktiviert hat. Die Kostenstelle geht an jede Zeile,
-    // deren Konto sie verlangt; verlangt sie keines, an die erste Zeile, deren Konto sie erlaubt.
-    const fuehrt = unternehmen.data?.find((x) => x.id === u)?.kostenstellen_aktiv === true;
-    const pflicht = (k: Konto) => fuehrt && k.kostenstelle === "pflicht";
-    const erlaubt = (k: Konto) => !fuehrt || k.kostenstelle !== "nicht_erlaubt";
+    // Die Kostenstelle geht an jede Zeile, deren Konto sie verlangt; verlangt sie keines, an die erste Zeile,
+    // deren Konto sie erlaubt. Ohne aktivierte Kostenstellen trägt keine Zeile eine.
+    const pflicht = (k: Konto) => kostenstellenAktiv && k.kostenstelle === "pflicht";
+    const erlaubt = (k: Konto) => kostenstellenAktiv && k.kostenstelle !== "nicht_erlaubt";
     if ((pflicht(s) || pflicht(h)) && !ksId) return setFehler("Dieses Konto verlangt eine Kostenstelle");
     if (ksId && !erlaubt(s) && !erlaubt(h)) return setFehler("Auf diesen Konten ist keine Kostenstelle erlaubt");
     const keinePflicht = !pflicht(s) && !pflicht(h);
@@ -207,7 +208,7 @@ export function Erfassung({ u }: { u: string }) {
         <input value={betrag} onChange={(e) => setBetrag(e.target.value)} size={10} inputMode="decimal" className="zahl" />
         <small />
       </label>
-      {kst.liste.length > 0 && (
+      {kostenstellenAktiv && kst.liste.length > 0 && (
         <label>
           Kostenstelle
           <input value={kostenstelle} onChange={(e) => setKostenstelle(e.target.value)} list="kostenstellen" size={6} />

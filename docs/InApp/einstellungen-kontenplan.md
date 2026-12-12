@@ -139,7 +139,7 @@ Ja, Nein oder Optional, in Klammern der vorgeschlagene MWST-Code. Was die drei W
 
 **Kostenstelle** (Spalte)
 
-Pflicht, Nicht erlaubt oder Optional. Was die drei Werte bedeuten, steht beim Feld «Kostenstelle».
+Pflicht, Nicht erlaubt oder Optional. Was die drei Werte bedeuten, steht beim Feld «Kostenstelle». Die Spalte erscheint nur, wenn unter «Einstellungen › Unternehmen» die Kostenstellen aktiviert sind.
 
 ## einstellungen-kontenplan.spalte-kennzeichen
 
@@ -210,7 +210,7 @@ Der MWST-Code, der zu diesem Konto üblicherweise gehört. Bei MWST «Nein» ist
 - «Nicht erlaubt»: Auf diesem Konto wird eine Kostenstelle abgelehnt.
 - «Optional»: Beides geht.
 
-Rebell schlägt den Wert nach der Art vor: «Nicht erlaubt» bei Bilanzkonten (Aktiv, Passiv), «Pflicht» bei Konten der Erfolgsrechnung (Aufwand, Ertrag). Die Einstellung wirkt nur, wenn unter «Einstellungen › Unternehmen» das Kästchen «Kostenstellen aktivieren» angehakt ist, und gilt für Buchungen ab der Änderung.
+Rebell schlägt den Wert nach der Art vor: «Nicht erlaubt» bei Bilanzkonten (Aktiv, Passiv), «Pflicht» bei Konten der Erfolgsrechnung (Aufwand, Ertrag). Das Feld erscheint nur, wenn unter «Einstellungen › Unternehmen» das Kästchen «Kostenstellen aktivieren» angehakt ist. Die Einstellung gilt für Buchungen ab der Änderung.
 
 ## einstellungen-kontenplan.sammelkonto
 
@@ -234,4 +234,4 @@ Setzt MWST für alle ausgewählten Konten auf «Ja», «Nein» oder «Optional»
 
 **Kostenstelle** (Auswahl im Fenster «Konten ändern»)
 
-Setzt die Kostenstelle für alle ausgewählten Konten auf «Pflicht», «Nicht erlaubt» oder «Optional». «Nicht ändern» lässt den Wert je Konto, wie er ist.
+Erscheint nur mit aktivierten Kostenstellen. Setzt die Kostenstelle für alle ausgewählten Konten auf «Pflicht», «Nicht erlaubt» oder «Optional». «Nicht ändern» lässt den Wert je Konto, wie er ist.

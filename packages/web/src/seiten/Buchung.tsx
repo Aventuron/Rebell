@@ -126,10 +126,13 @@ interface ZeileEingabe {
 function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Konten }) {
   const qc = useQueryClient();
   const kst = useKostenstellen(u);
+  const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const navigate = useNavigate();
   const [datum, setDatum] = useState(datumAnzeigen(x.datum));
   const [text, setText] = useState(x.text);
   const [zeilen, setZeilen] = useState<ZeileEingabe[]>([]);
+  // Kostenstelle je Zeile nur, wenn das Unternehmen die Kostenstellen aktiviert hat, oder wenn der Entwurf schon eine trägt
+  const mitKostenstelle = unternehmen.data?.find((y) => y.id === u)?.kostenstellen_aktiv === true || zeilen.some((z) => z.kst.trim() !== "");
   const [fehler, setFehler] = useState("");
   const [geaendert, setGeaendert] = useState(false);
 
@@ -228,7 +231,7 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
             <th>Konto</th>
             <th className="zahl">Soll</th>
             <th className="zahl">Haben</th>
-            <th>Kostenstelle</th>
+            {mitKostenstelle && <th>Kostenstelle</th>}
             <th>Text</th>
             <th />
           </tr>
@@ -246,9 +249,11 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
               <td>
                 <input aria-label={`Haben Zeile ${i + 1}`} className="zahl" value={z.haben} onChange={(e) => aendere(i, "haben", e.target.value)} size={10} />
               </td>
-              <td>
-                <input aria-label={`Kostenstelle Zeile ${i + 1}`} value={z.kst} onChange={(e) => aendere(i, "kst", e.target.value)} list="kostenstellen" size={6} />
-              </td>
+              {mitKostenstelle && (
+                <td>
+                  <input aria-label={`Kostenstelle Zeile ${i + 1}`} value={z.kst} onChange={(e) => aendere(i, "kst", e.target.value)} list="kostenstellen" size={6} />
+                </td>
+              )}
               <td>
                 <input aria-label={`Text Zeile ${i + 1}`} value={z.text} onChange={(e) => aendere(i, "text", e.target.value)} />
               </td>

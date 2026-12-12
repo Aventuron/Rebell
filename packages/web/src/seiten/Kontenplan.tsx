@@ -48,6 +48,9 @@ export function Kontenplan() {
   const qc = useQueryClient();
   const konten = useQuery({ queryKey: ["konten", u], queryFn: () => api.konten(u) });
   const codes = useQuery({ queryKey: ["mwst-codes", u], queryFn: () => api.mwstCodes(u) });
+  // Die Kostenstelle je Konto erscheint nur, wenn das Unternehmen die Kostenstellen aktiviert hat
+  const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
+  const mitKostenstelle = unternehmen.data?.find((x) => x.id === u)?.kostenstellen_aktiv === true;
   const [suche, setSuche] = useState("");
   const [status, setStatus] = useState<"alle" | "aktiv" | "gesperrt">("alle");
   const [von, setVon] = useState("");
@@ -223,7 +226,7 @@ export function Kontenplan() {
             <th>Art</th>
             <th>Gruppe</th>
             <th>MWST</th>
-            <th>Kostenstelle</th>
+            {mitKostenstelle && <th>Kostenstelle</th>}
             <th>Kennzeichen</th>
             <th>Status</th>
           </tr>
@@ -248,7 +251,7 @@ export function Kontenplan() {
                 {MWST[k.mwst ?? "optional"]}
                 {k.mwst_code_id && codeName.get(k.mwst_code_id) ? ` (${codeName.get(k.mwst_code_id)})` : ""}
               </td>
-              <td className="kurz">{KOSTENSTELLE[k.kostenstelle ?? "optional"]}</td>
+              {mitKostenstelle && <td className="kurz">{KOSTENSTELLE[k.kostenstelle ?? "optional"]}</td>}
               <td>
                 {k.sammelkonto && <span className="marke">Sammelkonto {SAMMEL[k.sammelkonto as Sammelkonto] ?? k.sammelkonto}</span>}
                 {k.sammelkonto_standard && <span className="marke">Standard</span>}
@@ -268,6 +271,7 @@ export function Kontenplan() {
       {bearbeiten && (
         <KontoDialog
           u={u}
+          mitKostenstelle={mitKostenstelle}
           konto={bearbeiten === "neu" ? null : bearbeiten}
           vergeben={konten.data}
           schliessen={() => setBearbeiten(null)}
@@ -292,6 +296,7 @@ export function Kontenplan() {
       {aendern && (
         <AendernDialog
           nummern={nummern()}
+          mitKostenstelle={mitKostenstelle}
           schliessen={() => setAendern(false)}
           ausfuehren={async (werte) => {
             setAendern(false);
@@ -355,7 +360,7 @@ export function Kontenplan() {
 }
 
 /** Massenänderung: MWST und Pflicht-Kostenstelle für alle ausgewählten Konten; «Nicht ändern» lässt den Wert je Konto */
-function AendernDialog({ nummern, schliessen, ausfuehren }: { nummern: string[]; schliessen: () => void; ausfuehren: (werte: { mwst?: KontoMwst; kostenstelle?: KontoKostenstelle }) => Promise<void> }) {
+function AendernDialog({ nummern, mitKostenstelle, schliessen, ausfuehren }: { nummern: string[]; mitKostenstelle: boolean; schliessen: () => void; ausfuehren: (werte: { mwst?: KontoMwst; kostenstelle?: KontoKostenstelle }) => Promise<void> }) {
   const [mwst, setMwst] = useState<KontoMwst | "">("");
   const [kostenstelle, setKostenstelle] = useState<KontoKostenstelle | "">("");
   const n = nummern.length;
@@ -386,17 +391,19 @@ function AendernDialog({ nummern, schliessen, ausfuehren }: { nummern: string[];
                 ))}
               </select>
             </label>
-            <label>
-              Kostenstelle
-              <select value={kostenstelle} onChange={(e) => setKostenstelle(e.target.value as KontoKostenstelle | "")}>
-                <option value="">Nicht ändern</option>
-                {Object.entries(KOSTENSTELLE).map(([w, t]) => (
-                  <option key={w} value={w}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {mitKostenstelle && (
+              <label>
+                Kostenstelle
+                <select value={kostenstelle} onChange={(e) => setKostenstelle(e.target.value as KontoKostenstelle | "")}>
+                  <option value="">Nicht ändern</option>
+                  {Object.entries(KOSTENSTELLE).map(([w, t]) => (
+                    <option key={w} value={w}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="aktionen">
               <button type="button" className="zweit" onClick={schliessen}>
                 Abbrechen
@@ -411,7 +418,7 @@ function AendernDialog({ nummern, schliessen, ausfuehren }: { nummern: string[];
 }
 
 /** Konto anlegen (konto = null) oder bearbeiten. Bebucht: Nummer, Art und Sammelkonto sind fest. Gesperrt: nur ansehen. */
-function KontoDialog({ u, konto, vergeben, schliessen, fertig }: { u: string; konto: Konto | null; vergeben: Konto[]; schliessen: () => void; fertig: (meldung: string) => Promise<void> }) {
+function KontoDialog({ u, konto, mitKostenstelle, vergeben, schliessen, fertig }: { u: string; konto: Konto | null; mitKostenstelle: boolean; vergeben: Konto[]; schliessen: () => void; fertig: (meldung: string) => Promise<void> }) {
   const gruppen = useQuery({ queryKey: ["kontengruppen"], queryFn: api.kontengruppen, staleTime: Infinity });
   const codes = useQuery({ queryKey: ["mwst-codes", u], queryFn: () => api.mwstCodes(u) });
   const [nummer, setNummer] = useState(konto?.nummer ?? "");
@@ -457,7 +464,7 @@ function KontoDialog({ u, konto, vergeben, schliessen, fertig }: { u: string; ko
     if (!/^\d{3,6}$/.test(nummer.trim())) return setFehler("Kontonummer: 3 bis 6 Ziffern");
     if (nummer.trim() !== konto?.nummer && vergeben.some((k) => k.nummer === nummer.trim())) return setFehler(`Die Kontonummer ${nummer.trim()} gibt es bereits`);
     if (!art || !gruppe) return setFehler("Bitte Art und Gruppe wählen");
-    const e2: KontoEingabe = { bezeichnung: bezeichnung.trim(), gruppe, mwst, mwstCodeId: mwst === "nein" ? null : mwstCode || null, kostenstelle: kostenstelleWert };
+    const e2: KontoEingabe = { bezeichnung: bezeichnung.trim(), gruppe, mwst, mwstCodeId: mwst === "nein" ? null : mwstCode || null, ...(mitKostenstelle ? { kostenstelle: kostenstelleWert } : {}) };
     if (!fest) {
       e2.nummer = nummer.trim();
       e2.art = art;
@@ -553,16 +560,18 @@ function KontoDialog({ u, konto, vergeben, schliessen, fertig }: { u: string; ko
                 </select>
               </label>
             </div>
-            <label>
-              Kostenstelle
-              <select name="kostenstelle" value={kostenstelleWert} onChange={(e) => setKostenstelle(e.target.value as KontoKostenstelle)}>
-                {Object.entries(KOSTENSTELLE).map(([w, t]) => (
-                  <option key={w} value={w}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {mitKostenstelle && (
+              <label>
+                Kostenstelle
+                <select name="kostenstelle" value={kostenstelleWert} onChange={(e) => setKostenstelle(e.target.value as KontoKostenstelle)}>
+                  {Object.entries(KOSTENSTELLE).map(([w, t]) => (
+                    <option key={w} value={w}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="paar">
               <label>
                 Sammelkonto
