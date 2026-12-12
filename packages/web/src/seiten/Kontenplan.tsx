@@ -1,8 +1,9 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { AlertDialog, Dialog } from "radix-ui";
-import { api, kontoText, type Konto, type KontoArt, type KontoEingabe, type KontoMwst } from "../api.js";
+import { api, kontoText, type Konto, type KontoArt, type KontoEingabe, type KontoMwst, type SammelAktion, type SammelaktionEingabe, type SammelaktionErgebnis, type Sammelkonto } from "../api.js";
+import { imKontobereich } from "../eingabe.js";
 
 const ART: Record<KontoArt, string> = { aktiv: "Aktiv", passiv: "Passiv", aufwand: "Aufwand", ertrag: "Ertrag" };
 const MWST: Record<KontoMwst, string> = { ja: "Ja", nein: "Nein", optional: "Optional" };
@@ -13,10 +14,33 @@ const artVorschlag = (nummer: string): KontoArt | "" =>
 
 const text = (b: string | { de?: string }) => (typeof b === "string" ? b : (b.de ?? ""));
 
+const SAMMEL: Record<Sammelkonto, string> = { debitoren: "Debitoren", kreditoren: "Kreditoren" };
+
+/** Grund, warum die Sammelaktion ein Konto überspringt, in den Worten der Seite */
+function grund(aktion: SammelAktion, code: string, meldung: string): string {
+  if (code === "unveraendert") return aktion === "sperren" ? "bereits gesperrt" : aktion === "aktivieren" ? "bereits aktiv" : "hat diese Werte schon";
+  return (
+    ({
+      konto_bebucht: "bebucht",
+      konto_gesperrt: "gesperrt, zuerst aktivieren",
+      konto_systemkonto: "MWST-Konto",
+      sammelkonto_standard: "Standard-Sammelkonto",
+      sammelkonto_verwendet: "Kunden oder Lieferanten verweisen darauf",
+      nicht_gefunden: "nicht gefunden",
+    }) as Record<string, string>
+  )[code] ?? meldung;
+}
+
+const anzahl = (n: number) => (n === 1 ? "1 Konto" : `${n} Konten`);
+const ERLEDIGT: Record<SammelAktion, string> = { sperren: "gesperrt", aktivieren: "aktiviert", loeschen: "gelöscht", aendern: "geändert" };
+const zeileText = (z: { nummer: string; bezeichnung: string | null }) => `${z.nummer}${z.bezeichnung ? ` ${z.bezeichnung}` : ""}`;
+
 /**
- * Kontenplan des Unternehmens (Sprint 7, nur Inhaber): alle Konten in einer Tabelle; anlegen, bearbeiten, sperren,
- * aktivieren, löschen und aus dem KMU-Kontenrahmen ergänzen. Die Regeln (bebucht, gesperrt, Systemkonto) erzwingt die
- * Datenbank; die Seite bietet nur an, was erlaubt ist. Erklärungen stehen in der Hilfe, nicht auf der Seite.
+ * Kontenplan des Unternehmens (Sprint 7 und 9, nur Inhaber): alle Konten in einer Tabelle. Ein Klick auf eine Zeile
+ * öffnet das Konto zum Bearbeiten. Konten werden mit der Checkbox oder über «Konto von/bis» ausgewählt; «Ändern»,
+ * «Sperren», «Aktivieren» und «Löschen» wirken auf die Auswahl (Sammelaktion der API). Die Regeln (bebucht, gesperrt,
+ * MWST-Konto, Sammelkonto) erzwingt die Datenbank; was nicht geht, wird übersprungen und mit Grund gemeldet.
+ * Erklärungen stehen in der Hilfe, nicht auf der Seite.
  */
 export function Kontenplan() {
   const { u } = useParams({ from: "/u/$u/kontenplan" });
@@ -25,36 +49,25 @@ export function Kontenplan() {
   const codes = useQuery({ queryKey: ["mwst-codes", u], queryFn: () => api.mwstCodes(u) });
   const [suche, setSuche] = useState("");
   const [status, setStatus] = useState<"alle" | "aktiv" | "gesperrt">("alle");
+  const [von, setVon] = useState("");
+  const [bis, setBis] = useState("");
+  const [auswahl, setAuswahl] = useState<Set<string>>(new Set());
   const [bearbeiten, setBearbeiten] = useState<Konto | "neu" | null>(null);
   const [ergaenzen, setErgaenzen] = useState(false);
+  const [aendern, setAendern] = useState(false);
+  const [loeschen, setLoeschen] = useState<SammelaktionErgebnis | null>(null);
   const [meldung, setMeldung] = useState("");
   const [fehler, setFehler] = useState("");
+  const [uebersprungen, setUebersprungen] = useState<string[]>([]);
+  const [laeuft, setLaeuft] = useState(false);
+  const alleWahl = useRef<HTMLInputElement>(null);
 
   const neuLaden = () => qc.invalidateQueries({ queryKey: ["konten", u] });
-  const melden = (m: string) => {
-    setFehler("");
+  const melden = (m: string, f = "", liste: string[] = []) => {
     setMeldung(m);
+    setFehler(f);
+    setUebersprungen(liste);
   };
-  const scheitern = (e: Error) => {
-    setMeldung("");
-    setFehler(e.message);
-  };
-  const sperre = useMutation({
-    mutationFn: (k: Konto) => api.kontoAendern(u, k.nummer, { gesperrt: !k.gesperrt }),
-    onSuccess: async (_r, k) => {
-      await neuLaden();
-      melden(k.gesperrt ? `Konto ${k.nummer} ist wieder aktiv.` : `Konto ${k.nummer} ist gesperrt.`);
-    },
-    onError: scheitern,
-  });
-  const loeschen = useMutation({
-    mutationFn: (k: Konto) => api.kontoLoeschen(u, k.nummer),
-    onSuccess: async (_r, k) => {
-      await neuLaden();
-      melden(`Konto ${k.nummer} ist gelöscht.`);
-    },
-    onError: scheitern,
-  });
 
   const codeName = useMemo(() => new Map((codes.data ?? []).map((c) => [c.id, c.kuerzel])), [codes.data]);
   const sichtbar = useMemo(() => {
@@ -66,16 +79,90 @@ export function Kontenplan() {
     );
   }, [konten.data, suche, status]);
 
+  // Die Auswahl umfasst nur angezeigte Konten: wer Suche oder Filter ändert, behält, was noch zu sehen ist
+  useEffect(() => {
+    setAuswahl((alt) => {
+      const bleibt = new Set(sichtbar.filter((k) => alt.has(k.nummer)).map((k) => k.nummer));
+      return bleibt.size === alt.size ? alt : bleibt;
+    });
+  }, [sichtbar]);
+  const alle = sichtbar.length > 0 && auswahl.size === sichtbar.length;
+  useEffect(() => {
+    if (alleWahl.current) alleWahl.current.indeterminate = auswahl.size > 0 && !alle;
+  }, [auswahl, alle]);
+
+  const umschalten = (nummer: string) =>
+    setAuswahl((alt) => {
+      const neu = new Set(alt);
+      if (!neu.delete(nummer)) neu.add(nummer);
+      return neu;
+    });
+
+  function bereichWaehlen(e: FormEvent) {
+    e.preventDefault();
+    const [v, b] = [von.trim(), bis.trim()];
+    if (!/^\d{1,6}$/.test(v) || !/^\d{1,6}$/.test(b)) return melden("", "Konto von und bis: je 1 bis 6 Ziffern");
+    const treffer = sichtbar.filter((k) => imKontobereich(k.nummer, v, b)).map((k) => k.nummer);
+    if (treffer.length === 0) return melden("", `Im Bereich ${v} bis ${b} liegt kein angezeigtes Konto.`);
+    setAuswahl((alt) => new Set([...alt, ...treffer]));
+    melden(`${anzahl(treffer.length)} im Bereich ${v} bis ${b} ausgewählt.`);
+  }
+
+  /** Ergebnis der Sammelaktion als Meldung: was erledigt ist, und je übersprungenes Konto der Grund */
+  async function ergebnisZeigen(r: SammelaktionErgebnis) {
+    await neuLaden();
+    setAuswahl(new Set());
+    const ok = r.erledigt.length ? `${anzahl(r.erledigt.length)} ${ERLEDIGT[r.aktion]}: ${r.erledigt.map((x) => x.nummer).join(", ")}.` : "";
+    const nein = r.uebersprungen.length ? `${anzahl(r.uebersprungen.length)} übersprungen:` : "";
+    melden(ok, nein, r.uebersprungen.map((x) => `${zeileText(x)} (${grund(r.aktion, x.code, x.meldung)})`));
+  }
+
+  async function ausfuehren(e: SammelaktionEingabe): Promise<SammelaktionErgebnis | null> {
+    setLaeuft(true);
+    try {
+      return await api.kontenSammelaktion(u, e);
+    } catch (err) {
+      melden("", (err as Error).message);
+      return null;
+    } finally {
+      setLaeuft(false);
+    }
+  }
+
+  const nummern = () => sichtbar.filter((k) => auswahl.has(k.nummer)).map((k) => k.nummer);
+  async function sofort(aktion: "sperren" | "aktivieren") {
+    const r = await ausfuehren({ aktion, nummern: nummern() });
+    if (r) await ergebnisZeigen(r);
+  }
+  // Löschen: zuerst prüfen (nichts wird gespeichert), dann die Rückfrage mit beiden Listen
+  async function loeschenPruefen() {
+    const r = await ausfuehren({ aktion: "loeschen", nummern: nummern(), nurPruefen: true });
+    if (r) setLoeschen(r);
+  }
+  async function loeschenBestaetigt() {
+    setLoeschen(null);
+    const r = await ausfuehren({ aktion: "loeschen", nummern: nummern() });
+    if (r) await ergebnisZeigen(r);
+  }
+
   if (konten.isError) return <p className="fehler">{(konten.error as Error).message}</p>;
   if (!konten.data) return <p className="hinweis">Laden …</p>;
+  const keine = auswahl.size === 0 || laeuft;
 
   return (
     <>
       <h1>Kontenplan</h1>
-      <div className="kopfzeile filter">
+      <form className="kopfzeile filter" onSubmit={bereichWaehlen}>
         <label className="breit">
           Suche <input type="search" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Nummer, Bezeichnung oder Gruppe" />
         </label>
+        <label>
+          Konto von <input className="kurz" value={von} onChange={(e) => setVon(e.target.value)} inputMode="numeric" maxLength={6} />
+        </label>
+        <label>
+          bis <input className="kurz" value={bis} onChange={(e) => setBis(e.target.value)} inputMode="numeric" maxLength={6} aria-label="Konto bis" />
+        </label>
+        <button className="zweit">Bereich auswählen</button>
         <label>
           Status
           <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
@@ -84,7 +171,7 @@ export function Kontenplan() {
             <option value="gesperrt">Gesperrt</option>
           </select>
         </label>
-      </div>
+      </form>
       <div className="aktionen oben">
         <button type="button" onClick={() => setBearbeiten("neu")}>
           Konto anlegen
@@ -92,6 +179,21 @@ export function Kontenplan() {
         <button type="button" className="zweit" onClick={() => setErgaenzen(true)}>
           Aus KMU-Kontenrahmen ergänzen
         </button>
+        <button type="button" className="zweit" disabled={keine} onClick={() => setAendern(true)}>
+          Ändern
+        </button>
+        <button type="button" className="zweit" disabled={keine} onClick={() => sofort("sperren")}>
+          Sperren
+        </button>
+        <button type="button" className="zweit" disabled={keine} onClick={() => sofort("aktivieren")}>
+          Aktivieren
+        </button>
+        <button type="button" className="zweit" disabled={keine} onClick={loeschenPruefen}>
+          Löschen
+        </button>
+        <p className="hinweis auswahlstand" aria-live="polite">
+          {auswahl.size === 0 ? "Kein Konto ausgewählt" : `${anzahl(auswahl.size)} ausgewählt`}
+        </p>
       </div>
       <p className="ok" role="status">
         {meldung}
@@ -99,9 +201,22 @@ export function Kontenplan() {
       <p className="fehler" role="alert">
         {fehler}
       </p>
+      {uebersprungen.length > 0 && (
+        <ul className="uebersprungen">
+          {uebersprungen.map((z) => (
+            <li key={z}>{z}</li>
+          ))}
+        </ul>
+      )}
       <div className="tabellenbereich"><table className="raster kontenplan">
         <thead>
           <tr>
+            <th className="wahl">
+              <input
+                ref={alleWahl} type="checkbox" checked={alle} disabled={sichtbar.length === 0} aria-label="Alle angezeigten Konten auswählen"
+                onChange={() => setAuswahl(alle ? new Set() : new Set(sichtbar.map((k) => k.nummer)))}
+              />
+            </th>
             <th>Nummer</th>
             <th>Bezeichnung</th>
             <th>Art</th>
@@ -110,13 +225,21 @@ export function Kontenplan() {
             <th>Kostenstelle</th>
             <th>Kennzeichen</th>
             <th>Status</th>
-            <th>Aktionen</th>
           </tr>
         </thead>
         <tbody>
           {sichtbar.map((k) => (
-            <tr key={k.id} className={k.gesperrt ? "gesperrt" : undefined}>
-              <td className="nummer">{k.nummer}</td>
+            <tr key={k.id} className={[k.gesperrt ? "gesperrt" : "", auswahl.has(k.nummer) ? "gewaehlt" : ""].join(" ").trim() || undefined} onClick={() => setBearbeiten(k)}>
+              <td className="wahl" onClick={(e) => e.stopPropagation()}>
+                <label>
+                  <input type="checkbox" checked={auswahl.has(k.nummer)} onChange={() => umschalten(k.nummer)} aria-label={`Konto ${k.nummer} auswählen`} />
+                </label>
+              </td>
+              <td className="nummer">
+                <button type="button" className="zeilenknopf" aria-label={`Konto ${k.nummer} ${k.gesperrt ? "ansehen" : "bearbeiten"}`}>
+                  {k.nummer}
+                </button>
+              </td>
               <td>{kontoText(k)}</td>
               <td>{ART[k.art as KontoArt] ?? k.art}</td>
               <td>{k.gruppe ?? ""}</td>
@@ -126,51 +249,13 @@ export function Kontenplan() {
               </td>
               <td>{k.kostenstelle_pflicht ? "Pflicht" : ""}</td>
               <td>
-                {k.sammelkonto && <span className="marke">Sammelkonto {k.sammelkonto === "debitoren" ? "Debitoren" : "Kreditoren"}</span>}
-                {!k.sammelkonto && k.systemkonto && <span className="marke">MWST-Konto</span>}
+                {k.sammelkonto && <span className="marke">Sammelkonto {SAMMEL[k.sammelkonto as Sammelkonto] ?? k.sammelkonto}</span>}
+                {k.sammelkonto_standard && <span className="marke">Standard</span>}
+                {k.systemkonto && <span className="marke">MWST-Konto</span>}
                 {k.bebucht && <span className="marke grau">bebucht</span>}
               </td>
               <td>
                 <span className={`status ${k.gesperrt ? "entwurf" : "gebucht"}`}>{k.gesperrt ? "Gesperrt" : "Aktiv"}</span>
-              </td>
-              <td className="zeilenaktionen">
-                <button type="button" className="zweit klein" disabled={k.gesperrt} onClick={() => setBearbeiten(k)} aria-label={`Konto ${k.nummer} bearbeiten`}>
-                  Bearbeiten
-                </button>
-                <button
-                  type="button" className="zweit klein" disabled={sperre.isPending || (!k.gesperrt && k.systemkonto === true)}
-                  onClick={() => sperre.mutate(k)} aria-label={`Konto ${k.nummer} ${k.gesperrt ? "aktivieren" : "sperren"}`}
-                >
-                  {k.gesperrt ? "Aktivieren" : "Sperren"}
-                </button>
-                <AlertDialog.Root>
-                  <AlertDialog.Trigger asChild>
-                    <button type="button" className="zweit klein" disabled={k.gesperrt || k.bebucht === true || k.systemkonto === true || k.sammelkonto !== null} aria-label={`Konto ${k.nummer} löschen`}>
-                      Löschen
-                    </button>
-                  </AlertDialog.Trigger>
-                  <AlertDialog.Portal>
-                    <AlertDialog.Overlay className="overlay" />
-                    <AlertDialog.Content className="dialog">
-                      <AlertDialog.Title>
-                        Konto {k.nummer} {kontoText(k)} löschen?
-                      </AlertDialog.Title>
-                      <AlertDialog.Description>Das Konto wird aus dem Kontenplan entfernt. Das Änderungsprotokoll bleibt erhalten.</AlertDialog.Description>
-                      <div className="aktionen">
-                        <AlertDialog.Cancel asChild>
-                          <button type="button" className="zweit">
-                            Abbrechen
-                          </button>
-                        </AlertDialog.Cancel>
-                        <AlertDialog.Action asChild>
-                          <button type="button" onClick={() => loeschen.mutate(k)}>
-                            Löschen
-                          </button>
-                        </AlertDialog.Action>
-                      </div>
-                    </AlertDialog.Content>
-                  </AlertDialog.Portal>
-                </AlertDialog.Root>
               </td>
             </tr>
           ))}
@@ -203,11 +288,125 @@ export function Kontenplan() {
           }}
         />
       )}
+      {aendern && (
+        <AendernDialog
+          nummern={nummern()}
+          schliessen={() => setAendern(false)}
+          ausfuehren={async (werte) => {
+            setAendern(false);
+            const r = await ausfuehren({ aktion: "aendern", nummern: nummern(), ...werte });
+            if (r) await ergebnisZeigen(r);
+          }}
+        />
+      )}
+      {loeschen && (
+        <AlertDialog.Root open onOpenChange={(o) => !o && setLoeschen(null)}>
+          <AlertDialog.Portal>
+            <AlertDialog.Overlay className="overlay" />
+            <AlertDialog.Content className="dialog hoch">
+              <AlertDialog.Title>{loeschen.erledigt.length ? `${anzahl(loeschen.erledigt.length)} löschen?` : "Kein Konto lässt sich löschen"}</AlertDialog.Title>
+              <AlertDialog.Description>
+                {loeschen.erledigt.length
+                  ? `${loeschen.erledigt.length === 1 ? "Dieses Konto wird" : "Diese Konten werden"} aus dem Kontenplan entfernt. Das Änderungsprotokoll bleibt erhalten.`
+                  : "Von den ausgewählten Konten erfüllt keines die Bedingungen zum Löschen."}
+              </AlertDialog.Description>
+              {loeschen.erledigt.length > 0 && (
+                <div className="rollbereich kurz">
+                  <ul aria-label="Wird gelöscht">
+                    {loeschen.erledigt.map((x) => (
+                      <li key={x.nummer}>{zeileText(x)}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {loeschen.uebersprungen.length > 0 && (
+                <>
+                  <p>
+                    <strong>{loeschen.uebersprungen.length === 1 ? "1 Konto wird übersprungen:" : `${loeschen.uebersprungen.length} Konten werden übersprungen:`}</strong>
+                  </p>
+                  <div className="rollbereich kurz">
+                    <ul aria-label="Wird übersprungen">
+                      {loeschen.uebersprungen.map((x) => (
+                        <li key={x.nummer}>
+                          {zeileText(x)}: {grund("loeschen", x.code, x.meldung)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </>
+              )}
+              <div className="aktionen">
+                <AlertDialog.Cancel asChild>
+                  <button type="button" className="zweit">
+                    Abbrechen
+                  </button>
+                </AlertDialog.Cancel>
+                <button type="button" disabled={loeschen.erledigt.length === 0} onClick={loeschenBestaetigt}>
+                  {loeschen.erledigt.length ? `${anzahl(loeschen.erledigt.length)} löschen` : "Löschen"}
+                </button>
+              </div>
+            </AlertDialog.Content>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
+      )}
     </>
   );
 }
 
-/** Konto anlegen (konto = null) oder bearbeiten. Bebucht: Nummer und Art sind fest. */
+/** Massenänderung: MWST und Pflicht-Kostenstelle für alle ausgewählten Konten; «Nicht ändern» lässt den Wert je Konto */
+function AendernDialog({ nummern, schliessen, ausfuehren }: { nummern: string[]; schliessen: () => void; ausfuehren: (werte: { mwst?: KontoMwst; kostenstellePflicht?: boolean }) => Promise<void> }) {
+  const [mwst, setMwst] = useState<KontoMwst | "">("");
+  const [kostenstelle, setKostenstelle] = useState<"" | "ja" | "nein">("");
+  const n = nummern.length;
+  return (
+    <Dialog.Root open onOpenChange={(o) => !o && schliessen()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="overlay" />
+        <Dialog.Content className="dialog hoch">
+          <Dialog.Title>{anzahl(n)} ändern</Dialog.Title>
+          <Dialog.Description>
+            {n === 1 ? `Konto ${nummern[0]}.` : `Konten ${nummern[0]} bis ${nummern[n - 1]}.`} Felder auf «Nicht ändern» bleiben, wie sie sind.
+          </Dialog.Description>
+          <form
+            className="formular"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void ausfuehren({ ...(mwst ? { mwst } : {}), ...(kostenstelle ? { kostenstellePflicht: kostenstelle === "ja" } : {}) });
+            }}
+          >
+            <label>
+              MWST
+              <select value={mwst} onChange={(e) => setMwst(e.target.value as KontoMwst | "")} autoFocus>
+                <option value="">Nicht ändern</option>
+                {Object.entries(MWST).map(([w, t]) => (
+                  <option key={w} value={w}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Kostenstelle
+              <select value={kostenstelle} onChange={(e) => setKostenstelle(e.target.value as typeof kostenstelle)}>
+                <option value="">Nicht ändern</option>
+                <option value="ja">Pflicht</option>
+                <option value="nein">Keine Pflicht</option>
+              </select>
+            </label>
+            <div className="aktionen">
+              <button type="button" className="zweit" onClick={schliessen}>
+                Abbrechen
+              </button>
+              <button disabled={!mwst && !kostenstelle}>{anzahl(n)} ändern</button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/** Konto anlegen (konto = null) oder bearbeiten. Bebucht: Nummer, Art und Sammelkonto sind fest. Gesperrt: nur ansehen. */
 function KontoDialog({ u, konto, vergeben, schliessen, fertig }: { u: string; konto: Konto | null; vergeben: Konto[]; schliessen: () => void; fertig: (meldung: string) => Promise<void> }) {
   const gruppen = useQuery({ queryKey: ["kontengruppen"], queryFn: api.kontengruppen, staleTime: Infinity });
   const codes = useQuery({ queryKey: ["mwst-codes", u], queryFn: () => api.mwstCodes(u) });
@@ -219,9 +418,16 @@ function KontoDialog({ u, konto, vergeben, schliessen, fertig }: { u: string; ko
   const [mwst, setMwst] = useState<KontoMwst>(konto?.mwst ?? "optional");
   const [mwstCode, setMwstCode] = useState(konto?.mwst_code_id ?? "");
   const [kostenstelle, setKostenstelle] = useState(konto?.kostenstelle_pflicht ?? false);
+  const [sammel, setSammel] = useState<Sammelkonto | "">((konto?.sammelkonto as Sammelkonto | null) ?? "");
+  const [standard, setStandard] = useState(konto?.sammelkonto_standard ?? false);
   const [fehler, setFehler] = useState("");
   const [laeuft, setLaeuft] = useState(false);
   const fest = konto?.bebucht === true;
+  const nurLesen = konto?.gesperrt === true;
+  // Debitoren nur an Aktivkonten, Kreditoren nur an Passivkonten
+  const sammelMoeglich: Sammelkonto | "" = art === "aktiv" ? "debitoren" : art === "passiv" ? "kreditoren" : "";
+  const sammelWert = sammel && sammel === sammelMoeglich ? sammel : "";
+  const istStandard = konto?.sammelkonto_standard === true && sammelWert === konto.sammelkonto;
 
   const passend = (gruppen.data ?? []).filter((g) => g.art === art).map((g) => g.gruppe);
   // Eine Gruppe ausserhalb des KMU-Kontenrahmens (z. B. aus der Datenübernahme) bleibt wählbar, solange sie nicht ändert
@@ -249,7 +455,10 @@ function KontoDialog({ u, konto, vergeben, schliessen, fertig }: { u: string; ko
     if (!fest) {
       e2.nummer = nummer.trim();
       e2.art = art;
+      if ((sammelWert || null) !== (konto?.sammelkonto ?? null)) e2.sammelkonto = sammelWert || null;
     }
+    // Den Standard gibt ein Konto nur ab, indem ein anderes Standard wird: gesendet wird nur das Setzen
+    if (sammelWert && standard && !istStandard) e2.sammelkontoStandard = true;
     setLaeuft(true);
     try {
       if (konto) {
@@ -270,8 +479,9 @@ function KontoDialog({ u, konto, vergeben, schliessen, fertig }: { u: string; ko
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
         <Dialog.Content className="dialog hoch" aria-describedby={undefined}>
-          <Dialog.Title>{konto ? `Konto ${konto.nummer} bearbeiten` : "Konto anlegen"}</Dialog.Title>
+          <Dialog.Title>{konto ? (nurLesen ? `Konto ${konto.nummer} (gesperrt)` : `Konto ${konto.nummer} bearbeiten`) : "Konto anlegen"}</Dialog.Title>
           <form onSubmit={speichern} className="formular">
+           <fieldset className="ohne-rahmen" disabled={nurLesen}>
             <div className="paar schmal-breit">
               <label>
                 Nummer
@@ -340,11 +550,25 @@ function KontoDialog({ u, konto, vergeben, schliessen, fertig }: { u: string; ko
             <label className="haken">
               <input type="checkbox" checked={kostenstelle} onChange={(e) => setKostenstelle(e.target.checked)} /> Kostenstelle ist Pflicht
             </label>
+            <div className="paar">
+              <label>
+                Sammelkonto
+                <select name="sammelkonto" value={sammelWert} onChange={(e) => setSammel(e.target.value as Sammelkonto | "")} disabled={fest || !sammelMoeglich}>
+                  <option value="">Kein Sammelkonto</option>
+                  {sammelMoeglich && <option value={sammelMoeglich}>{SAMMEL[sammelMoeglich]}</option>}
+                </select>
+              </label>
+              <label className="haken unten">
+                <input type="checkbox" checked={!!sammelWert && (standard || istStandard)} onChange={(e) => setStandard(e.target.checked)} disabled={!sammelWert || istStandard} /> Standard für{" "}
+                {SAMMEL[sammelWert || sammelMoeglich || "debitoren"]}
+              </label>
+            </div>
+           </fieldset>
             <div className="aktionen">
               <button type="button" className="zweit" onClick={schliessen}>
-                Abbrechen
+                {nurLesen ? "Schliessen" : "Abbrechen"}
               </button>
-              <button disabled={laeuft}>{konto ? "Speichern" : "Anlegen"}</button>
+              {!nurLesen && <button disabled={laeuft}>{konto ? "Speichern" : "Anlegen"}</button>}
             </div>
             <p className="fehler" role="alert">
               {fehler}

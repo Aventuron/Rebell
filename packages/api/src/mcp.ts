@@ -151,7 +151,8 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       title: "Konto abfragen",
       description:
         "Saldo eines Kontos (Summe Soll, Summe Haben, Saldo in CHF) aus gebuchten Buchungen, optional bis zu einem Datum. " +
-        "Ohne Kontonummer: der ganze Kontenplan mit Art, Gruppe, MWST (ja, nein, optional), Status (gesperrt) und den Kennzeichen bebucht und systemkonto.",
+        "Ohne Kontonummer: der ganze Kontenplan mit Art, Gruppe, MWST (ja, nein, optional), Status (gesperrt), den Kennzeichen bebucht und systemkonto (Konto hinter einem MWST-Code) " +
+        "sowie sammelkonto (debitoren, kreditoren) und sammelkonto_standard.",
       inputSchema: {
         unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
         kontonummer: z.string().regex(/^\d{3,6}$/).optional().describe("z. B. 1020 für die Bank"),
@@ -173,6 +174,8 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     mwst: z.enum(["ja", "nein", "optional"]).optional().describe("ja: MWST-Code beim Buchen Pflicht; nein: MWST-Code wird abgelehnt; optional: beides geht"),
     mwstCodeId: z.string().uuid().nullable().optional().describe("Vorgeschlagener MWST-Code; null entfernt ihn"),
     kostenstellePflicht: z.boolean().optional(),
+    sammelkonto: z.enum(["debitoren", "kreditoren"]).nullable().optional().describe("Sammelkonto Debitoren (nur Aktivkonto) oder Kreditoren (nur Passivkonto); null entfernt das Kennzeichen. Nur solange das Konto nicht bebucht ist"),
+    sammelkontoStandard: z.boolean().optional().describe("true: Standard-Sammelkonto seiner Art (löst den bisherigen Standard ab); neue Kunden und Lieferanten ohne Angabe erhalten es"),
   };
   const kontoNummer = z.string().regex(/^\d{3,6}$/);
   const kontoArt = z.enum(["aktiv", "passiv", "aufwand", "ertrag"]);
@@ -210,7 +213,8 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
         "Ändert ein Konto; nur die angegebenen Felder ändern sich. Nur der Inhaber darf das. " +
         "Bebuchtes Konto (eine Buchungszeile nennt es, auch im Entwurf): Nummer und Art bleiben fest. " +
         "gesperrt true sperrt das Konto: es lässt sich danach weder bebuchen noch ändern, nur mit gesperrt false wieder aktivieren. " +
-        "Sammelkonten und Konten hinter aktiven MWST-Codes lassen sich nicht sperren. " +
+        "Nicht sperren lassen sich Konten hinter aktiven MWST-Codes, das Standard-Sammelkonto und Sammelkonten, auf die aktive Kunden oder Lieferanten verweisen. " +
+        "Für mehrere Konten auf einmal: konten_sammelaktion. " +
         "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
       inputSchema: {
         unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
@@ -237,7 +241,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       title: "Konto löschen",
       description:
         "Löscht ein Konto aus dem Kontenplan. Geht nur, wenn das Konto nie bebucht wurde (auch kein Entwurf), nicht gesperrt und kein Systemkonto ist " +
-        "(Sammelkonto, Konto hinter einem MWST-Code). Sonst das Konto sperren. Nur der Inhaber darf das. " +
+        "(Konto hinter einem MWST-Code), kein Standard-Sammelkonto und kein Sammelkonto mit Kunden oder Lieferanten. Sonst das Konto sperren. Nur der Inhaber darf das. " +
         "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
       inputSchema: {
         unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
@@ -249,6 +253,38 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
       const r = await aufruf("DELETE", `/v1/unternehmen/${unternehmenId}/konten/${kontonummer}`);
       return r.ok ? text({ geloescht: kontonummer }, "Konto gelöscht.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "konten_sammelaktion",
+    {
+      title: "Mehrere Konten sperren, aktivieren, löschen oder ändern",
+      description:
+        "Führt eine Aktion für mehrere Konten in einem Aufruf aus: sperren, aktivieren, loeschen oder aendern (MWST ja/nein/optional und/oder Pflicht-Kostenstelle). " +
+        "Die Konten entweder als Liste (nummern) oder als Bereich (von, bis; Kontonummern von links verglichen, 1000 bis 1199 umfasst auch 10001). " +
+        "Jedes Konto wird einzeln geprüft: Erlaubtes wird ausgeführt (erledigt), der Rest bleibt unverändert und steht mit Grund unter uebersprungen " +
+        "(z. B. bebucht, gesperrt, Standard-Sammelkonto). Mit nurPruefen true wird nichts gespeichert; so lässt sich vor dem Löschen zeigen, was geschehen würde. " +
+        "Nur der Inhaber darf das. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt; vor dem Löschen zuerst mit nurPruefen zeigen und bestätigen lassen.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        aktion: z.enum(["sperren", "aktivieren", "loeschen", "aendern"]),
+        nummern: z.array(kontoNummer).min(1).max(500).optional().describe("Kontonummern; oder stattdessen von und bis"),
+        von: z.string().regex(/^\d{1,6}$/).optional().describe("Anfang des Kontobereichs, z. B. 1000"),
+        bis: z.string().regex(/^\d{1,6}$/).optional().describe("Ende des Kontobereichs (eingeschlossen), z. B. 1199"),
+        mwst: z.enum(["ja", "nein", "optional"]).optional().describe("nur bei aendern"),
+        kostenstellePflicht: z.boolean().optional().describe("nur bei aendern"),
+        nurPruefen: z.boolean().optional().describe("true: nichts speichern, nur zeigen, was geschehen würde"),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/konten/sammelaktion`, rest, idempotenzSchluessel);
+      if (!r.ok) return fehler(r.daten);
+      const d = r.daten as { erledigt: unknown[]; uebersprungen: unknown[]; nurPruefen: boolean };
+      return text(r.daten, `${d.nurPruefen ? "Nur geprüft, nichts gespeichert. Möglich" : "Erledigt"}: ${d.erledigt.length}, übersprungen: ${d.uebersprungen.length}.`);
     },
   );
 
@@ -431,7 +467,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       title: "Geschäftspartner suchen",
       description:
         "Sucht Kunden und Lieferanten eines Unternehmens nach Name, Ort oder UID. Liefert ID, Adresse, UID, die aktuell gültige IBAN, " +
-        "die Zahlungsbedingungen als Kunde und Lieferant und die Mahnsperre.",
+        "die Zahlungsbedingungen als Kunde und Lieferant, die Mahnsperre und das hinterlegte Sammelkonto (sammelkontoKunde, sammelkontoLieferant; Kontonummer).",
       inputSchema: {
         unternehmenId: z.string().uuid(),
         suche: z.string().max(100).optional(),
@@ -452,7 +488,8 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       title: "Geschäftspartner anlegen",
       description:
         "Legt einen Kunden oder Lieferanten an (Name, Adresse, UID CHE-123.456.789). Vorher mit geschaeftspartner_suchen prüfen, ob es ihn schon gibt. " +
-        "Eine IBAN kann nur ein Mensch in Rebell erfassen, nicht dieses Werkzeug.",
+        "Eine IBAN kann nur ein Mensch in Rebell erfassen, nicht dieses Werkzeug. " +
+        "Jeder Kunde hat ein Sammelkonto Debitoren, jeder Lieferant eines Kreditoren: ohne Angabe gilt das Standard-Sammelkonto des Unternehmens.",
       inputSchema: {
         unternehmenId: z.string().uuid(),
         name: z.string().min(1).max(200),
@@ -463,6 +500,8 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
         ort: z.string().max(100).optional(),
         land: z.string().regex(/^[A-Za-z]{2}$/).optional(),
         uid: z.string().optional(),
+        sammelkontoKunde: kontoNummer.optional().describe("Kontonummer des Sammelkontos Debitoren, wenn nicht der Standard gelten soll (siehe konto_abfragen, Feld sammelkonto)"),
+        sammelkontoLieferant: kontoNummer.optional().describe("Kontonummer des Sammelkontos Kreditoren, wenn nicht der Standard gelten soll"),
         idempotenzSchluessel: z.string().min(8).max(200),
       },
       annotations: { destructiveHint: false, idempotentHint: true },

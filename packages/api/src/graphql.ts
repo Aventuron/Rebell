@@ -31,12 +31,13 @@ const schema = /* GraphQL */ `
   }
   "Profil des angemeldeten Benutzers"
   type Profil { vorname: String! name: String! email: String! "neue Adresse, die auf die Bestätigung wartet" emailNeu: String "Ansicht der Oberfläche: system, hell oder retro" ansicht: String! "Dichte der Seiten: uebersichtlich oder kompakt" dichte: String! }
-  type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String kostenstellePflicht: Boolean! mwst: String! mwstCodeId: ID bebucht: Boolean! systemkonto: Boolean! }
+  type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String sammelkontoStandard: Boolean! kostenstellePflicht: Boolean! mwst: String! mwstCodeId: ID bebucht: Boolean! systemkonto: Boolean! }
   type Kostenstelle { id: ID! nummer: String! bezeichnung: String! aktiv: Boolean! }
   type Geschaeftspartner {
     id: ID! zentral: Boolean! name: String! zusatz: String strasse: String plz: String ort: String land: String!
     uid: String mwstNummer: String sprache: String! kunde: Boolean! lieferant: Boolean! aktiv: Boolean! "aktuell gültige IBAN" iban: String
     zahlungsbedingungKundeId: ID zahlungsbedingungLieferantId: ID mahnsperre: Boolean!
+    "Kontonummer des hinterlegten Sammelkontos Debitoren bzw. Kreditoren" sammelkontoKunde: String sammelkontoLieferant: String
   }
   type Skonto { tage: Int! prozent: String! }
   type Rate { nr: Int! prozent: String! tage: Int! }
@@ -123,7 +124,7 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
         profil: (_: unknown, __: unknown, { req }: Ctx) => ausfuehren(req, (trx, k) => profilLesen(trx, k)),
         konten: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) =>
           ausfuehren(req, async (trx, k) =>
-            (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung), kostenstellePflicht: kt.kostenstelle_pflicht, mwstCodeId: kt.mwst_code_id })),
+            (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung), kostenstellePflicht: kt.kostenstelle_pflicht, mwstCodeId: kt.mwst_code_id, sammelkontoStandard: kt.sammelkonto_standard })),
           ),
         kostenstellen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => kostenstellenListe(trx, k, a.unternehmenId)),
         zahlungsbedingungen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => zahlungsbedingungenListe(trx, k, a.unternehmenId)),

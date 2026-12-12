@@ -38,6 +38,10 @@ import {
   kontoAendern,
   kontoAnlegen,
   kontoLoeschen,
+  kontenSammelaktion,
+  SAMMELAKTION_MAX,
+  type Sammelkonto,
+  type SammelaktionEingabe,
   kontengruppen,
   type KontoArt,
   type KontoEingabe,
@@ -537,6 +541,14 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     mwst: { type: "string", enum: ["ja", "nein", "optional"], description: "ja: beim Buchen ist ein MWST-Code Pflicht; nein: ein MWST-Code wird abgelehnt; optional: beides geht (gilt bei Unternehmen mit MWST)" },
     mwstCodeId: { ...Uuid, nullable: true, description: "Vorgeschlagener MWST-Code beim Erfassen; null entfernt ihn" },
     kostenstellePflicht: { type: "boolean" },
+    sammelkonto: {
+      type: "string", enum: ["debitoren", "kreditoren", null], nullable: true,
+      description: "Sammelkonto Debitoren (nur Aktivkonto) oder Kreditoren (nur Passivkonto); null entfernt das Kennzeichen. Nur am unbebuchten Konto änderbar (konto_bebucht).",
+    },
+    sammelkontoStandard: {
+      type: "boolean",
+      description: "true: Standard-Sammelkonto seiner Art; löst den bisherigen Standard ab. false wird am Standard abgelehnt (sammelkonto_standard): zuerst ein anderes zum Standard machen.",
+    },
   };
 
   app.get(
@@ -548,13 +560,13 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     },
   );
 
-  app.post<U & { Body: { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string; mwst?: KontoMwst; mwstCodeId?: string | null; kostenstellePflicht?: boolean } }>(
+  app.post<U & { Body: { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string; mwst?: KontoMwst; mwstCodeId?: string | null; kostenstellePflicht?: boolean; sammelkonto?: Sammelkonto | null; sammelkontoStandard?: boolean } }>(
     "/v1/unternehmen/:unternehmenId/konten",
     {
       schema: {
         tags: ["Stammdaten"],
         summary: "Eigenes Konto anlegen (nur Inhaber)",
-        description: "Legt ein Konto in CHF an. Die Gruppe bestimmt die Stelle in Bilanz und Erfolgsrechnung. Sammelkonten lassen sich nicht anlegen.",
+        description: "Legt ein Konto in CHF an. Die Gruppe bestimmt die Stelle in Bilanz und Erfolgsrechnung. Mit «sammelkonto» entsteht ein weiteres Sammelkonto Debitoren oder Kreditoren; das erste seiner Art ist von selbst der Standard.",
         params: UP,
         headers: idemKopf,
         body: { type: "object", additionalProperties: false, required: ["nummer", "bezeichnung", "art", "gruppe"], properties: kontoFelder },
@@ -576,7 +588,8 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         summary: "Konto ändern, sperren oder aktivieren (nur Inhaber)",
         description:
           "Nur die angegebenen Felder ändern sich. Bebuchtes Konto (eine Buchungszeile nennt es, auch im Entwurf): Nummer und Art bleiben fest (konto_bebucht). " +
-          "Gesperrtes Konto: nur «gesperrt: false» ist erlaubt (konto_gesperrt). Sammelkonten und Konten hinter aktiven MWST-Codes lassen sich nicht sperren (konto_systemkonto).",
+          "Gesperrtes Konto: nur «gesperrt: false» ist erlaubt (konto_gesperrt). Konten hinter aktiven MWST-Codes lassen sich nicht sperren (konto_systemkonto), das Standard-Sammelkonto auch nicht (sammelkonto_standard), " +
+          "ein Sammelkonto mit aktiven Kunden oder Lieferanten ebenfalls nicht (sammelkonto_verwendet).",
         params: KontoP,
         headers: idemKopf,
         body: { type: "object", additionalProperties: false, minProperties: 1, properties: { ...kontoFelder, gesperrt: { type: "boolean" } } },
@@ -594,7 +607,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     {
       schema: {
         tags: ["Stammdaten"],
-        summary: "Konto löschen (nur Inhaber; nur unbebucht, nicht gesperrt, kein Systemkonto)",
+        summary: "Konto löschen (nur Inhaber; nur unbebucht, nicht gesperrt, kein Systemkonto, kein Standard-Sammelkonto, kein Sammelkonto mit Kunden oder Lieferanten)",
         params: KontoP,
         response: fehler(401, 403, 404, 409, 422),
       },
@@ -602,6 +615,55 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     async (req, reply) => {
       await als(req, (trx, k) => kontoLoeschen(trx, k, req.params.unternehmenId, req.params.nummer));
       return reply.status(204).send();
+    },
+  );
+
+  // Sammelaktion (Sprint 9): mehrere Konten in einem Aufruf sperren, aktivieren, löschen oder ändern
+  const kontoKurz = { type: "object", properties: { nummer: { type: "string" }, bezeichnung: { type: "string" } } };
+  app.post<U & { Body: SammelaktionEingabe }>(
+    "/v1/unternehmen/:unternehmenId/konten/sammelaktion",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Mehrere Konten sperren, aktivieren, löschen oder ändern (nur Inhaber)",
+        description:
+          "Wirkt auf die Konten in «nummern» oder auf den Bereich «von» bis «bis» (Kontonummern als Ziffernfolgen von links verglichen, beide Grenzen eingeschlossen: " +
+          "10001 liegt in 1000 bis 1199). Jedes Konto wird einzeln nach den Regeln zum Kontenplan geprüft: Was erlaubt ist, wird ausgeführt und steht unter «erledigt»; " +
+          "jedes andere bleibt, wie es ist, und steht mit Fehlercode unter «uebersprungen» (z. B. konto_bebucht, konto_gesperrt, konto_systemkonto, sammelkonto_standard, " +
+          "sammelkonto_verwendet, nicht_gefunden; unveraendert, wenn das Konto schon im gewünschten Zustand ist). " +
+          "«aendern» setzt MWST und/oder Pflicht-Kostenstelle; was nicht angegeben ist, bleibt je Konto. " +
+          "Mit «nurPruefen» wird nichts gespeichert; die Antwort zeigt, was geschehen würde.",
+        params: UP,
+        headers: idemKopf,
+        body: {
+          type: "object", additionalProperties: false, required: ["aktion"],
+          properties: {
+            aktion: { type: "string", enum: ["sperren", "aktivieren", "loeschen", "aendern"] },
+            nummern: { type: "array", minItems: 1, maxItems: SAMMELAKTION_MAX, items: { type: "string", pattern: "^\\d{3,6}$" } },
+            von: { type: "string", pattern: "^\\d{1,6}$", description: "Anfang des Kontobereichs (statt nummern), zusammen mit bis" },
+            bis: { type: "string", pattern: "^\\d{1,6}$", description: "Ende des Kontobereichs, eingeschlossen" },
+            mwst: { type: "string", enum: ["ja", "nein", "optional"], description: "nur bei aendern" },
+            kostenstellePflicht: { type: "boolean", description: "nur bei aendern" },
+            nurPruefen: { type: "boolean", description: "true: nichts speichern, nur zeigen, was geschehen würde" },
+          },
+        },
+        response: {
+          200: {
+            type: "object",
+            properties: {
+              aktion: { type: "string" },
+              nurPruefen: { type: "boolean" },
+              erledigt: { type: "array", items: kontoKurz },
+              uebersprungen: { type: "array", items: { type: "object", properties: { nummer: { type: "string" }, bezeichnung: { type: "string", nullable: true }, code: { type: "string" }, meldung: { type: "string" } } } },
+            },
+          },
+          ...fehler(400, 401, 403),
+        },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => kontenSammelaktion(trx, k, req.params.unternehmenId, req.body));
     },
   );
 

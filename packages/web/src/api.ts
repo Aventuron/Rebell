@@ -78,13 +78,15 @@ export interface Konto {
   gruppe: string | null;
   gesperrt: boolean;
   sammelkonto: string | null;
+  /** Standard-Sammelkonto seiner Art: weder sperr- noch löschbar; gilt für Kunden und Lieferanten ohne eigene Angabe */
+  sammelkonto_standard?: boolean;
   kostenstelle_pflicht?: boolean;
   /** ja: MWST-Code beim Buchen Pflicht; nein: nicht erlaubt; optional: beides geht */
   mwst?: KontoMwst;
   mwst_code_id?: string | null;
   /** eine Buchungszeile nennt das Konto (auch im Entwurf): Nummer und Art fest, nicht löschbar */
   bebucht?: boolean;
-  /** Sammelkonto oder Konto hinter einem aktiven MWST-Code: weder sperren noch löschen */
+  /** Konto hinter einem aktiven MWST-Code: weder sperren noch löschen */
   systemkonto?: boolean;
 }
 
@@ -99,6 +101,24 @@ export interface KontoEingabe {
   mwstCodeId?: string | null;
   kostenstellePflicht?: boolean;
   gesperrt?: boolean;
+  sammelkonto?: Sammelkonto | null;
+  sammelkontoStandard?: boolean;
+}
+export type Sammelkonto = "debitoren" | "kreditoren";
+export type SammelAktion = "sperren" | "aktivieren" | "loeschen" | "aendern";
+export interface SammelaktionEingabe {
+  aktion: SammelAktion;
+  nummern: string[];
+  mwst?: KontoMwst;
+  kostenstellePflicht?: boolean;
+  /** true: nichts speichern, nur zeigen, was geschehen würde */
+  nurPruefen?: boolean;
+}
+export interface SammelaktionErgebnis {
+  aktion: SammelAktion;
+  nurPruefen: boolean;
+  erledigt: { nummer: string; bezeichnung: string }[];
+  uebersprungen: { nummer: string; bezeichnung: string | null; code: string; meldung: string }[];
 }
 export interface Kontengruppe { art: KontoArt; gruppe: string }
 export interface VorlageKonto { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string }
@@ -321,6 +341,7 @@ export const api = {
   mwstCodes: (uid: string) => aufruf<MwstCode[]>("GET", `${u(uid)}/mwst-codes`),
   kontoAnlegen: (uid: string, b: KontoEingabe) => aufruf<unknown>("POST", `${u(uid)}/konten`, b, true),
   kontoAendern: (uid: string, nummer: string, b: KontoEingabe) => aufruf<unknown>("PATCH", `${u(uid)}/konten/${encodeURIComponent(nummer)}`, b, true),
+  kontenSammelaktion: (uid: string, b: SammelaktionEingabe) => aufruf<SammelaktionErgebnis>("POST", `${u(uid)}/konten/sammelaktion`, b, true),
   kontoLoeschen: (uid: string, nummer: string) => aufruf<void>("DELETE", `${u(uid)}/konten/${encodeURIComponent(nummer)}`),
   kontenVorlage: (uid: string) => aufruf<VorlageKonto[]>("GET", `${u(uid)}/konten/vorlage`),
   kontenErgaenzen: (uid: string, nummern: string[]) => aufruf<{ ergaenzt: number }>("POST", `${u(uid)}/konten/ergaenzen`, { nummern }, true),

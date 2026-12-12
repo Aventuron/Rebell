@@ -797,8 +797,8 @@ export async function kontenListe(trx: Trx, k: Kontext, unternehmenId: string) {
   darfLesen(k, unternehmenId);
   return trx
     .selectFrom("rebell.konto")
-    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "mwst_code_id", "kostenstelle_pflicht", "mwst"])
-    // bebucht: eine Buchungszeile nennt das Konto (auch Entwurf); systemkonto: Sammelkonto oder Konto hinter aktivem MWST-Code
+    .select(["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "sammelkonto_standard", "mwst_code_id", "kostenstelle_pflicht", "mwst"])
+    // bebucht: eine Buchungszeile nennt das Konto (auch Entwurf); systemkonto: Konto hinter aktivem MWST-Code
     .select(sql<boolean>`rebell.konto_bebucht(id)`.as("bebucht"))
     .select(sql<boolean>`rebell.konto_systemkonto(id)`.as("systemkonto"))
     .where("unternehmen_id", "=", unternehmenId)

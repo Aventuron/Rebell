@@ -110,12 +110,36 @@ describe("F5 MCP-Server", () => {
     await c.close();
   });
 
+  it("Sprint 9: Sammelaktion und Sammelkonten über MCP: lesen für alle, die Sammelaktion nur für den Inhaber; Partner mit Sammelkonto", async () => {
+    const c = await verbinden(ENTWURF);
+    const konten = JSON.parse(inhalt(await c.callTool({ name: "konto_abfragen", arguments: { unternehmenId: u1 } }))) as { nummer: string; sammelkonto: string | null; sammelkonto_standard: boolean; systemkonto: boolean }[];
+    expect(konten.find((k) => k.nummer === "1100")).toMatchObject({ sammelkonto: "debitoren", sammelkonto_standard: true, systemkonto: false });
+    const werkzeug = (await c.listTools()).tools.find((w) => w.name === "konten_sammelaktion")!;
+    expect(Object.keys(werkzeug.inputSchema.properties ?? {}).sort()).toEqual(["aktion", "bis", "idempotenzSchluessel", "kostenstellePflicht", "mwst", "nummern", "nurPruefen", "unternehmenId", "von"]);
+    for (const args of [{ aktion: "sperren", nummern: ["6500"] }, { aktion: "aendern", von: "6000", bis: "6999", mwst: "nein" }, { aktion: "loeschen", nummern: ["6500"], nurPruefen: true }]) {
+      const r = await c.callTool({ name: "konten_sammelaktion", arguments: { unternehmenId: u1, ...args, idempotenzSchluessel: `mcp-s9-${JSON.stringify(args).length}` } });
+      expect(r.isError).toBe(true);
+      expect(inhalt(r)).toContain("keine_berechtigung");
+    }
+    const standard = await c.callTool({ name: "konto_aendern", arguments: { unternehmenId: u1, kontonummer: "1100", sammelkontoStandard: true, idempotenzSchluessel: "mcp-s9-0001" } });
+    expect(inhalt(standard)).toContain("keine_berechtigung");
+    const p = await c.callTool({ name: "geschaeftspartner_anlegen", arguments: { unternehmenId: u1, name: "MCP Sammelkonto AG", kunde: true, lieferant: true, sammelkontoLieferant: "2000", idempotenzSchluessel: "mcp-s9-0002" } });
+    expect(p.isError).toBeFalsy();
+    expect(JSON.parse(inhalt(p).split("\n\n").slice(1).join("\n\n"))).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: "2000" });
+    const falsch = await c.callTool({ name: "geschaeftspartner_anlegen", arguments: { unternehmenId: u1, name: "MCP Falsch AG", kunde: true, sammelkontoKunde: "2000", idempotenzSchluessel: "mcp-s9-0003" } });
+    expect(falsch.isError).toBe(true);
+    expect(inhalt(falsch)).toContain("ungueltige_eingabe");
+    const suche = JSON.parse(inhalt(await c.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1, suche: "MCP Sammelkonto" } })));
+    expect(suche[0]).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: "2000" });
+    await c.close();
+  });
+
   it("bietet die Werkzeuge an", async () => {
     const c = await verbinden(ENTWURF);
     const { tools } = await c.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
       "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
-      "konto_abfragen", "konto_aendern", "konto_anlegen", "konto_loeschen", "kostenstelle_anlegen", "kostenstellen_auflisten", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
+      "konten_sammelaktion", "konto_abfragen", "konto_aendern", "konto_anlegen", "konto_loeschen", "kostenstelle_anlegen", "kostenstellen_auflisten", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
       "zahlungsbedingung_anlegen", "zahlungsbedingungen_auflisten",
     ]);
     await c.close();
