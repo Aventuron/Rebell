@@ -1,0 +1,82 @@
+# Datenmodell
+
+Stand 12.12.2026 · Beschreibt die gebauten Tabellen und Regeln auf `main` (Migrationen `packages/db/migrations/0001` bis `0012`). Wird mit jedem Sprint nachgeführt, der am Datenmodell etwas ändert.
+
+Alle Tabellen liegen im Schema `rebell`. Die Tabellen der Anmeldung (Better Auth) liegen im Schema `auth` und sind hier nicht einzeln aufgeführt.
+
+## Grundsätze
+
+1. **Jede Tabelle trägt die Mandanten-ID.** Row-Level Security lässt nur Zeilen des angemeldeten Mandanten zu. Buchhaltungsdaten tragen zusätzlich die Unternehmens-ID; die Datenbank prüft die Rolle pro Unternehmen (lesen, schreiben).
+2. **Gebuchtes ist unveränderbar.** Die Datenbank verweigert Änderungen und Löschungen an gebuchten Buchungen, Belegen, Verknüpfungen, Protokollen und der Prüfwert-Kette. Korrektur nur durch Storno und Neubuchung.
+3. **Soll gleich Haben** prüft die Datenbank beim Buchen.
+4. **Beträge als Dezimalzahlen** mit zwei Nachkommastellen (`numeric(19,2)`), nie Gleitkomma.
+5. **Wer, wann, über welchen Weg:** Jede Änderung steht im Änderungsprotokoll mit Absender (Benutzer, API-Schlüssel, Agent, System) und Weg (Oberfläche, API, MCP, Agent, Import, System), mit Vorher und Nachher.
+6. **Gültigkeit über Zeit:** MWST-Sätze und Bankverbindungen haben ein «gültig ab»; alte Werte werden nie überschrieben.
+
+## Mandant und Zugang
+
+| Tabelle | Wichtige Angaben | Regeln |
+| --- | --- | --- |
+| `mandant` | Name, Status (Test, aktiv, gesperrt, gekündigt), Führung der Geschäftspartner (zentral oder dezentral) | |
+| `unternehmen` | Name, Rechtsform (Einzelfirma, GmbH, AG, Andere), UID, MWST-Nummer, Währung, Beginn des Geschäftsjahrs (Monat), MWST-Methode (effektiv, Saldosteuersatz), Abrechnungsart (vereinbart, vereinnahmt), Periodizität (Quartal, Semester, Jahr), eingerichtet ja/nein | Mehrere pro Mandant; UID im Format CHE-123.456.789; MWST-Methode nur änderbar, solange nichts mit MWST gebucht ist |
+| `benutzer` | Name, E-Mail, Typ (Mitarbeiter, Treuhänder, Revisor), Zwei-Faktor, Verknüpfung zur Anmeldung, aktiv | Gehört zu genau einem Mandanten |
+| `berechtigung` | Benutzer, Unternehmen, Rolle (Inhaber, Buchhalter, Lesend) | Pro Unternehmen |
+| `api_schluessel` | Bezeichnung, Präfix, Hash, «direkt buchen» ja/nein, Agentenname, widerrufen am | Gespeichert wird nur der Hash; Standard: nur Entwürfe |
+| `api_schluessel_berechtigung` | API-Schlüssel, Unternehmen, Rolle (Buchhalter, Lesend) | Pro Unternehmen |
+| `benutzer_favorit` | Benutzer, Menupunkt | Favoriten im Menu, pro Benutzer |
+
+## Registrierung und Betreiber
+
+| Tabelle | Wichtige Angaben | Regeln |
+| --- | --- | --- |
+| `registrierung` | Vorname, Name, E-Mail, Passwort (nur Hash), Unternehmen, Rechtsform, Adresse, Status (offen, bestätigt, genehmigt, abgelehnt), Token (nur Hash) mit Ablauf, Entscheid (wann, von wem, Begründung), entstandener Mandant | E-Mail muss bestätigt sein, bevor der Super-Admin entscheidet; Genehmigung legt Mandant, Unternehmen und Benutzer an |
+| `super_admin` | Benutzer | Eintrag nur über ein Kommandozeilen-Werkzeug auf dem Server |
+| `betreiber_protokoll` | Zeitpunkt, Benutzer, Handlung (Registrierung genehmigt oder abgelehnt, Super-Admin eingetragen), Grund | Unveränderbar |
+
+## Stammdaten
+
+| Tabelle | Wichtige Angaben | Regeln |
+| --- | --- | --- |
+| `konto` | Nummer (3 bis 6 Ziffern), Bezeichnung (mehrsprachig, Deutsch Pflicht), Art (Aktiv, Passiv, Aufwand, Ertrag), Gruppe im KMU-Kontenrahmen, Währung, Standard-MWST-Code, Sammelkonto (Debitoren, Kreditoren), Kostenstelle Pflicht, MWST-Pflicht, gesperrt | Kontenplan beim Anlegen vollständig oder schlank; Konten nicht löschbar, nur sperrbar |
+| `mwst_code` | Kürzel, Bezeichnung, Art (Umsatzsteuer, Vorsteuer Material/Dienstleistung, Vorsteuer Investitionen, Bezugsteuer, Privatanteil, Eigenverbrauch, steuerbefreit, ausgenommen, Saldosteuer), Satzart, Ziffer im ESTV-Formular, Steuerkonto, inklusive ja/nein, gesperrt | Der Satz kommt aus `mwst_satz` nach Datum |
+| `mwst_satz` | Satzart (normal, reduziert, Beherbergung), Prozent, gültig ab, Quelle | Unveränderbar; gilt für alle Mandanten |
+| `kostenstelle` | Nummer, Bezeichnung, aktiv | Pro Unternehmen; nur deaktivierbar |
+| `zahlungsbedingung` | Kürzel, Bezeichnung, Tage netto, bis zwei Skontostufen (Tage, Prozent), Vorauszahlung, aktiv | Skonto Stufe 2 später und mit kleinerem Satz; nur deaktivierbar |
+| `zahlungsbedingung_rate` | Zahlungsbedingung, Nummer (1 bis 12), Prozent, Tage | Raten zusammen 100 % |
+| `geschaeftspartner` | Name, Zusatz, Adresse, Land, UID, MWST-Nummer, Sprache | Bei zentraler Führung gilt der Partner für alle Unternehmen des Mandanten, bei dezentraler für ein Unternehmen; UID wird mit Prüfziffer geprüft |
+| `geschaeftspartner_rolle` | Partner, Unternehmen, Kunde und/oder Lieferant, Zahlungsbedingung als Kunde und als Lieferant, Mahnsperre, aktiv | Immer pro Unternehmen |
+| `bankverbindung` | Partner, IBAN, gültig ab | IBAN wird mit Prüfziffer geprüft; nie überschrieben; neue IBAN nur durch Menschen, nicht durch Agenten oder API-Schlüssel |
+
+## Perioden
+
+| Tabelle | Regeln |
+| --- | --- |
+| `geschaeftsjahr` | Beginn, Ende, Status (offen, abgeschlossen); wird mit zwölf Monatsperioden eröffnet |
+| `periode` | Monat, Status (offen, abgeschlossen); in abgeschlossener Periode wird nicht mehr gebucht; abschliessen darf nur der Inhaber; nicht löschbar |
+
+## Journal
+
+Gespeichert wird jede Buchung als Kopf mit mindestens zwei Zeilen; damit sind auch Sammelbuchungen möglich.
+
+| Tabelle | Wichtige Angaben | Regeln |
+| --- | --- | --- |
+| `buchung` | Unternehmen, Datum (bestimmt die Periode), Belegdatum, Steuerdatum (beide standardmässig gleich dem Datum), Belegnummer, Text, Status (Entwurf, gebucht, storniert), Storno von, storniert durch, Idempotenz-Schlüssel, Quelle (Oberfläche, API, MCP, Agent, Import), erfasst von und wann, gebucht von und wann | Entwurf änderbar und löschbar; gebucht unveränderbar; Belegnummer lückenlos pro Unternehmen, vergeben erst beim Buchen; Idempotenz-Schlüssel eindeutig pro Unternehmen; Storno als Gegenbuchung, nur in offener Periode |
+| `buchungszeile` | Konto, Seite (Soll oder Haben), Betrag, MWST-Code, MWST-Betrag, Bezug MWST (Zeile, zu der die Steuer gehört), Kostenstelle, Geschäftspartner, Text | Summe Soll gleich Summe Haben; Konto mit Pflicht-Kostenstelle nur mit Kostenstelle, Konto mit MWST-Pflicht nur mit MWST-Code buchbar |
+| `belegnummer_zaehler` | Letzte Belegnummer pro Unternehmen | |
+
+## Belegarchiv
+
+| Tabelle | Wichtige Angaben | Regeln |
+| --- | --- | --- |
+| `beleg` | Dateiname, Dateityp (PDF, JPEG, PNG), Grösse, SHA-256, Schlüssel im Objektspeicher, gesperrt bis, Eingangskanal, Absender, Eingangszeitpunkt | Unveränderbar; Inhalt liegt im Objektspeicher mit Objektsperre |
+| `beleg_verknuepfung` | Beleg, Buchung, Aktion (verknüpfen, lösen), Zeitpunkt | Nur anfügen; der aktuelle Stand ergibt sich aus der letzten Aktion |
+| `archiv_kette` | Laufnummer pro Mandant, Art (Beleg, Zugriff, verknüpfen, lösen, Siegel), Inhalt, Prüfwert des Vorgängers, eigener Prüfwert | Unveränderbar; jeder Eingang, jeder Abruf und jede Verknüpfung ist ein Glied |
+| `archiv_kopf` | Letzte Laufnummer und letzter Prüfwert pro Mandant | |
+| `siegel_schluessel` | Öffentlicher Schlüssel (Ed25519) | Unveränderbar; das Siegel wird täglich um 00:15 als Glied in die Kette eingetragen |
+
+## Protokolle
+
+| Tabelle | Wichtige Angaben | Regeln |
+| --- | --- | --- |
+| `aenderung` | Tabelle, Datensatz, Aktion (anlegen, ändern, löschen), vorher, nachher, Absender, Weg, Zeitpunkt | Unveränderbar; wird von der Datenbank selbst geschrieben |
+| `modell_aufruf` | Agent, Zweck, Modell, Version der Anweisungen, Tokens, Kosten in USD, Dauer, Ergebnis | Unveränderbar; Grundlage für das Monatslimit des Modell-Gateways |

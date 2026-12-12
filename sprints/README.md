@@ -21,4 +21,5 @@ Ein Sprint gilt als fertig, wenn alle Punkte erfüllt sind. Die Punkte stammen a
 | Lizenzprüfung ohne Befund | CI-Job «Lizenzen und Stückliste» (kein AGPL, GPL, SSPL) |
 | Auf der Testumgebung installiert | ausgerollt auf dem Testserver |
 | Dokumentation für Kunden und Support-Agent | `docs/kunden/`, `docs/support/` |
+| Dokumentation nachgeführt | `dokumentation/` beschreibt den gebauten Stand, nichts Geplantes |
 | Von Reto abgenommen | Retos Ok im Sprint-Thread, erst danach Merge |

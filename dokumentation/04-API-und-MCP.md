@@ -1,0 +1,74 @@
+# API und MCP-Werkzeuge
+
+Stand 12.12.2026 · Beschreibt den gebauten Stand auf `main`. Wird mit jedem Sprint nachgeführt, der an der API oder an den MCP-Werkzeugen etwas ändert. Die vollständige Beschreibung mit allen Feldern liefert die API selbst unter `/v1/openapi.json`.
+
+REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als Werkzeuge an. Überall gelten dieselben Rechte.
+
+## Regeln für alle Aufrufe
+
+| Regel | Umsetzung |
+| --- | --- |
+| Version | Pfad `/v1/...` |
+| Anmeldung | Sitzung (Weboberfläche), API-Schlüssel pro Mandant (`Authorization: Bearer rbl_…`), OAuth 2.1 (MCP) |
+| Unternehmen | Jeder Aufruf für Buchhaltungsdaten nennt das Unternehmen: `/v1/unternehmen/{id}/...`; die Berechtigung wird pro Unternehmen geprüft |
+| Schreiben | POST anlegen, buchen, stornieren; PATCH nur Entwürfe und Stammdaten; DELETE nur Entwürfe |
+| Idempotenz | Schreibende Aufrufe tragen den Kopf `Idempotency-Key`; derselbe Schlüssel zweimal ergibt dasselbe Ergebnis, nie eine Doppelbuchung |
+| Absender | Jede Änderung steht im Änderungsprotokoll mit Absender und Weg |
+| Entwurf oder direkt | Standard ist Entwurf; direkt buchen nur, wenn der API-Schlüssel es erlaubt |
+| Fehler | Einheitlich als Problem Details (`application/problem+json`) mit fachlichem Code, z. B. `keine_berechtigung`, `ungueltige_eingabe` |
+| Listen | Buchungen seitenweise mit Cursor; Filter nach Status und Datum |
+| Beträge | Als Zeichenkette mit zwei Nachkommastellen ("1234.50"), nie als Gleitkommazahl |
+
+## REST
+
+| Bereich | Pfad unter `/v1` | Aktionen |
+| --- | --- | --- |
+| System | `gesundheit`, `openapi.json` | Lesen, ohne Anmeldung |
+| Anmeldung | `auth/*` | Anmelden, abmelden, Zwei-Faktor, Passwort vergessen, OAuth (Better Auth) |
+| Registrierung | `registrierungen`, `…/bestaetigen`, `…/bestaetigung-neu`, `…/stand` | Registrieren, E-Mail bestätigen, Bestätigung neu senden, Stand abfragen |
+| Super-Admin | `admin/ich`, `admin/registrierungen`, `…/{id}/genehmigen`, `…/{id}/ablehnen` | Nur Super-Admins |
+| Unternehmen | `unternehmen`, `unternehmen/{id}`, `…/einrichten` | Auflisten, anlegen (mit Kontenplan und MWST-Codes), ändern, nach der Registrierung einrichten |
+| Menu | `favoriten`, `favoriten/{punkt}` | Lesen, setzen, entfernen |
+| Konten | `…/konten`, `…/konten/{nummer}`, `…/konten/{nummer}/saldo`, `…/konten/ergaenzen` | Kontenplan lesen, Konto einstellen (Pflicht-Kostenstelle, MWST-Pflicht, Sperre), Saldo, Konten aus dem KMU-Kontenrahmen ergänzen |
+| MWST | `…/mwst-codes`, `mwst-saetze` | Lesen |
+| Kostenstellen | `…/kostenstellen`, `…/kostenstellen/{id}` | Lesen, anlegen, ändern, deaktivieren |
+| Zahlungsbedingungen | `…/zahlungsbedingungen`, `…/zahlungsbedingungen/{id}` | Lesen, anlegen, ändern, deaktivieren |
+| Geschäftspartner | `…/geschaeftspartner`, `…/geschaeftspartner/{id}`, `…/{id}/bankverbindungen` | Lesen, anlegen, ändern; neue IBAN ab Datum (nur Menschen) |
+| Perioden | `…/geschaeftsjahre`, `…/perioden`, `…/perioden/{beginn}/abschliessen` | Geschäftsjahr eröffnen, Perioden lesen, Periode abschliessen (nur Inhaber) |
+| Journal | `…/buchungen`, `…/buchungen/{id}`, `…/{id}/buchen`, `…/{id}/stornieren`, `…/{id}/protokoll` | Entwurf anlegen, ändern, löschen; buchen; stornieren; Protokoll lesen |
+| Berichte | `…/berichte/saldenliste`, `…/berichte/bilanz`, `…/berichte/erfolgsrechnung` | Als JSON, CSV oder PDF; Bilanz nach OR Art. 959a, Erfolgsrechnung nach OR Art. 959b |
+| Belege | `…/belege`, `…/belege/{id}`, `…/belege/{id}/inhalt`, `…/belege/{id}/buchungen/{buchungId}` | Hochladen (PDF, JPEG, PNG, höchstens 20 MB), auflisten, Angaben und Original lesen, mit Buchung verknüpfen oder lösen |
+| Archiv | `archiv/pruefung` | Prüfwert-Kette nachrechnen, Siegel und Belege im Speicher prüfen |
+| Datenübernahme | `…/uebernahme/vorschau`, `…/uebernahme` | Banana-Export lesen und Zuordnung vorschlagen; Kontenplan und Saldovorträge übernehmen |
+
+`…` steht für `unternehmen/{id}`.
+
+## GraphQL (nur lesend)
+
+Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen`, `konten`, `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll), `kostenstellen`, `zahlungsbedingungen`, `geschaeftspartner`, `saldenliste`, `bilanz`, `erfolgsrechnung`.
+
+## MCP-Werkzeuge
+
+Endpunkt `/mcp` (Streamable HTTP), Anmeldung über OAuth 2.1 mit den Rechten `rebell:lesen` und `rebell:schreiben` oder über einen API-Schlüssel. Jedes Werkzeug arbeitet mit den Rechten des Aufrufers; schreibende Werkzeuge verlangen bei OAuth das Recht `rebell:schreiben`.
+
+| Werkzeug | Was es tut | Liest/Schreibt |
+| --- | --- | --- |
+| `unternehmen_auflisten` | Unternehmen, auf die der Zugang berechtigt ist | Liest |
+| `konto_abfragen` | Saldo eines Kontos | Liest |
+| `buchungen_auflisten` | Buchungen nach Status und Zeitraum | Liest |
+| `buchung_protokoll` | Änderungsprotokoll einer Buchung | Liest |
+| `buchung_erfassen` | Buchung als Entwurf oder direkt | Schreibt |
+| `buchung_stornieren` | Storno einer gebuchten Buchung | Schreibt |
+| `kostenstellen_auflisten` | Kostenstellen eines Unternehmens | Liest |
+| `kostenstelle_anlegen` | Kostenstelle anlegen | Schreibt |
+| `zahlungsbedingungen_auflisten` | Zahlungsbedingungen eines Unternehmens | Liest |
+| `zahlungsbedingung_anlegen` | Zahlungsbedingung anlegen | Schreibt |
+| `geschaeftspartner_suchen` | Kunden und Lieferanten finden | Liest |
+| `geschaeftspartner_anlegen` | Geschäftspartner anlegen | Schreibt |
+| `bericht_abrufen` | Saldenliste, Bilanz, Erfolgsrechnung | Liest |
+| `belege_auflisten` | Archivierte Belege mit Prüfwert, Sperrfrist und Buchungen | Liest |
+| `beleg_hochladen` | Beleg archivieren | Schreibt |
+| `beleg_verknuepfen` | Beleg mit Buchung verknüpfen oder lösen | Schreibt |
+| `archiv_pruefen` | Prüfwert-Kette, Siegel und Belege prüfen | Liest |
+| `uebernahme_vorschau` | Banana-Export prüfen | Liest |
+| `uebernahme_ausfuehren` | Kontenplan und Saldovorträge übernehmen | Schreibt |

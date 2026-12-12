@@ -8,7 +8,7 @@ import type pg from "pg";
  * monatliche Ausgabenlimit ein. Bis Beta 2 Anthropic-API, ab Go-Live AWS Bedrock EU über dieselbe Schnittstelle.
  */
 
-/** Modellklassen laut feinkonzept/01-Technologie-Stack.md */
+/** Modellklassen */
 export const MODELLE = {
   micro: "claude-haiku-5-5",
   kontierung: "claude-sonnet-5-5",

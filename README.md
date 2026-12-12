@@ -2,7 +2,7 @@
 
 Codename einer Schweizer Web-Buchhaltung mit API, MCP-Server und GeBüV-konformem Belegarchiv. Privates Repository.
 
-- `feinkonzept/`: Feinkonzept zu Technik und Fachlichem (ohne Projektplan und Roadmap; gearbeitet wird in Sprints, deren Inhalt Reto jeweils festlegt)
+- `dokumentation/`: Dokumentation des gebauten Stands (Stack, Datenmodell, Super-Admin, API und MCP); jeder Sprint führt sie nach
 - `sprints/`: Sprint-Ablauf, Definition of Done, Sprint-Pläne und Abnahmen
 - `docs/`: Dokumentation für Kunden (`docs/kunden/`) und Support (`docs/support/`)
 - `packages/`: Code (domain, db, api, gateway)
