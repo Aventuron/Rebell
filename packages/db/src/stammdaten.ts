@@ -1,6 +1,6 @@
-import { FachFehler, ibanNormalisieren, pruefeZahlungsbedingung, uidNormalisieren, type ZahlungsbedingungEingabe } from "@rebell/domain";
+import { FEHLER, FachFehler, ibanNormalisieren, imKontobereich, pruefeZahlungsbedingung, uidNormalisieren, type FehlerCode, type ZahlungsbedingungEingabe } from "@rebell/domain";
 import { sql } from "kysely";
-import { darfLesen, darfSchreiben, istInhaber, type Kontext, type Trx } from "./rebell.js";
+import { alsFachFehler, darfLesen, darfSchreiben, istInhaber, type Kontext, type Trx } from "./rebell.js";
 import { kmuKontenrahmen } from "./vorlagen.js";
 
 /**
@@ -49,6 +49,7 @@ export async function kostenstelleAendern(trx: Trx, k: Kontext, unternehmenId: s
 // ---------------------------------------------------------------------------
 export type KontoArt = "aktiv" | "passiv" | "aufwand" | "ertrag";
 export type KontoMwst = "ja" | "nein" | "optional";
+export type Sammelkonto = "debitoren" | "kreditoren";
 
 export interface KontoEingabe {
   nummer?: string;
@@ -61,6 +62,10 @@ export interface KontoEingabe {
   mwstCodeId?: string | null;
   kostenstellePflicht?: boolean;
   gesperrt?: boolean;
+  /** Sammelkonto Debitoren (nur Aktivkonto) oder Kreditoren (nur Passivkonto); null entfernt das Kennzeichen. Nur unbebucht änderbar. */
+  sammelkonto?: Sammelkonto | null;
+  /** true: dieses Sammelkonto ist der Standard seiner Art und löst den bisherigen ab */
+  sammelkontoStandard?: boolean;
 }
 
 /** Kontengruppen des KMU-Kontenrahmens je Art, in der Reihenfolge des Kontenrahmens */
@@ -81,7 +86,7 @@ export function artVorschlag(nummer: string): KontoArt | null {
   return ({ "1": "aktiv", "2": "passiv", "3": "ertrag", "4": "aufwand", "5": "aufwand", "6": "aufwand" } as Record<string, KontoArt>)[nummer[0] ?? ""] ?? null;
 }
 
-const KONTO_FELDER = ["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "mwst_code_id", "kostenstelle_pflicht", "mwst"] as const;
+const KONTO_FELDER = ["id", "nummer", "bezeichnung", "art", "gruppe", "gesperrt", "sammelkonto", "sammelkonto_standard", "mwst_code_id", "kostenstelle_pflicht", "mwst"] as const;
 
 async function kontoLesen(trx: Trx, unternehmenId: string, nummer: string) {
   const r = await trx
@@ -94,7 +99,7 @@ async function kontoLesen(trx: Trx, unternehmenId: string, nummer: string) {
     .executeTakeFirst();
   if (!r) throw new FachFehler("nicht_gefunden", `Konto ${nummer}`);
   return {
-    id: r.id, nummer: r.nummer, bezeichnung: r.bezeichnung, art: r.art, gruppe: r.gruppe, gesperrt: r.gesperrt, sammelkonto: r.sammelkonto,
+    id: r.id, nummer: r.nummer, bezeichnung: r.bezeichnung, art: r.art, gruppe: r.gruppe, gesperrt: r.gesperrt, sammelkonto: r.sammelkonto, sammelkontoStandard: r.sammelkonto_standard,
     mwst: r.mwst, mwstCodeId: r.mwst_code_id, kostenstellePflicht: r.kostenstelle_pflicht, bebucht: r.bebucht, systemkonto: r.systemkonto,
   };
 }
@@ -117,9 +122,19 @@ const bezeichnungPruefen = (bezeichnung: string): string => {
   return b;
 };
 
+/** Debitoren nur an Aktivkonten, Kreditoren nur an Passivkonten; Standard nur an einem Sammelkonto */
+function sammelkontoPruefen(art: KontoArt, sammelkonto: Sammelkonto | null, standard: boolean | undefined): void {
+  if (sammelkonto === "debitoren" && art !== "aktiv") throw new FachFehler("ungueltige_eingabe", "Sammelkonto Debitoren: nur an einem Aktivkonto");
+  if (sammelkonto === "kreditoren" && art !== "passiv") throw new FachFehler("ungueltige_eingabe", "Sammelkonto Kreditoren: nur an einem Passivkonto");
+  if (standard && !sammelkonto) throw new FachFehler("ungueltige_eingabe", "Standard gibt es nur für ein Sammelkonto");
+}
+
 export async function kontoAnlegen(
   trx: Trx, k: Kontext, unternehmenId: string,
-  e: { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string; mwst?: KontoMwst; mwstCodeId?: string | null; kostenstellePflicht?: boolean },
+  e: {
+    nummer: string; bezeichnung: string; art: KontoArt; gruppe: string; mwst?: KontoMwst; mwstCodeId?: string | null; kostenstellePflicht?: boolean;
+    sammelkonto?: Sammelkonto | null; sammelkontoStandard?: boolean;
+  },
 ) {
   istInhaber(k, unternehmenId);
   const nummer = nummerPruefen(e.nummer);
@@ -127,6 +142,7 @@ export async function kontoAnlegen(
   gruppePruefen(e.art, e.gruppe);
   const mwst = e.mwst ?? "optional";
   if (mwst === "nein" && e.mwstCodeId) throw new FachFehler("ungueltige_eingabe", "MWST «nein» und ein MWST-Code schliessen sich aus");
+  sammelkontoPruefen(e.art, e.sammelkonto ?? null, e.sammelkontoStandard);
   const vergeben = await trx.selectFrom("rebell.konto").select("id").where("unternehmen_id", "=", unternehmenId).where("nummer", "=", nummer).executeTakeFirst();
   if (vergeben) throw new FachFehler("konto_nummer_vergeben", nummer);
   await trx
@@ -134,6 +150,7 @@ export async function kontoAnlegen(
     .values({
       mandant_id: k.mandantId, unternehmen_id: unternehmenId, nummer, bezeichnung: JSON.stringify({ de: bezeichnung }), art: e.art, gruppe: e.gruppe,
       mwst, mwst_code_id: e.mwstCodeId ?? null, kostenstelle_pflicht: e.kostenstellePflicht ?? false,
+      sammelkonto: e.sammelkonto ?? null, sammelkonto_standard: !!e.sammelkonto && !!e.sammelkontoStandard,
     })
     .execute();
   return kontoLesen(trx, unternehmenId, nummer);
@@ -141,11 +158,11 @@ export async function kontoAnlegen(
 
 export async function kontoAendern(trx: Trx, k: Kontext, unternehmenId: string, nummer: string, e: KontoEingabe) {
   istInhaber(k, unternehmenId);
-  const alt = await trx.selectFrom("rebell.konto").select(["id", "nummer", "bezeichnung", "art", "gruppe", "mwst", "mwst_code_id"]).where("unternehmen_id", "=", unternehmenId).where("nummer", "=", nummer).executeTakeFirst();
+  const alt = await trx.selectFrom("rebell.konto").select(["id", "nummer", "bezeichnung", "art", "gruppe", "mwst", "mwst_code_id", "sammelkonto", "sammelkonto_standard"]).where("unternehmen_id", "=", unternehmenId).where("nummer", "=", nummer).executeTakeFirst();
   if (!alt) throw new FachFehler("nicht_gefunden", `Konto ${nummer}`);
   const set: {
     nummer?: string; bezeichnung?: string; art?: KontoArt; gruppe?: string; mwst?: KontoMwst; mwst_code_id?: string | null;
-    kostenstelle_pflicht?: boolean; gesperrt?: boolean;
+    kostenstelle_pflicht?: boolean; gesperrt?: boolean; sammelkonto?: Sammelkonto | null; sammelkonto_standard?: boolean;
   } = {};
   if (e.nummer !== undefined && e.nummer.trim() !== alt.nummer) {
     set.nummer = nummerPruefen(e.nummer);
@@ -167,6 +184,12 @@ export async function kontoAendern(trx: Trx, k: Kontext, unternehmenId: string, 
   }
   if (e.kostenstellePflicht !== undefined) set.kostenstelle_pflicht = e.kostenstellePflicht;
   if (e.gesperrt !== undefined) set.gesperrt = e.gesperrt;
+  if (e.sammelkonto !== undefined && e.sammelkonto !== alt.sammelkonto) set.sammelkonto = e.sammelkonto;
+  if (e.sammelkontoStandard !== undefined && e.sammelkontoStandard !== alt.sammelkonto_standard) set.sammelkonto_standard = e.sammelkontoStandard;
+  if (set.sammelkonto !== undefined || set.sammelkonto_standard !== undefined || set.art !== undefined) {
+    const sk = set.sammelkonto !== undefined ? set.sammelkonto : alt.sammelkonto;
+    sammelkontoPruefen(set.art ?? alt.art, sk, set.sammelkonto_standard);
+  }
   if (!Object.keys(set).length) throw new FachFehler("ungueltige_eingabe", "nichts zu ändern");
   await trx.updateTable("rebell.konto").set(set).where("id", "=", alt.id).execute();
   return kontoLesen(trx, unternehmenId, set.nummer ?? alt.nummer);
@@ -177,6 +200,105 @@ export async function kontoLoeschen(trx: Trx, k: Kontext, unternehmenId: string,
   istInhaber(k, unternehmenId);
   const r = await trx.deleteFrom("rebell.konto").where("unternehmen_id", "=", unternehmenId).where("nummer", "=", nummer).returning("id").executeTakeFirst();
   if (!r) throw new FachFehler("nicht_gefunden", `Konto ${nummer}`);
+}
+
+// ---------------------------------------------------------------------------
+// Sammelaktion: mehrere Konten in einem Aufruf sperren, aktivieren, löschen oder ändern (Sprint 9)
+// ---------------------------------------------------------------------------
+export type SammelAktion = "sperren" | "aktivieren" | "loeschen" | "aendern";
+
+export interface SammelaktionEingabe {
+  aktion: SammelAktion;
+  /** Kontonummern; oder stattdessen ein Bereich mit von und bis */
+  nummern?: string[];
+  von?: string;
+  bis?: string;
+  /** nur bei «aendern»: mindestens eines von beiden */
+  mwst?: KontoMwst;
+  kostenstellePflicht?: boolean;
+  /** true: nichts wird gespeichert; das Ergebnis zeigt, was geschehen würde (Rückfrage vor dem Löschen) */
+  nurPruefen?: boolean;
+}
+
+export interface SammelaktionErgebnis {
+  aktion: SammelAktion;
+  nurPruefen: boolean;
+  erledigt: { nummer: string; bezeichnung: string }[];
+  uebersprungen: { nummer: string; bezeichnung: string | null; code: FehlerCode; meldung: string }[];
+}
+
+export const SAMMELAKTION_MAX = 500;
+
+/**
+ * Führt die Aktion je Konto einzeln aus. Was die Regeln erlauben, wird ausgeführt; jedes andere Konto bleibt, wie es ist,
+ * und steht mit Fehlercode unter «uebersprungen». Ein Konto, das schon im gewünschten Zustand ist, gilt als «unveraendert».
+ */
+export async function kontenSammelaktion(trx: Trx, k: Kontext, unternehmenId: string, e: SammelaktionEingabe): Promise<SammelaktionErgebnis> {
+  istInhaber(k, unternehmenId);
+  const bereich = e.von !== undefined || e.bis !== undefined;
+  if (bereich === (e.nummern !== undefined)) throw new FachFehler("ungueltige_eingabe", "Entweder nummern oder von und bis");
+  if (e.aktion === "aendern" && e.mwst === undefined && e.kostenstellePflicht === undefined) {
+    throw new FachFehler("ungueltige_eingabe", "aendern: mwst, kostenstellePflicht oder beides angeben");
+  }
+  if (e.aktion !== "aendern" && (e.mwst !== undefined || e.kostenstellePflicht !== undefined)) {
+    throw new FachFehler("ungueltige_eingabe", "mwst und kostenstellePflicht nur bei der Aktion aendern");
+  }
+  const alle = await trx
+    .selectFrom("rebell.konto")
+    .select(["nummer", "bezeichnung", "gesperrt", "mwst", "kostenstelle_pflicht"])
+    .where("unternehmen_id", "=", unternehmenId)
+    .orderBy("nummer")
+    .execute();
+  const konten = new Map(alle.map((kt) => [kt.nummer, kt]));
+  let nummern: string[];
+  if (bereich) {
+    if (!/^\d{1,6}$/.test(e.von ?? "") || !/^\d{1,6}$/.test(e.bis ?? "")) throw new FachFehler("ungueltige_eingabe", "von und bis: je 1 bis 6 Ziffern");
+    nummern = alle.filter((kt) => imKontobereich(kt.nummer, e.von!, e.bis!)).map((kt) => kt.nummer);
+  } else {
+    nummern = [...new Set(e.nummern!.map((n) => n.trim()))];
+    if (nummern.length === 0) throw new FachFehler("ungueltige_eingabe", "Keine Kontonummer angegeben");
+  }
+  if (nummern.length > SAMMELAKTION_MAX) throw new FachFehler("ungueltige_eingabe", `Höchstens ${SAMMELAKTION_MAX} Konten je Aufruf`);
+
+  const r: SammelaktionErgebnis = { aktion: e.aktion, nurPruefen: !!e.nurPruefen, erledigt: [], uebersprungen: [] };
+  await sql`savepoint sammelaktion`.execute(trx);
+  for (const nummer of nummern) {
+    const kt = konten.get(nummer);
+    const bezeichnung = kt ? ((kt.bezeichnung as Record<string, string>).de ?? "") : null;
+    const ueberspringen = (code: FehlerCode) => r.uebersprungen.push({ nummer, bezeichnung, code, meldung: FEHLER[code].titel });
+    if (!kt) {
+      ueberspringen("nicht_gefunden");
+      continue;
+    }
+    const schonSo =
+      (e.aktion === "sperren" && kt.gesperrt) ||
+      (e.aktion === "aktivieren" && !kt.gesperrt) ||
+      (e.aktion === "aendern" && !kt.gesperrt && (e.mwst === undefined || e.mwst === kt.mwst) && (e.kostenstellePflicht === undefined || e.kostenstellePflicht === kt.kostenstelle_pflicht));
+    if (schonSo) {
+      ueberspringen("unveraendert");
+      continue;
+    }
+    await sql`savepoint sammelaktion_konto`.execute(trx);
+    try {
+      if (e.aktion === "loeschen") await kontoLoeschen(trx, k, unternehmenId, nummer);
+      else if (e.aktion === "aendern") {
+        await kontoAendern(trx, k, unternehmenId, nummer, {
+          ...(e.mwst !== undefined ? { mwst: e.mwst } : {}),
+          ...(e.kostenstellePflicht !== undefined ? { kostenstellePflicht: e.kostenstellePflicht } : {}),
+        });
+      } else await kontoAendern(trx, k, unternehmenId, nummer, { gesperrt: e.aktion === "sperren" });
+      await sql`release savepoint sammelaktion_konto`.execute(trx);
+      r.erledigt.push({ nummer, bezeichnung: bezeichnung ?? "" });
+    } catch (fehler) {
+      await sql`rollback to savepoint sammelaktion_konto`.execute(trx);
+      const f = alsFachFehler(fehler);
+      if (!(f instanceof FachFehler)) throw fehler;
+      ueberspringen(f.code);
+    }
+  }
+  if (e.nurPruefen) await sql`rollback to savepoint sammelaktion`.execute(trx);
+  else await sql`release savepoint sammelaktion`.execute(trx);
+  return r;
 }
 
 // ---------------------------------------------------------------------------
@@ -199,6 +321,12 @@ export interface PartnerEingabe {
   zahlungsbedingungKundeId?: string | null;
   zahlungsbedingungLieferantId?: string | null;
   mahnsperre?: boolean;
+  /**
+   * Sprint 9: Kontonummer des Sammelkontos Debitoren (für den Kunden) und Kreditoren (für den Lieferanten).
+   * Ohne Angabe oder mit null gilt das Standard-Sammelkonto der Art.
+   */
+  sammelkontoKunde?: string | null;
+  sammelkontoLieferant?: string | null;
 }
 
 export interface PartnerAusgabe {
@@ -219,6 +347,9 @@ export interface PartnerAusgabe {
   zahlungsbedingungKundeId: string | null;
   zahlungsbedingungLieferantId: string | null;
   mahnsperre: boolean;
+  /** Kontonummer des hinterlegten Sammelkontos; null, wenn die Rolle fehlt oder das Unternehmen kein Sammelkonto der Art hat */
+  sammelkontoKunde: string | null;
+  sammelkontoLieferant: string | null;
   /** aktuell gültige IBAN (neuester Eintrag mit «gültig ab» bis heute) */
   iban: string | null;
 }
@@ -245,6 +376,8 @@ async function partnerAbfrage(trx: Trx, unternehmenId: string) {
     .select((eb) => [
       "p.id", "p.unternehmen_id", "p.name", "p.zusatz", "p.strasse", "p.plz", "p.ort", "p.land", "p.uid", "p.mwst_nummer", "p.sprache",
       "r.kunde", "r.lieferant", "r.aktiv", "r.zahlungsbedingung_kunde_id", "r.zahlungsbedingung_lieferant_id", "r.mahnsperre",
+      eb.selectFrom("rebell.konto as sk").select("sk.nummer").whereRef("sk.id", "=", "r.sammelkonto_kunde_id").as("sammelkonto_kunde"),
+      eb.selectFrom("rebell.konto as sl").select("sl.nummer").whereRef("sl.id", "=", "r.sammelkonto_lieferant_id").as("sammelkonto_lieferant"),
       eb
         .selectFrom("rebell.bankverbindung as b")
         .select("b.iban")
@@ -262,6 +395,7 @@ const ausgabe = (p: PartnerZeile): PartnerAusgabe => ({
   id: p.id, zentral: p.unternehmen_id === null, name: p.name, zusatz: p.zusatz, strasse: p.strasse, plz: p.plz, ort: p.ort, land: p.land,
   uid: p.uid, mwstNummer: p.mwst_nummer, sprache: p.sprache, kunde: p.kunde, lieferant: p.lieferant, aktiv: p.aktiv,
   zahlungsbedingungKundeId: p.zahlungsbedingung_kunde_id, zahlungsbedingungLieferantId: p.zahlungsbedingung_lieferant_id, mahnsperre: p.mahnsperre,
+  sammelkontoKunde: p.sammelkonto_kunde ?? null, sammelkontoLieferant: p.sammelkonto_lieferant ?? null,
   iban: p.iban ?? null,
 });
 
@@ -286,6 +420,23 @@ export async function partnerLesen(trx: Trx, k: Kontext, unternehmenId: string, 
   const p = await (await partnerAbfrage(trx, unternehmenId)).where("p.id", "=", id).executeTakeFirst();
   if (!p) throw new FachFehler("nicht_gefunden", "Geschäftspartner");
   return ausgabe(p);
+}
+
+/** Sprint 9: Kontonummer des Sammelkontos in die Kennung übersetzen; null lässt die Datenbank den Standard setzen */
+async function rolleSammelkonto(trx: Trx, unternehmenId: string, e: PartnerEingabe) {
+  const r: { sammelkonto_kunde_id?: string | null; sammelkonto_lieferant_id?: string | null } = {};
+  for (const [feld, spalte] of [["sammelkontoKunde", "sammelkonto_kunde_id"], ["sammelkontoLieferant", "sammelkonto_lieferant_id"]] as const) {
+    const nummer = e[feld];
+    if (nummer === undefined) continue;
+    if (nummer === null) {
+      r[spalte] = null;
+      continue;
+    }
+    const kt = await trx.selectFrom("rebell.konto").select("id").where("unternehmen_id", "=", unternehmenId).where("nummer", "=", nummer.trim()).executeTakeFirst();
+    if (!kt) throw new FachFehler("ungueltige_eingabe", `Sammelkonto ${nummer} gibt es in diesem Unternehmen nicht`);
+    r[spalte] = kt.id;
+  }
+  return r;
 }
 
 function rolleF10(e: PartnerEingabe) {
@@ -319,7 +470,7 @@ export async function partnerAnlegen(
   }
   await trx
     .insertInto("rebell.geschaeftspartner_rolle")
-    .values({ mandant_id: k.mandantId, unternehmen_id: unternehmenId, partner_id: id, kunde: !!e.kunde, lieferant: !!e.lieferant, ...rolleF10(e) })
+    .values({ mandant_id: k.mandantId, unternehmen_id: unternehmenId, partner_id: id, kunde: !!e.kunde, lieferant: !!e.lieferant, ...rolleF10(e), ...(await rolleSammelkonto(trx, unternehmenId, e)) })
     .execute();
   if (e.iban && !e.partnerId) await bankverbindungHinzufuegen(trx, k, unternehmenId, id, { iban: e.iban });
   return partnerLesen(trx, k, unternehmenId, id);
@@ -330,7 +481,10 @@ export async function partnerAendern(trx: Trx, k: Kontext, unternehmenId: string
   await partnerLesen(trx, k, unternehmenId, id);
   const d = stammdaten(e);
   if (Object.keys(d).length) await trx.updateTable("rebell.geschaeftspartner").set(d as never).where("id", "=", id).execute();
-  const rolle: { kunde?: boolean; lieferant?: boolean; aktiv?: boolean } & ReturnType<typeof rolleF10> = rolleF10(e);
+  const rolle: { kunde?: boolean; lieferant?: boolean; aktiv?: boolean } & ReturnType<typeof rolleF10> & Awaited<ReturnType<typeof rolleSammelkonto>> = {
+    ...rolleF10(e),
+    ...(await rolleSammelkonto(trx, unternehmenId, e)),
+  };
   if (e.kunde !== undefined) rolle.kunde = e.kunde;
   if (e.lieferant !== undefined) rolle.lieferant = e.lieferant;
   if (e.aktiv !== undefined) rolle.aktiv = e.aktiv;

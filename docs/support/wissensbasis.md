@@ -17,7 +17,7 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | buchung_nicht_stornierbar | 409 | Entwurf oder bereits storniert | Entwürfe ändern oder löschen; Storni nicht erneut stornieren. |
 | konto_gesperrt | 422 | Konto ist gesperrt: Buchung, neue Entwurfszeile oder Änderung am Konto | Anderes Konto verwenden, oder der Inhaber aktiviert das Konto unter «Einstellungen › Kontenplan». |
 | konto_fremd / mwst_code_fremd | 422 | Konto/Code gehört zu anderem Unternehmen | IDs des richtigen Unternehmens verwenden. |
-| konto_bebucht (früher konto_hat_bewegungen) | 409 | Bebuchtes Konto soll gelöscht werden, oder Nummer oder Art sollen ändern | Konto sperren statt löschen. Nummer und Art bleiben nach der ersten Buchung fest (auch ein Entwurf zählt). |
+| konto_bebucht (früher konto_hat_bewegungen) | 409 | Bebuchtes Konto soll gelöscht werden, oder Nummer, Art oder das Kennzeichen Sammelkonto sollen ändern | Konto sperren statt löschen. Nummer und Art bleiben nach der ersten Buchung fest (auch ein Entwurf zählt). |
 | idempotenz_konflikt | 409 | Gleicher Idempotency-Key mit anderem Inhalt | Für jede neue Buchung einen neuen Schlüssel verwenden. |
 | idempotenz_schluessel_fehlt | 400 | Kopf Idempotency-Key fehlt | Bei schreibenden Aufrufen immer mitschicken. |
 | keine_berechtigung | 403 | Rolle reicht nicht oder fremdes Unternehmen | Rolle beim Inhaber prüfen lassen; Lese-Zugänge können nicht schreiben; API-Schlüssel buchen standardmässig nur Entwürfe. |
@@ -126,17 +126,26 @@ Der Support-Agent ändert weder Unternehmensangaben noch Profil oder E-Mail-Adre
 
 Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registriert ist, und kann Registrierungen weder genehmigen noch ablehnen.
 
-## Kontenplan (Sprint 7)
+## Kontenplan (Sprint 7 und 9)
 
 | Meldung oder Frage | Ursache | Lösung |
 | --- | --- | --- |
 | «Wo sehe und ändere ich den Kontenplan?» | – | Menu links «Einstellungen › Kontenplan». Den Bereich sieht nur der Inhaber des Unternehmens. |
 | keine_berechtigung (403) beim Anlegen, Ändern, Sperren oder Löschen eines Kontos | Der Zugang ist nicht Inhaber (Buchhalter, Lesend oder API-Schlüssel) | Der Inhaber ändert den Kontenplan selbst. |
 | konto_nummer_vergeben (409) | Die Kontonummer gibt es im Unternehmen schon | Eine freie Nummer wählen. |
-| «Löschen» ist nicht anwählbar, oder konto_bebucht (409) | Eine Buchung nennt das Konto, auch nur ein Entwurf oder eine stornierte Buchung | Konto sperren. Soll es doch gelöscht werden: Entwürfe mit dem Konto zuerst ändern oder löschen. Gebuchtes und Storniertes bleibt, dann ist Löschen nie möglich. |
+| Beim Löschen wird ein Konto übersprungen («bebucht»), oder konto_bebucht (409) | Eine Buchung nennt das Konto, auch nur ein Entwurf oder eine stornierte Buchung | Konto sperren. Soll es doch gelöscht werden: Entwürfe mit dem Konto zuerst ändern oder löschen. Gebuchtes und Storniertes bleibt, dann ist Löschen nie möglich. |
 | «Nummer» und «Art» sind beim Bearbeiten grau | Das Konto ist bebucht | Nummer und Art bleiben fest. Für eine andere Nummer ein neues Konto anlegen und das alte sperren. |
-| «Sperren» ist nicht anwählbar, oder konto_systemkonto (409) | Sammelkonto Debitoren oder Kreditoren, oder ein MWST-Code bucht auf das Konto | Diese Konten lassen sich weder sperren noch löschen. |
-| «Bearbeiten» und «Löschen» sind grau, Status «Gesperrt» | Gesperrte Konten lassen sich nicht ändern | Zuerst «Aktivieren», dann ändern oder löschen. |
+| Ein Konto wird beim Sperren oder Löschen übersprungen («MWST-Konto»), oder konto_systemkonto (409) | Ein MWST-Code bucht auf das Konto | Diese Konten lassen sich weder sperren noch löschen. |
+| «Ändern», «Sperren», «Aktivieren» und «Löschen» sind grau | Kein Konto ist angehakt | Konten mit dem Kästchen vor der Zeile anhaken, oder «Konto von» und «bis» ausfüllen und «Bereich auswählen» klicken. |
+| «Wo sind die Schaltflächen Bearbeiten, Sperren, Löschen je Zeile?» | Seit Sprint 9 gibt es sie nicht mehr | Bearbeiten: auf die Zeile klicken. Sperren, Aktivieren, Löschen: Konten anhaken und die Schaltfläche über der Tabelle wählen. |
+| Nach einer Aktion steht «N Konten übersprungen» mit einer Liste | Bei diesen Konten ist die Aktion nicht erlaubt; der Grund steht in Klammern (bebucht, gesperrt, MWST-Konto, Standard-Sammelkonto, Kunden oder Lieferanten verweisen darauf, bereits gesperrt, bereits aktiv) | Die übrigen Konten sind erledigt. Für die übersprungenen die Ursache beheben, falls gewünscht. |
+| sammelkonto_standard (409), oder «Standard-Sammelkonto» in der Liste der übersprungenen | Das Konto ist das Standard-Sammelkonto seiner Art und soll gesperrt, gelöscht oder als Standard abgewählt werden | Zuerst ein anderes Sammelkonto derselben Art zum Standard machen (Konto öffnen, «Standard für …» anhaken). |
+| sammelkonto_verwendet (409), oder «Kunden oder Lieferanten verweisen darauf» | Sperren: ein aktiver Kunde oder Lieferant hat dieses Sammelkonto hinterlegt. Löschen oder Kennzeichen entfernen: irgendein Kunde oder Lieferant verweist darauf | Den Kunden und Lieferanten zuerst ein anderes Sammelkonto zuordnen (heute über die API oder Claude; eine Seite für Kunden und Lieferanten gibt es noch nicht). |
+| «Sammelkonto» ist beim Bearbeiten grau | Das Konto ist bebucht, oder es ist ein Aufwand- oder Ertragskonto | Das Kennzeichen lässt sich nur am unbebuchten Konto setzen und entfernen: Debitoren an Aktivkonten, Kreditoren an Passivkonten. |
+| «Standard für …» ist angehakt und grau | Das Konto ist bereits der Standard seiner Art | Der Standard wechselt, indem ein anderes Sammelkonto zum Standard gemacht wird. |
+| «Konto von/bis» hakt auch 10001 an, obwohl der Bereich 1000 bis 1199 lautet | Kontonummern werden als Ziffernfolgen von links verglichen, nicht als Zahlen | So gewollt: Der Bereich umfasst alle Konten, die mit 1000 bis 1199 beginnen. |
+| ungueltige_eingabe beim Anlegen eines Kunden oder Lieferanten: «… ist kein Sammelkonto Debitoren/Kreditoren» | Das angegebene Konto trägt das Kennzeichen nicht oder ist von der anderen Art | Ein Sammelkonto der richtigen Art angeben, oder die Angabe weglassen: dann gilt der Standard. |
+| Ein gesperrtes Konto öffnet sich nur zum Ansehen (alle Felder grau) | Gesperrte Konten lassen sich nicht ändern | Konto anhaken und «Aktivieren», dann ändern oder löschen. |
 | Ein Entwurf lässt sich nicht freigeben: konto_gesperrt | Das Konto wurde gesperrt, nachdem der Entwurf entstand | Konto aktivieren oder im Entwurf ein anderes Konto wählen. |
 | Ein Konto fehlt beim Erfassen in den Vorschlägen | Das Konto ist gesperrt | Der Inhaber aktiviert es im Kontenplan. |
 | Die gewünschte Gruppe fehlt in der Auswahl | Die Auswahl zeigt nur die Gruppen des KMU-Kontenrahmens, die zur Art passen | Zuerst die richtige Art wählen. Eigene Gruppen gibt es nicht. |

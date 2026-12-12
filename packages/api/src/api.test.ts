@@ -640,7 +640,7 @@ describe("Sprint 7: Kontenplan über die API", () => {
   it("AK1/AK11: die Liste zeigt MWST, Status und die Kennzeichen bebucht und systemkonto; Kontengruppen abrufbar", async () => {
     const k = await konten();
     expect(k["1020"]).toMatchObject({ nummer: "1020", art: "aktiv", gruppe: "100 Flüssige Mittel", mwst: "optional", gesperrt: false, systemkonto: false, kostenstelle_pflicht: false });
-    expect(k["1100"]).toMatchObject({ sammelkonto: "debitoren", systemkonto: true });
+    expect(k["1100"]).toMatchObject({ sammelkonto: "debitoren", sammelkonto_standard: true, systemkonto: false });
     expect(k["2200"]).toMatchObject({ systemkonto: true });
     expect(k["1000"].bebucht).toBe(true);
     const g = await app.inject({ method: "GET", url: "/v1/kontengruppen", headers: inhaber() });
@@ -706,11 +706,12 @@ describe("Sprint 7: Kontenplan über die API", () => {
     });
     expect(entwurf.json().code).toBe("konto_gesperrt");
     expect((await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { gesperrt: false } })).json().gesperrt).toBe(false);
-    for (const nummer of ["1100", "2000", "2200", "1170"]) {
+    // Sprint 9: Sammelkonten sind über den Standard geschützt, nicht mehr als Systemkonto
+    for (const [nummer, code] of [["1100", "sammelkonto_standard"], ["2000", "sammelkonto_standard"], ["2200", "konto_systemkonto"], ["1170", "konto_systemkonto"]] as const) {
       const r = await app.inject({ method: "PATCH", url: `${basis()}/${nummer}`, headers: inhaber(neuerSchluessel()), payload: { gesperrt: true } });
       expect(r.statusCode).toBe(409);
-      expect(r.json().code).toBe("konto_systemkonto");
-      expect((await app.inject({ method: "DELETE", url: `${basis()}/${nummer}`, headers: inhaber() })).json().code).toBe("konto_systemkonto");
+      expect(r.json().code).toBe(code);
+      expect((await app.inject({ method: "DELETE", url: `${basis()}/${nummer}`, headers: inhaber() })).json().code).toBe(code);
     }
   });
 
@@ -745,5 +746,117 @@ describe("Sprint 7: Kontenplan über die API", () => {
     const k = Object.fromEntries(g.json().data.konten.map((x: { nummer: string }) => [x.nummer, x]));
     expect(k["6589"]).toMatchObject({ bezeichnung: "Cloud und Hosting", mwst: "nein", mwstCodeId: null, bebucht: true, systemkonto: false, gesperrt: false });
     expect(k["2200"]).toMatchObject({ systemkonto: true });
+  });
+});
+
+describe("Sprint 9: Sammelkonten, Sammelaktion und Sammelkonto je Kunde und Lieferant über die API", () => {
+  const inhaber = (idem?: string) => ({ "x-test-benutzer": inhaberId, ...(idem ? { "idempotency-key": idem } : {}) });
+  const konten = async () => Object.fromEntries((await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/konten`, headers: inhaber() })).json().map((x: { nummer: string }) => [x.nummer, x]));
+  const basis = () => `/v1/unternehmen/${u1}/konten`;
+  const partner = () => `/v1/unternehmen/${u1}/geschaeftspartner`;
+  const anlegen = (payload: object) => app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload });
+  const patch = (nummer: string, payload: object) => app.inject({ method: "PATCH", url: `${basis()}/${nummer}`, headers: inhaber(neuerSchluessel()), payload });
+  const aktion = (payload: object, headers = inhaber(neuerSchluessel())) => app.inject({ method: "POST", url: `${basis()}/sammelaktion`, headers, payload });
+  const DEB = { art: "aktiv", gruppe: "110 Forderungen aus Lieferungen und Leistungen", sammelkonto: "debitoren" };
+  const AUFWAND = { art: "aufwand", gruppe: "65 Verwaltungs- und Informatikaufwand" };
+
+  it("AK7/AK8/AK9: Sammelkonto anlegen, Standard wechseln; der Standard ist weder sperr- noch löschbar", async () => {
+    const r = await anlegen({ nummer: "1101", bezeichnung: "Forderungen Ausland", ...DEB });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ sammelkonto: "debitoren", sammelkontoStandard: false, systemkonto: false });
+    expect((await anlegen({ nummer: "1102", bezeichnung: "x", ...DEB, sammelkonto: "kreditoren" })).statusCode).toBe(400);
+    expect((await anlegen({ nummer: "1102", bezeichnung: "x", ...DEB, sammelkonto: "anders" })).statusCode).toBe(400);
+    const standard = await patch("1101", { sammelkontoStandard: true });
+    expect(standard.json()).toMatchObject({ sammelkontoStandard: true });
+    let k = await konten();
+    expect([k["1100"].sammelkonto_standard, k["1101"].sammelkonto_standard]).toEqual([false, true]);
+    for (const versuch of [await patch("1101", { gesperrt: true }), await patch("1101", { sammelkontoStandard: false }), await app.inject({ method: "DELETE", url: `${basis()}/1101`, headers: inhaber() })]) {
+      expect(versuch.statusCode).toBe(409);
+      expect(versuch.json().code).toBe("sammelkonto_standard");
+    }
+    await patch("1100", { sammelkontoStandard: true });
+    k = await konten();
+    expect([k["1100"].sammelkonto_standard, k["1101"].sammelkonto_standard]).toEqual([true, false]);
+    // null entfernt das Kennzeichen wieder (unbebucht, kein Standard)
+    expect((await anlegen({ nummer: "1103", bezeichnung: "Forderungen kurz", ...DEB })).statusCode).toBe(201);
+    const ohne = await patch("1103", { sammelkonto: null });
+    expect(ohne.statusCode).toBe(200);
+    expect(ohne.json()).toMatchObject({ sammelkonto: null, sammelkontoStandard: false });
+    // bebucht: das Kennzeichen bleibt fest
+    const fest = await patch("1000", { sammelkonto: "debitoren" });
+    expect(fest.statusCode).toBe(409);
+    expect(fest.json().code).toBe("konto_bebucht");
+  });
+
+  it("AK10/AK11: Sammelkonto je Kunde und Lieferant: Vorgabe Standard, eigene Wahl, falsche Art; Sperre nur ohne aktive Verweise", async () => {
+    const k1 = await app.inject({ method: "POST", url: partner(), headers: inhaber(neuerSchluessel()), payload: { name: "Sprint Neun Kunde AG", kunde: true } });
+    expect(k1.statusCode).toBe(201);
+    expect(k1.json()).toMatchObject({ sammelkontoKunde: "1100", sammelkontoLieferant: null });
+    // auch ein Schlüssel (Buchhalter) legt Partner mit Sammelkonto an
+    const k2 = await app.inject({ method: "POST", url: partner(), headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { name: "Sprint Neun Ausland GmbH", kunde: true, lieferant: true, sammelkontoKunde: "1101" } });
+    expect(k2.json()).toMatchObject({ sammelkontoKunde: "1101", sammelkontoLieferant: "2000" });
+    for (const falsch of ["2000", "1020", "9999"]) {
+      const r = await app.inject({ method: "POST", url: partner(), headers: inhaber(neuerSchluessel()), payload: { name: "Falsch", kunde: true, sammelkontoKunde: falsch } });
+      expect(r.statusCode).toBe(400);
+      expect(r.json().code).toBe("ungueltige_eingabe");
+    }
+    const sperren = await patch("1101", { gesperrt: true });
+    expect(sperren.statusCode).toBe(409);
+    expect(sperren.json().code).toBe("sammelkonto_verwendet");
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/1101`, headers: inhaber() })).json().code).toBe("sammelkonto_verwendet");
+    const um = await app.inject({ method: "PATCH", url: `${partner()}/${k2.json().id}`, headers: inhaber(neuerSchluessel()), payload: { sammelkontoKunde: null } });
+    expect(um.json()).toMatchObject({ sammelkontoKunde: "1100" });
+    expect((await patch("1101", { gesperrt: true })).json().gesperrt).toBe(true);
+    expect((await patch("1101", { gesperrt: false })).json().gesperrt).toBe(false);
+    const g = await app.inject({
+      method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_ENTWURF),
+      payload: { query: `query($u: ID!) { konten(unternehmenId: $u) { nummer sammelkonto sammelkontoStandard } geschaeftspartner(unternehmenId: $u, suche: "Sprint Neun") { name sammelkontoKunde sammelkontoLieferant } }`, variables: { u: u1 } },
+    });
+    expect(g.json().errors).toBeUndefined();
+    expect(g.json().data.konten.filter((x: { sammelkonto: string | null }) => x.sammelkonto === "debitoren")).toEqual([
+      { nummer: "1100", sammelkonto: "debitoren", sammelkontoStandard: true },
+      { nummer: "1101", sammelkonto: "debitoren", sammelkontoStandard: false },
+    ]);
+    expect(g.json().data.geschaeftspartner).toEqual([
+      { name: "Sprint Neun Ausland GmbH", sammelkontoKunde: "1100", sammelkontoLieferant: "2000" },
+      { name: "Sprint Neun Kunde AG", sammelkontoKunde: "1100", sammelkontoLieferant: null },
+    ]);
+  });
+
+  it("AK4/AK5/AK6b: Sammelaktion mit Liste und Bereich; nur prüfen; Ergebnis je Konto", async () => {
+    for (const nummer of ["6801", "6802", "6803"]) expect((await anlegen({ nummer, bezeichnung: `Sammel ${nummer}`, ...AUFWAND })).statusCode).toBe(201);
+    expect((await app.inject({ method: "POST", url: `${basis()}/sammelaktion`, headers: inhaber(), payload: { aktion: "sperren", nummern: ["6801"] } })).json().code).toBe("idempotenz_schluessel_fehlt");
+    const sperren = await aktion({ aktion: "sperren", nummern: ["6801", "1100", "2200", "9990"] });
+    expect(sperren.statusCode).toBe(200);
+    expect(sperren.json()).toMatchObject({ aktion: "sperren", nurPruefen: false, erledigt: [{ nummer: "6801", bezeichnung: "Sammel 6801" }] });
+    expect(sperren.json().uebersprungen.map((x: { nummer: string; code: string }) => [x.nummer, x.code])).toEqual([["1100", "sammelkonto_standard"], ["2200", "konto_systemkonto"], ["9990", "nicht_gefunden"]]);
+    expect(sperren.json().uebersprungen[0].meldung).toContain("Standard-Sammelkonto");
+    const aendern = await aktion({ aktion: "aendern", von: "6801", bis: "6803", mwst: "ja", kostenstellePflicht: true });
+    expect(aendern.json().erledigt.map((x: { nummer: string }) => x.nummer)).toEqual(["6802", "6803"]);
+    expect(aendern.json().uebersprungen.map((x: { nummer: string; code: string }) => [x.nummer, x.code])).toEqual([["6801", "konto_gesperrt"]]);
+    let k = await konten();
+    expect([k["6801"].mwst, k["6802"].mwst, k["6803"].kostenstelle_pflicht]).toEqual(["optional", "ja", true]);
+    const pruefen = await aktion({ aktion: "loeschen", von: "6801", bis: "6803", nurPruefen: true });
+    expect(pruefen.json()).toMatchObject({ nurPruefen: true });
+    expect(pruefen.json().erledigt.map((x: { nummer: string }) => x.nummer)).toEqual(["6802", "6803"]);
+    expect((await konten())["6802"]).toBeDefined();
+    const loeschen = await aktion({ aktion: "loeschen", von: "6801", bis: "6803" });
+    expect(loeschen.json().erledigt.map((x: { nummer: string }) => x.nummer)).toEqual(["6802", "6803"]);
+    k = await konten();
+    expect([k["6801"]?.gesperrt, k["6802"], k["6803"]]).toEqual([true, undefined, undefined]);
+    expect((await aktion({ aktion: "aktivieren", nummern: ["6801"] })).json().erledigt).toHaveLength(1);
+    expect((await aktion({ aktion: "loeschen", nummern: ["6801"] })).json().erledigt).toHaveLength(1);
+  });
+
+  it("AK13: ungültige Aufrufe (400); nur der Inhaber; fremder Mandant erreicht nichts", async () => {
+    for (const falsch of [{ aktion: "sperren" }, { aktion: "anders", nummern: ["6500"] }, { aktion: "sperren", nummern: [] }, { aktion: "sperren", nummern: ["65"] }, { aktion: "aendern", nummern: ["6500"] }, { aktion: "sperren", nummern: ["6500"], von: "1", bis: "2" }, { aktion: "sperren", von: "abc", bis: "2" }, { aktion: "sperren", nummern: ["6500"], mehr: true }]) {
+      expect((await aktion(falsch)).statusCode).toBe(400);
+    }
+    for (const r of [await aktion({ aktion: "sperren", nummern: ["6500"] }, kopf(SCHLUESSEL_DIREKT, neuerSchluessel())), await aktion({ aktion: "sperren", nummern: ["6500"] }, kopf(SCHLUESSEL_FREMD, neuerSchluessel()))]) {
+      expect(r.statusCode).toBe(403);
+      expect(r.json().code).toBe("keine_berechtigung");
+    }
+    expect((await app.inject({ method: "POST", url: `${basis()}/sammelaktion`, payload: { aktion: "sperren", nummern: ["6500"] } })).statusCode).toBe(401);
+    expect((await konten())["6500"]).toMatchObject({ gesperrt: false });
   });
 });

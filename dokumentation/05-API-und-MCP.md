@@ -30,11 +30,11 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 | Unternehmen | `unternehmen`, `unternehmen/{id}`, `…/einrichten` | Auflisten, anlegen (mit Kontenplan und MWST-Codes), ändern (nur Inhaber: Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode), nach der Registrierung einrichten |
 | Profil | `profil`, `profil/email`, `profil/email/bestaetigen` | Vorname, Name, E-Mail, Ansicht und Dichte lesen; Vorname und Name sowie Ansicht und Dichte ändern; neue E-Mail-Adresse verlangen (mit Passwort, nur in der Oberfläche) und über den Link bestätigen (ohne Anmeldung) |
 | Menu | `favoriten`, `favoriten/{punkt}` | Lesen, setzen, entfernen |
-| Konten | `…/konten`, `…/konten/{nummer}`, `…/konten/{nummer}/saldo`, `…/konten/vorlage`, `…/konten/ergaenzen`, `kontengruppen` | Kontenplan lesen (mit MWST, Status und den Kennzeichen `bebucht` und `systemkonto`); Konto anlegen (`POST`), ändern, sperren, aktivieren (`PATCH`) und löschen (`DELETE`), nur Inhaber; Saldo; fehlende Konten des KMU-Kontenrahmens anzeigen und ergänzen; Kontengruppen je Art |
+| Konten | `…/konten`, `…/konten/{nummer}`, `…/konten/{nummer}/saldo`, `…/konten/sammelaktion`, `…/konten/vorlage`, `…/konten/ergaenzen`, `kontengruppen` | Kontenplan lesen (mit MWST, Status, Sammelkonto, Standard und den Kennzeichen `bebucht` und `systemkonto`); Konto anlegen (`POST`), ändern, sperren, aktivieren (`PATCH`) und löschen (`DELETE`), nur Inhaber; Sammelaktion (`POST …/konten/sammelaktion`): mehrere Konten in einem Aufruf sperren, aktivieren, löschen oder MWST und Pflicht-Kostenstelle ändern; Saldo; fehlende Konten des KMU-Kontenrahmens anzeigen und ergänzen; Kontengruppen je Art |
 | MWST | `…/mwst-codes`, `mwst-saetze` | Lesen |
 | Kostenstellen | `…/kostenstellen`, `…/kostenstellen/{id}` | Lesen, anlegen, ändern, deaktivieren |
 | Zahlungsbedingungen | `…/zahlungsbedingungen`, `…/zahlungsbedingungen/{id}` | Lesen, anlegen, ändern, deaktivieren |
-| Geschäftspartner | `…/geschaeftspartner`, `…/geschaeftspartner/{id}`, `…/{id}/bankverbindungen` | Lesen, anlegen, ändern; neue IBAN ab Datum (nur Menschen) |
+| Geschäftspartner | `…/geschaeftspartner`, `…/geschaeftspartner/{id}`, `…/{id}/bankverbindungen` | Lesen, anlegen, ändern (mit Sammelkonto als Kunde und als Lieferant: `sammelkontoKunde`, `sammelkontoLieferant`, je eine Kontonummer); neue IBAN ab Datum (nur Menschen) |
 | Perioden | `…/geschaeftsjahre`, `…/perioden`, `…/perioden/{beginn}/abschliessen` | Geschäftsjahr eröffnen, Perioden lesen, Periode abschliessen (nur Inhaber) |
 | Journal | `…/buchungen`, `…/buchungen/{id}`, `…/{id}/buchen`, `…/{id}/stornieren`, `…/{id}/protokoll` | Entwurf anlegen, ändern, löschen; buchen; stornieren; Protokoll lesen |
 | Berichte | `…/berichte/saldenliste`, `…/berichte/bilanz`, `…/berichte/erfolgsrechnung` | Als JSON, CSV oder PDF; Bilanz nach OR Art. 959a, Erfolgsrechnung nach OR Art. 959b |
@@ -54,7 +54,7 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 
 ## GraphQL (nur lesend)
 
-Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer), `profil` (mit `ansicht` und `dichte`), `konten` (mit `mwst`, `mwstCodeId`, `bebucht`, `systemkonto`), `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll), `kostenstellen`, `zahlungsbedingungen`, `geschaeftspartner`, `saldenliste`, `bilanz`, `erfolgsrechnung`.
+Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer), `profil` (mit `ansicht` und `dichte`), `konten` (mit `mwst`, `mwstCodeId`, `bebucht`, `systemkonto`, `sammelkonto`, `sammelkontoStandard`), `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll), `kostenstellen`, `zahlungsbedingungen`, `geschaeftspartner` (mit `sammelkontoKunde`, `sammelkontoLieferant`), `saldenliste`, `bilanz`, `erfolgsrechnung`.
 
 ## MCP-Werkzeuge
 
@@ -66,10 +66,11 @@ Endpunkt `/mcp` (Streamable HTTP), Anmeldung über OAuth 2.1 mit den Rechten `re
 | `unternehmen_aendern` | Stammdaten eines Unternehmens ändern: Name, Rechtsform, Adresse, UID, MWST-Nummer, MWST-Methode (nur Inhaber) | Schreibt |
 | `profil_abrufen` | Vorname, Name, E-Mail-Adresse, Ansicht und Dichte der angemeldeten Person (nur OAuth, nicht API-Schlüssel) | Liest |
 | `profil_aendern` | Vorname und Name, Ansicht und Dichte der angemeldeten Person ändern (nur OAuth) | Schreibt |
-| `konto_abfragen` | Saldo eines Kontos; ohne Kontonummer der ganze Kontenplan mit MWST, Status und den Kennzeichen bebucht und systemkonto | Liest |
-| `konto_anlegen` | Eigenes Konto im Kontenplan anlegen (nur Inhaber) | Schreibt |
-| `konto_aendern` | Konto ändern, sperren oder aktivieren (nur Inhaber) | Schreibt |
+| `konto_abfragen` | Saldo eines Kontos; ohne Kontonummer der ganze Kontenplan mit MWST, Status, Sammelkonto, Standard und den Kennzeichen bebucht und systemkonto | Liest |
+| `konto_anlegen` | Eigenes Konto im Kontenplan anlegen, auch als Sammelkonto (nur Inhaber) | Schreibt |
+| `konto_aendern` | Konto ändern, sperren oder aktivieren; Sammelkonto und Standard setzen (nur Inhaber) | Schreibt |
 | `konto_loeschen` | Unbebuchtes Konto löschen (nur Inhaber) | Schreibt |
+| `konten_sammelaktion` | Mehrere Konten in einem Aufruf sperren, aktivieren, löschen oder MWST und Pflicht-Kostenstelle ändern; Auswahl als Liste von Nummern oder als Bereich von/bis; mit `nurPruefen` ohne zu speichern (nur Inhaber) | Schreibt |
 | `buchungen_auflisten` | Buchungen nach Status und Zeitraum | Liest |
 | `buchung_protokoll` | Änderungsprotokoll einer Buchung | Liest |
 | `buchung_erfassen` | Buchung als Entwurf oder direkt | Schreibt |
@@ -79,7 +80,7 @@ Endpunkt `/mcp` (Streamable HTTP), Anmeldung über OAuth 2.1 mit den Rechten `re
 | `zahlungsbedingungen_auflisten` | Zahlungsbedingungen eines Unternehmens | Liest |
 | `zahlungsbedingung_anlegen` | Zahlungsbedingung anlegen | Schreibt |
 | `geschaeftspartner_suchen` | Kunden und Lieferanten finden | Liest |
-| `geschaeftspartner_anlegen` | Geschäftspartner anlegen | Schreibt |
+| `geschaeftspartner_anlegen` | Geschäftspartner anlegen, auf Wunsch mit eigenem Sammelkonto als Kunde und als Lieferant | Schreibt |
 | `bericht_abrufen` | Saldenliste, Bilanz, Erfolgsrechnung | Liest |
 | `belege_auflisten` | Archivierte Belege mit Prüfwert, Sperrfrist und Buchungen | Liest |
 | `beleg_hochladen` | Beleg archivieren | Schreibt |
@@ -101,12 +102,17 @@ Diese Regeln gelten für REST, MCP und die Oberfläche gleich. Auf der Seite «E
 
 ## Regeln zum Kontenplan
 
-Diese Regeln gelten für REST, MCP und die Oberfläche gleich (Entscheide Reto, 12.12.2026). Die Datenbank erzwingt sie (Migration `0015_kontenplan.sql`). Auf der Seite «Einstellungen › Kontenplan» stehen sie nicht als Hinweistext, sondern hier und in der In-App-Hilfe.
+Diese Regeln gelten für REST, MCP und die Oberfläche gleich (Entscheide Reto, 12.12.2026). Die Datenbank erzwingt sie (Migrationen `0015_kontenplan.sql` und `0017_sammelkonten.sql`). Auf der Seite «Einstellungen › Kontenplan» stehen sie nicht als Hinweistext, sondern hier und in der In-App-Hilfe.
 
 - **Wer ändern darf:** Konten anlegen, ändern, sperren, aktivieren und löschen darf nur der Inhaber des Unternehmens. API-Schlüssel sind nie Inhaber. Lesen darf, wer das Unternehmen lesen darf.
-- **Anlegen:** Nummer mit 3 bis 6 Ziffern, im Unternehmen eindeutig (`konto_nummer_vergeben`, 409). Bezeichnung, Art und Gruppe sind Pflicht. Die Gruppe stammt aus dem KMU-Kontenrahmen und muss zur Art passen (`GET /v1/kontengruppen`). Neue Konten sind in CHF. Sammelkonten lassen sich nicht anlegen.
-- **Bebucht:** Ein Konto gilt als bebucht, sobald eine Buchungszeile es nennt, auch im Entwurf oder storniert (Feld `bebucht`). Dann bleiben Nummer und Art fest, und das Konto ist nicht löschbar (`konto_bebucht`, 409). Bezeichnung, Gruppe, MWST, MWST-Code und Pflicht-Kostenstelle bleiben änderbar.
+- **Anlegen:** Nummer mit 3 bis 6 Ziffern, im Unternehmen eindeutig (`konto_nummer_vergeben`, 409). Bezeichnung, Art und Gruppe sind Pflicht. Die Gruppe stammt aus dem KMU-Kontenrahmen und muss zur Art passen (`GET /v1/kontengruppen`). Neue Konten sind in CHF.
+- **Bebucht:** Ein Konto gilt als bebucht, sobald eine Buchungszeile es nennt, auch im Entwurf oder storniert (Feld `bebucht`). Dann bleiben Nummer, Art und das Kennzeichen Sammelkonto fest, und das Konto ist nicht löschbar (`konto_bebucht`, 409). Bezeichnung, Gruppe, MWST, MWST-Code und Pflicht-Kostenstelle bleiben änderbar.
 - **Gesperrt:** Ein gesperrtes Konto lässt sich nicht ändern und nicht löschen, nur wieder aktivieren (`gesperrt: false`, ohne weitere Felder). Buchen und neue Entwurfszeilen auf das Konto werden abgelehnt (`konto_gesperrt`, 422). Bestehende Entwürfe bleiben; sie lassen sich erst buchen, wenn das Konto wieder aktiv ist oder die Zeile auf ein anderes Konto geändert wurde. Dasselbe gilt für das Storno einer Buchung auf einem gesperrten Konto. Sperren geht auch mit Saldo.
-- **Systemkonten:** Sammelkonten Debitoren und Kreditoren und Konten, auf die ein aktiver MWST-Code bucht (Feld `systemkonto`), lassen sich weder sperren noch löschen (`konto_systemkonto`, 409). Ein Konto hinter einem gesperrten MWST-Code lässt sich sperren, aber nicht löschen.
+- **MWST-Konten:** Konten, auf die ein aktiver MWST-Code bucht (Feld `systemkonto`), lassen sich weder sperren noch löschen (`konto_systemkonto`, 409). Ein Konto hinter einem gesperrten MWST-Code lässt sich sperren, aber nicht löschen. Sammelkonten zählen seit Sprint 9 nicht mehr dazu; für sie gelten die folgenden Regeln.
+- **Sammelkonten:** Ein Konto wird mit `sammelkonto` zum Sammelkonto Debitoren (nur Aktivkonto) oder Kreditoren (nur Passivkonto); `null` entfernt das Kennzeichen. Je Art sind mehrere möglich. Setzen und Entfernen geht nur, solange das Konto nicht bebucht ist (`konto_bebucht`, 409) und kein Kunde oder Lieferant darauf verweist (`sammelkonto_verwendet`, 409).
+- **Standard-Sammelkonto:** Je Art ist höchstens ein Sammelkonto der Standard (`sammelkontoStandard`). Das erste Sammelkonto einer Art wird es von selbst; `sammelkontoStandard: true` an einem anderen löst den bisherigen ab. Der Standard lässt sich weder sperren noch löschen, und `sammelkontoStandard: false` wird abgelehnt (`sammelkonto_standard`, 409): zuerst ein anderes Sammelkonto zum Standard machen. Einzige Ausnahme: Das einzige Sammelkonto seiner Art darf das Kennzeichen abgeben, solange es unbebucht ist und niemand darauf verweist.
+- **Sammelkonto je Kunde und Lieferant:** Jeder Kunde hat ein Sammelkonto Debitoren, jeder Lieferant ein Sammelkonto Kreditoren (`sammelkontoKunde`, `sammelkontoLieferant`, je eine Kontonummer des Unternehmens). Ohne Angabe gilt der Standard der Art. Ein Konto der falschen Art oder ohne Kennzeichen wird abgelehnt (`ungueltige_eingabe`, 400), ein gesperrtes Sammelkonto lässt sich nicht neu zuordnen (`konto_gesperrt`, 422). Ein Sammelkonto lässt sich nur sperren, wenn kein aktiver Kunde oder Lieferant darauf verweist, und nur löschen, wenn gar keiner darauf verweist (`sammelkonto_verwendet`, 409).
+- **Sammelaktion:** `POST …/konten/sammelaktion` und `konten_sammelaktion` nehmen `aktion` (`sperren`, `aktivieren`, `loeschen`, `aendern`) und die Auswahl entgegen: entweder `nummern` (höchstens 500) oder `von` und `bis`. Bei `aendern` kommen `mwst` und/oder `kostenstellePflicht` dazu. Jedes Konto wird einzeln nach den Regeln oben geprüft: Was geht, wird ausgeführt (`erledigt`); jedes andere bleibt unverändert und steht mit Fehlercode und Meldung unter `uebersprungen`. Ein Konto, das schon im gewünschten Zustand ist, steht dort mit `unveraendert`. Mit `nurPruefen: true` wird nichts gespeichert; die Antwort zeigt, was geschehen würde (so entsteht die Rückfrage vor dem Löschen in der Oberfläche). Der Aufruf selbst antwortet mit 200, auch wenn alle Konten übersprungen wurden.
+- **Kontobereich von/bis:** Kontonummern werden als Ziffernfolgen von links verglichen, nicht als Zahlen. `von: "1000", bis: "1199"` umfasst darum auch 10001 und 11999; `bis: "65"` umfasst alle Konten, die mit 65 beginnen.
 - **MWST je Konto:** `ja`: jede Buchungszeile auf dem Konto braucht einen MWST-Code (`mwst_code_fehlt`, 422). `nein`: ein MWST-Code auf dem Konto wird abgelehnt (`mwst_code_nicht_erlaubt`, 422); das Konto hat dann auch keinen vorgeschlagenen MWST-Code. `optional`: beides geht. Die Regel gilt nur für Unternehmen mit MWST, ab der Änderung, und nicht für Stornos. Das frühere Feld `mwstPflicht` gibt es nicht mehr: bisher Pflicht wurde `ja`, alles andere `optional`.
-- **Löschen:** Nur ein Konto, das nie bebucht wurde, nicht gesperrt und kein Systemkonto ist. Das Änderungsprotokoll hält auch das Löschen fest.
+- **Löschen:** Nur ein Konto, das nie bebucht wurde, nicht gesperrt, kein MWST-Konto und kein Standard-Sammelkonto ist und auf das kein Kunde oder Lieferant verweist. Das Änderungsprotokoll hält auch das Löschen fest.

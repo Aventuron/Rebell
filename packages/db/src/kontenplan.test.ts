@@ -244,22 +244,24 @@ describe("AK5/AK6: gesperrtes Konto", () => {
 });
 
 describe("AK7/AK8: Systemkonten und Löschen", () => {
-  it("AK7: Sammelkonten und Konten hinter aktiven MWST-Codes lassen sich weder sperren noch löschen", async () => {
+  it("AK7: Konten hinter aktiven MWST-Codes und (seit Sprint 9) Standard-Sammelkonten lassen sich weder sperren noch löschen", async () => {
     const l = await liste();
     const sammel = Object.values(l).filter((x) => x.sammelkonto);
     expect(sammel.map((x) => x.sammelkonto).sort()).toEqual(["debitoren", "kreditoren"]);
     const system = Object.values(l).filter((x) => x.systemkonto).map((x) => x.nummer);
-    expect(system).toEqual(expect.arrayContaining([...sammel.map((x) => x.nummer), "1170", "1171", "2200"]));
+    expect(system).toEqual(expect.arrayContaining(["1170", "1171", "2200"]));
     expect(l["1020"]!.systemkonto).toBe(false);
-    for (const nummer of [...sammel.map((x) => x.nummer), "1170", "2200"]) {
-      expect(await fehlerCode(als((trx, kx) => kontoAendern(trx, kx, u1, nummer, { gesperrt: true })))).toBe("konto_systemkonto");
-      expect(await fehlerCode(als((trx, kx) => kontoLoeschen(trx, kx, u1, nummer)))).toBe("konto_systemkonto");
-      expect(await fehlerCode(als((trx) => sql`update rebell.konto set gesperrt = true where nummer = ${nummer} and unternehmen_id = ${u1}`.execute(trx)))).toBe("konto_systemkonto");
-      expect(await fehlerCode(als((trx) => sql`delete from rebell.konto where nummer = ${nummer} and unternehmen_id = ${u1}`.execute(trx)))).toBe("konto_systemkonto");
+    // Sprint 9: Sammelkonten sind kein Systemkonto mehr; die beiden aus dem Kontenrahmen sind der Standard ihrer Art
+    expect(sammel.every((x) => x.sammelkonto_standard && !x.systemkonto)).toBe(true);
+    for (const [nummer, code] of [...sammel.map((x) => [x.nummer, "sammelkonto_standard"]), ["1170", "konto_systemkonto"], ["2200", "konto_systemkonto"]] as [string, string][]) {
+      expect(await fehlerCode(als((trx, kx) => kontoAendern(trx, kx, u1, nummer, { gesperrt: true })))).toBe(code);
+      expect(await fehlerCode(als((trx, kx) => kontoLoeschen(trx, kx, u1, nummer)))).toBe(code);
+      expect(await fehlerCode(als((trx) => sql`update rebell.konto set gesperrt = true where nummer = ${nummer} and unternehmen_id = ${u1}`.execute(trx)))).toBe(code);
+      expect(await fehlerCode(als((trx) => sql`delete from rebell.konto where nummer = ${nummer} and unternehmen_id = ${u1}`.execute(trx)))).toBe(code);
     }
-    // die Bezeichnung eines Systemkontos bleibt änderbar; das Kennzeichen Sammelkonto nicht
+    // die Bezeichnung eines Systemkontos bleibt änderbar; das Kennzeichen Sammelkonto an einem bebuchten Konto nicht
     expect((await als((trx, kx) => kontoAendern(trx, kx, u1, "2200", { bezeichnung: "Geschuldete MWST" }))).bezeichnung).toMatchObject({ de: "Geschuldete MWST" });
-    expect(await fehlerCode(als((trx) => sql`update rebell.konto set sammelkonto = 'debitoren' where id = ${konto["1020"]}`.execute(trx)))).toBe("stammdaten_unveraenderbar");
+    expect(await fehlerCode(als((trx) => sql`update rebell.konto set sammelkonto = 'debitoren' where id = ${konto["1020"]}`.execute(trx)))).toBe("konto_bebucht");
   });
 
   it("Konto hinter einem gesperrten MWST-Code: sperrbar, aber nicht löschbar", async () => {

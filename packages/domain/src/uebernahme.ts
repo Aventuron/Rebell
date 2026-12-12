@@ -149,6 +149,8 @@ export interface ZielKonto {
   art: KontoArt;
   gruppe: string | null;
   sammelkonto: "debitoren" | "kreditoren" | null;
+  /** true: Standard-Sammelkonto seiner Art im Unternehmen (Sprint 9) */
+  sammelkontoStandard?: boolean;
   /** true: gibt es im Unternehmen schon; false: nur in der Vorlage */
   vorhanden: boolean;
 }
@@ -190,7 +192,9 @@ function gruppeFuer(q: QuellKonto, ziele: ZielKonto[]): string | null {
  */
 export function zuordnungVorschlagen(quelle: QuellKonto[], ziele: ZielKonto[], entscheide: Record<string, Entscheid> = {}): Zuordnung[] {
   const nachNummer = new Map(ziele.map((z) => [z.nummer, z]));
-  const sammel = (s: "debitoren" | "kreditoren") => ziele.find((z) => z.sammelkonto === s && z.vorhanden) ?? ziele.find((z) => z.sammelkonto === s);
+  // Einzelkonten gehen auf das Standard-Sammelkonto der Art; ohne Standard auf ein vorhandenes, sonst auf jenes der Vorlage
+  const sammel = (s: "debitoren" | "kreditoren") =>
+    ziele.find((z) => z.sammelkonto === s && z.vorhanden && z.sammelkontoStandard) ?? ziele.find((z) => z.sammelkonto === s && z.vorhanden) ?? ziele.find((z) => z.sammelkonto === s);
   return quelle.map((q): Zuordnung => {
     const art = ART[q.klasse];
     const e = entscheide[q.nummer];

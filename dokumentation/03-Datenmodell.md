@@ -1,6 +1,6 @@
 # Datenmodell
 
-Stand 12.12.2026 · Beschreibt die gebauten Tabellen und Regeln auf `main` (Migrationen `packages/db/migrations/0001` bis `0012`). Wird mit jedem Sprint nachgeführt, der am Datenmodell etwas ändert.
+Stand 12.12.2026 · Beschreibt die gebauten Tabellen und Regeln auf `main` (Migrationen `packages/db/migrations/0001` bis `0017`). Wird mit jedem Sprint nachgeführt, der am Datenmodell etwas ändert.
 
 Alle Tabellen liegen im Schema `rebell`. Die Tabellen der Anmeldung (Better Auth) liegen im Schema `auth` und sind hier nicht einzeln aufgeführt.
 
@@ -38,14 +38,14 @@ Alle Tabellen liegen im Schema `rebell`. Die Tabellen der Anmeldung (Better Auth
 
 | Tabelle | Wichtige Angaben | Regeln |
 | --- | --- | --- |
-| `konto` | Nummer (3 bis 6 Ziffern), Bezeichnung (mehrsprachig, Deutsch Pflicht), Art (Aktiv, Passiv, Aufwand, Ertrag), Gruppe im KMU-Kontenrahmen, Währung, Standard-MWST-Code, Sammelkonto (Debitoren, Kreditoren), Kostenstelle Pflicht, MWST (ja, nein, optional), gesperrt | Kontenplan beim Anlegen vollständig oder schlank, danach anpassbar (eigene Konten anlegen, ändern, sperren, löschen; nur Inhaber). Bebucht ist ein Konto, sobald eine Buchungszeile es nennt, auch im Entwurf oder storniert: Nummer und Art bleiben fest, Löschen ist gesperrt. Gesperrt: keine Änderung ausser Aktivieren, kein Löschen, keine neue Buchungszeile. Sammelkonten und Konten hinter aktiven MWST-Codes weder sperr- noch löschbar. MWST ja: MWST-Code beim Buchen Pflicht; nein: MWST-Code abgelehnt (nur bei Unternehmen mit MWST). Alles in der Datenbank erzwungen (Migration 0015) |
+| `konto` | Nummer (3 bis 6 Ziffern), Bezeichnung (mehrsprachig, Deutsch Pflicht), Art (Aktiv, Passiv, Aufwand, Ertrag), Gruppe im KMU-Kontenrahmen, Währung, Standard-MWST-Code, Sammelkonto (Debitoren, Kreditoren), Standard-Sammelkonto, Kostenstelle Pflicht, MWST (ja, nein, optional), gesperrt | Kontenplan beim Anlegen vollständig oder schlank, danach anpassbar (eigene Konten anlegen, ändern, sperren, löschen; nur Inhaber). Bebucht ist ein Konto, sobald eine Buchungszeile es nennt, auch im Entwurf oder storniert: Nummer und Art bleiben fest, Löschen ist gesperrt. Gesperrt: keine Änderung ausser Aktivieren, kein Löschen, keine neue Buchungszeile. Konten hinter aktiven MWST-Codes weder sperr- noch löschbar. Sammelkonto: mehrere je Art möglich (Debitoren nur an Aktiv-, Kreditoren nur an Passivkonten), Kennzeichen nur am unbebuchten Konto änderbar; je Art höchstens ein Standard, das erste Sammelkonto einer Art wird es von selbst, ein neuer Standard löst den alten ab; der Standard ist weder sperr- noch löschbar; ein Sammelkonto mit aktiven Kunden oder Lieferanten ist nicht sperrbar, eines mit irgendeinem Verweis nicht löschbar (Migration 0017). MWST ja: MWST-Code beim Buchen Pflicht; nein: MWST-Code abgelehnt (nur bei Unternehmen mit MWST). Alles in der Datenbank erzwungen (Migrationen 0015 und 0017) |
 | `mwst_code` | Kürzel, Bezeichnung, Art (Umsatzsteuer, Vorsteuer Material/Dienstleistung, Vorsteuer Investitionen, Bezugsteuer, Privatanteil, Eigenverbrauch, steuerbefreit, ausgenommen, Saldosteuer), Satzart, Ziffer im ESTV-Formular, Steuerkonto, inklusive ja/nein, gesperrt | Der Satz kommt aus `mwst_satz` nach Datum |
 | `mwst_satz` | Satzart (normal, reduziert, Beherbergung), Prozent, gültig ab, Quelle | Unveränderbar; gilt für alle Mandanten |
 | `kostenstelle` | Nummer, Bezeichnung, aktiv | Pro Unternehmen; nur deaktivierbar |
 | `zahlungsbedingung` | Kürzel, Bezeichnung, Tage netto, bis zwei Skontostufen (Tage, Prozent), Vorauszahlung, aktiv | Skonto Stufe 2 später und mit kleinerem Satz; nur deaktivierbar |
 | `zahlungsbedingung_rate` | Zahlungsbedingung, Nummer (1 bis 12), Prozent, Tage | Raten zusammen 100 % |
 | `geschaeftspartner` | Name, Zusatz, Adresse, Land, UID, MWST-Nummer, Sprache | Bei zentraler Führung gilt der Partner für alle Unternehmen des Mandanten, bei dezentraler für ein Unternehmen; UID wird mit Prüfziffer geprüft |
-| `geschaeftspartner_rolle` | Partner, Unternehmen, Kunde und/oder Lieferant, Zahlungsbedingung als Kunde und als Lieferant, Mahnsperre, aktiv | Immer pro Unternehmen |
+| `geschaeftspartner_rolle` | Partner, Unternehmen, Kunde und/oder Lieferant, Zahlungsbedingung als Kunde und als Lieferant, Sammelkonto als Kunde und als Lieferant, Mahnsperre, aktiv | Immer pro Unternehmen. Jeder Kunde hat ein Sammelkonto Debitoren, jeder Lieferant ein Sammelkonto Kreditoren desselben Unternehmens; ohne Angabe gilt der Standard der Art. Ein gesperrtes Sammelkonto lässt sich nicht neu zuordnen. Hat das Unternehmen noch kein Sammelkonto der Art, bleibt das Feld leer und wird nachgetragen, sobald das erste entsteht (Migration 0017) |
 | `bankverbindung` | Partner, IBAN, gültig ab | IBAN wird mit Prüfziffer geprüft; nie überschrieben; neue IBAN nur durch Menschen, nicht durch Agenten oder API-Schlüssel |
 
 ## Perioden

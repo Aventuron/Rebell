@@ -36,3 +36,11 @@ export function ibanNormalisieren(eingabe: string): string {
   if (rest !== 1) throw new FachFehler("iban_ungueltig", `${eingabe}: Prüfziffer`);
   return s;
 }
+
+/**
+ * Kontobereich «von bis» (Sprint 9): Kontonummern werden als Ziffernfolgen von links verglichen, nicht als Zahlen.
+ * So liegt 10001 im Bereich 1000 bis 1199, und «bis 1199» schliesst auch 11990 ein. Beide Grenzen gehören dazu.
+ */
+export function imKontobereich(nummer: string, von: string, bis: string): boolean {
+  return nummer >= von && nummer.slice(0, bis.length) <= bis;
+}

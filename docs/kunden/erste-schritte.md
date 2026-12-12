@@ -90,13 +90,16 @@ Einen Entwurf freigeben (buchen) kannst du heute über die API (`POST …/buchun
 Beim Anlegen eines Unternehmens wählst du zwischen dem vollständigen KMU-Kontenrahmen und einer schlanken Auswahl. Danach passt du den Kontenplan selbst an: im Menu links unter «Einstellungen › Kontenplan». Den Bereich sieht nur der Inhaber des Unternehmens.
 
 - **Tabelle:** Alle Konten mit Nummer, Bezeichnung, Art, Gruppe, MWST, Pflicht-Kostenstelle und Status. Du suchst nach Nummer, Bezeichnung oder Gruppe und filterst nach «Aktiv» oder «Gesperrt».
+- **Auswählen:** Vor jeder Zeile steht ein Kästchen. Du hakst einzelne Konten an, mit dem Kästchen im Tabellenkopf alle angezeigten, oder du gibst bei «Konto von» und «bis» einen Bereich an und klickst auf «Bereich auswählen». Die Schaltflächen «Ändern», «Sperren», «Aktivieren» und «Löschen» wirken auf alle angehakten Konten. Was bei einem Konto nicht geht, überspringt Rebell und nennt dir den Grund.
 - **Konto anlegen:** Nummer (3 bis 6 Ziffern), Bezeichnung, Art und Gruppe. Die Gruppe bestimmt, wo das Konto in Bilanz und Erfolgsrechnung steht.
 - **Aus KMU-Kontenrahmen ergänzen:** Zeigt die Konten des vollständigen Kontenrahmens, die dir noch fehlen. Du hakst an, was du brauchst.
-- **Bearbeiten:** Solange ein Konto nicht bebucht ist, kannst du alles ändern. Sobald eine Buchung das Konto nennt (auch ein Entwurf), bleiben Nummer und Art fest. Bezeichnung, Gruppe, MWST, MWST-Code und Pflicht-Kostenstelle kannst du weiterhin ändern.
-- **Sperren und Aktivieren:** Ein gesperrtes Konto lässt sich nicht mehr bebuchen und nicht ändern, bis du es wieder aktivierst. In den Berichten bleibt es sichtbar. Die Sammelkonten Debitoren und Kreditoren und die MWST-Konten lassen sich nicht sperren.
-- **Löschen:** Nur Konten, die nie bebucht wurden. Alle anderen sperrst du.
+- **Bearbeiten:** Ein Klick auf die Zeile öffnet das Konto. Solange ein Konto nicht bebucht ist, kannst du alles ändern. Sobald eine Buchung das Konto nennt (auch ein Entwurf), bleiben Nummer und Art fest. Bezeichnung, Gruppe, MWST, MWST-Code und Pflicht-Kostenstelle kannst du weiterhin ändern.
+- **Sperren und Aktivieren:** Ein gesperrtes Konto lässt sich nicht mehr bebuchen und nicht ändern, bis du es wieder aktivierst. In den Berichten bleibt es sichtbar. MWST-Konten und das Standard-Sammelkonto lassen sich nicht sperren, ein Sammelkonto mit aktiven Kunden oder Lieferanten auch nicht.
+- **Löschen:** Nur Konten, die nie bebucht wurden. Alle anderen sperrst du. Vor dem Löschen zeigt dir Rebell, welche der angehakten Konten gelöscht und welche übersprungen werden.
+- **Mehrere Konten ändern:** Hake die Konten an oder wähle einen Bereich und klicke auf «Ändern». Du setzt MWST und Pflicht-Kostenstelle für alle angehakten Konten auf einmal; ein Feld auf «Nicht ändern» bleibt je Konto, wie es ist.
+- **Sammelkonten:** Beim Bearbeiten machst du ein Aktivkonto zum Sammelkonto Debitoren oder ein Passivkonto zum Sammelkonto Kreditoren, solange es nicht bebucht ist. Du kannst mehrere je Art führen, zum Beispiel für Forderungen im Inland und im Ausland. Eines je Art ist der Standard: Neue Kunden und Lieferanten erhalten es, wenn nichts anderes angegeben ist. Mit dem Kästchen «Standard für Debitoren» oder «Standard für Kreditoren» machst du ein anderes Sammelkonto zum Standard; das bisherige gibt ihn damit ab.
 
-Dasselbe geht mit Claude: «Konto anlegen», «Konto ändern, sperren oder aktivieren», «Konto löschen».
+Dasselbe geht mit Claude: «Konto anlegen», «Konto ändern, sperren oder aktivieren», «Konto löschen», und für mehrere Konten auf einmal zum Beispiel «Sperre die Konten 6800 bis 6899» oder «Setze MWST bei allen Konten von 4000 bis 4999 auf Ja». Beim Anlegen eines Kunden oder Lieferanten kannst du Claude ein anderes Sammelkonto als den Standard nennen.
 
 ## 5. API für Entwickler
 

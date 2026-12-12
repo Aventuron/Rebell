@@ -121,6 +121,7 @@ export interface Konto {
   waehrung: Standard<string>;
   mwst_code_id: string | null;
   sammelkonto: "debitoren" | "kreditoren" | null;
+  sammelkonto_standard: Standard<boolean>;
   kostenstelle_pflicht: Standard<boolean>;
   mwst: Standard<"ja" | "nein" | "optional">;
   gesperrt: Standard<boolean>;
@@ -251,6 +252,8 @@ export interface GeschaeftspartnerRolle {
   zahlungsbedingung_kunde_id: Standard<string | null>;
   zahlungsbedingung_lieferant_id: Standard<string | null>;
   mahnsperre: Standard<boolean>;
+  sammelkonto_kunde_id: Standard<string | null>;
+  sammelkonto_lieferant_id: Standard<string | null>;
   erstellt_am: Zeitpunkt;
 }
 export interface Zahlungsbedingung {

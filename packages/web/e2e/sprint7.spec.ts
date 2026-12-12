@@ -2,7 +2,9 @@
  * Sprint 7 «Kontenplan» im Browser, gegen die echte API.
  * Baut auf f11.spec.ts und sprint5.spec.ts auf (läuft danach, gleiche Testdatenbank): Anna Neukundin ist Inhaberin der
  * Neukundin Treuhand, schlanker KMU-Kontenplan. Geprüft wird die Seite Einstellungen › Kontenplan: Tabelle, anlegen,
- * bearbeiten, sperren, aktivieren, löschen, ergänzen und was bei bebuchten, gesperrten und Systemkonten nicht geht.
+ * bearbeiten, sperren, aktivieren, löschen, ergänzen und was bei bebuchten und gesperrten Konten nicht geht.
+ * Seit Sprint 9 öffnet ein Klick auf die Zeile das Konto; gesperrt, aktiviert und gelöscht wird über die Auswahl
+ * (Checkbox je Zeile) und die Sammelaktionen. Die Sammelaktionen selbst prüft sprint9.spec.ts.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { FARBSCHEMA } from "../playwright.config.js";
@@ -33,6 +35,8 @@ const bild = async (name: string, ganz = false) => {
 
 const zeile = (nummer: string) => seite.locator("table.kontenplan tbody tr").filter({ has: seite.locator("td.nummer", { hasText: new RegExp(`^${nummer}$`) }) });
 const dialog = () => seite.getByRole("dialog");
+const waehlen = (nummer: string) => seite.getByRole("checkbox", { name: `Konto ${nummer} auswählen` }).check();
+const aktion = (name: string) => seite.locator(".aktionen.oben").getByRole("button", { name, exact: true });
 
 test("AK1: Menu Einstellungen: Unternehmen, Kontenplan, Datenübernahme; mit Stern für die Favoriten", async () => {
   const nav = seite.getByRole("navigation", { name: "Unternehmens-Menu" });
@@ -45,15 +49,14 @@ test("AK1: Menu Einstellungen: Unternehmen, Kontenplan, Datenübernahme; mit Ste
 });
 
 test("AK1: die Tabelle zeigt alle Konten mit Art, Gruppe, MWST, Kennzeichen und Status", async () => {
-  await expect(seite.locator("table.kontenplan thead th")).toHaveText(["Nummer", "Bezeichnung", "Art", "Gruppe", "MWST", "Kostenstelle", "Kennzeichen", "Status", "Aktionen"]);
+  await expect(seite.locator("table.kontenplan thead th")).toHaveText(["", "Nummer", "Bezeichnung", "Art", "Gruppe", "MWST", "Kostenstelle", "Kennzeichen", "Status"]);
   await expect(zeile("1020")).toContainText("Aktiv");
   await expect(zeile("1020")).toContainText("100 Flüssige Mittel");
   await expect(zeile("1020")).toContainText("Optional");
   await expect(zeile("1100")).toContainText("Sammelkonto Debitoren");
   await expect(zeile("2000")).toContainText("Sammelkonto Kreditoren");
-  // Sammelkonten: weder sperren noch löschen
-  await expect(zeile("1100").getByRole("button", { name: "Konto 1100 sperren" })).toBeDisabled();
-  await expect(zeile("1100").getByRole("button", { name: "Konto 1100 löschen" })).toBeDisabled();
+  // keine Knöpfe je Zeile mehr, nur die Nummer als Zugang zum Bearbeiten
+  await expect(zeile("1100").getByRole("button")).toHaveText(["1100"]);
   // Suche und Filter
   await seite.getByLabel("Suche").fill("bank");
   await expect(zeile("1020")).toBeVisible();
@@ -118,8 +121,8 @@ test("AK4/AK8: bebuchtes Konto (schon ein Entwurf genügt): Nummer und Art fest,
   expect(r).toBe(201);
   await seite.reload();
   await expect(zeile("6589")).toContainText("bebucht");
-  await expect(zeile("6589").getByRole("button", { name: "Konto 6589 löschen" })).toBeDisabled();
-  await zeile("6589").getByRole("button", { name: "Konto 6589 bearbeiten" }).click();
+  // ein Klick irgendwo auf die Zeile öffnet das Konto
+  await zeile("6589").locator("td").nth(2).click();
   await expect(dialog().getByLabel("Nummer")).toBeDisabled();
   await expect(dialog().getByLabel("Art")).toBeDisabled();
   await dialog().getByLabel("Bezeichnung").fill("Hosting");
@@ -135,12 +138,16 @@ test("AK4/AK8: bebuchtes Konto (schon ein Entwurf genügt): Nummer und Art fest,
 });
 
 test("AK5/AK6: sperren und aktivieren; gesperrt ist nichts änderbar, und das Konto wird beim Erfassen nicht mehr vorgeschlagen", async () => {
-  await zeile("6589").getByRole("button", { name: "Konto 6589 sperren" }).click();
-  await expect(seite.getByRole("status")).toHaveText("Konto 6589 ist gesperrt.");
+  await waehlen("6589");
+  await aktion("Sperren").click();
+  await expect(seite.getByRole("status")).toHaveText("1 Konto gesperrt: 6589.");
   await expect(zeile("6589")).toContainText("Gesperrt");
-  await expect(zeile("6589").getByRole("button", { name: "Konto 6589 bearbeiten" })).toBeDisabled();
-  await expect(zeile("6589").getByRole("button", { name: "Konto 6589 löschen" })).toBeDisabled();
-  await expect(zeile("6589").getByRole("button", { name: "Konto 6589 aktivieren" })).toBeEnabled();
+  // gesperrt: das Konto lässt sich nur ansehen
+  await zeile("6589").getByRole("button", { name: "Konto 6589 ansehen" }).click();
+  await expect(dialog().getByRole("heading")).toHaveText("Konto 6589 (gesperrt)");
+  await expect(dialog().getByLabel("Bezeichnung")).toBeDisabled();
+  await expect(dialog().getByRole("button", { name: "Speichern" })).toHaveCount(0);
+  await dialog().getByRole("button", { name: "Schliessen" }).click();
   await seite.getByLabel("Status").selectOption("gesperrt");
   await expect(seite.locator("table.kontenplan tbody tr")).toHaveCount(1);
   await bild("4-gesperrt");
@@ -166,9 +173,10 @@ test("AK5/AK6: sperren und aktivieren; gesperrt ist nichts änderbar, und das Ko
   await expect(seite.locator("datalist#konten option[value='6589']")).toHaveCount(0);
   await seite.goBack();
   await expect(seite.getByRole("heading", { level: 1, name: "Kontenplan" })).toBeVisible();
-  await zeile("6589").getByRole("button", { name: "Konto 6589 aktivieren" }).click();
-  await expect(seite.getByRole("status")).toHaveText("Konto 6589 ist wieder aktiv.");
-  await expect(zeile("6589").getByRole("button", { name: "Konto 6589 bearbeiten" })).toBeEnabled();
+  await waehlen("6589");
+  await aktion("Aktivieren").click();
+  await expect(seite.getByRole("status")).toHaveText("1 Konto aktiviert: 6589.");
+  await expect(zeile("6589").getByRole("button", { name: "Konto 6589 bearbeiten" })).toBeVisible();
 });
 
 test("AK8: ein unbebuchtes Konto löschen, mit Rückfrage", async () => {
@@ -178,10 +186,12 @@ test("AK8: ein unbebuchtes Konto löschen, mit Rückfrage", async () => {
   await dialog().getByLabel("Gruppe").selectOption("65 Verwaltungs- und Informatikaufwand");
   await dialog().getByRole("button", { name: "Anlegen" }).click();
   await expect(zeile("6595")).toBeVisible();
-  await zeile("6595").getByRole("button", { name: "Konto 6595 löschen" }).click();
-  await expect(seite.getByRole("alertdialog")).toContainText("Konto 6595 Versehentlich angelegt löschen?");
-  await seite.getByRole("alertdialog").getByRole("button", { name: "Löschen" }).click();
-  await expect(seite.getByRole("status")).toHaveText("Konto 6595 ist gelöscht.");
+  await waehlen("6595");
+  await aktion("Löschen").click();
+  await expect(seite.getByRole("alertdialog").getByRole("heading")).toHaveText("1 Konto löschen?");
+  await expect(seite.getByRole("alertdialog").getByRole("list", { name: "Wird gelöscht" }).getByRole("listitem")).toHaveText(["6595 Versehentlich angelegt"]);
+  await seite.getByRole("alertdialog").getByRole("button", { name: "1 Konto löschen" }).click();
+  await expect(seite.getByRole("status")).toHaveText("1 Konto gelöscht: 6595.");
   await expect(zeile("6595")).toHaveCount(0);
 });
 
