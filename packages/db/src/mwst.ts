@@ -313,3 +313,57 @@ export async function steuerAufloesen(trx: Trx, unternehmenId: string, zeilen: r
   }
   return steuerzeilenRechnen(zeilen, codes);
 }
+
+export interface SteuerVorschau {
+  zeilen: {
+    zeile: number;
+    kontoId: string;
+    kontoNummer: string;
+    kontoBezeichnung: string;
+    seite: "S" | "H";
+    betrag: string;
+    mwstCode: string | null;
+    mwstBetrag: string | null;
+    mwstGerechnet: string | null;
+    erfassterBetrag: string | null;
+    mwstBezugZeile: number | null;
+    text: string | null;
+  }[];
+  summeSoll: string;
+  summeHaben: string;
+}
+
+/** «So wird gebucht»: rechnet die Steuer wie beim Erfassen, speichert aber nichts. */
+export async function steuerVorschau(
+  trx: Trx,
+  k: Kontext,
+  unternehmenId: string,
+  e: { datum: string; steuerdatum?: string; zeilen: SteuerEingabe[] },
+): Promise<SteuerVorschau> {
+  darfLesen(k, unternehmenId);
+  const zeilen = await steuerAufloesen(trx, unternehmenId, e.zeilen, e.steuerdatum ?? e.datum);
+  const kontoIds = [...new Set(zeilen.map((z) => z.kontoId))];
+  const konten = new Map(
+    (await trx.selectFrom("rebell.konto").select(["id", "nummer", "bezeichnung"]).where("unternehmen_id", "=", unternehmenId).where("id", "in", kontoIds).execute()).map((x) => [x.id, x]),
+  );
+  const codeIds = [...new Set(zeilen.map((z) => z.mwstCodeId).filter((x): x is string => !!x))];
+  const codes = new Map(
+    codeIds.length ? (await trx.selectFrom("rebell.mwst_code").select(["id", "kuerzel"]).where("unternehmen_id", "=", unternehmenId).where("id", "in", codeIds).execute()).map((x) => [x.id, x.kuerzel]) : [],
+  );
+  let soll = 0n;
+  let haben = 0n;
+  const rappen = (b: string) => BigInt(b.replace(".", ""));
+  const aus = zeilen.map((z, i) => {
+    const kt = konten.get(z.kontoId);
+    if (!kt) throw new FachFehler("konto_fremd");
+    if (z.seite === "S") soll += rappen(z.betrag);
+    else haben += rappen(z.betrag);
+    return {
+      zeile: i + 1, kontoId: z.kontoId, kontoNummer: kt.nummer, kontoBezeichnung: (kt.bezeichnung as Record<string, string>).de ?? "", seite: z.seite, betrag: z.betrag,
+      mwstCode: z.mwstCodeId ? (codes.get(z.mwstCodeId) ?? null) : null, mwstBetrag: z.mwstBetrag ?? null, mwstGerechnet: z.mwstGerechnet ?? null,
+      erfassterBetrag: z.mwstEingabe ?? null, mwstBezugZeile: z.mwstBezugZeile ?? null, text: z.text ?? null,
+    };
+  });
+  const alsBetrag = (r: bigint) => `${r / 100n}.${String(r % 100n).padStart(2, "0")}`;
+  return { zeilen: aus, summeSoll: alsBetrag(soll), summeHaben: alsBetrag(haben) };
+}

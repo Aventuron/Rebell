@@ -292,6 +292,136 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     },
   );
 
+  // ---------------- MWST-Codes (Sprint 11) ----------------
+  const mwstCode = z.string().regex(/^[A-Z0-9][A-Z0-9-]{0,9}$/);
+  const kontoOderLeer = z.string().regex(/^\d{3,6}$/).nullable().optional();
+  const mwstEingabe = {
+    bezeichnung: z.string().min(1).max(120).optional(),
+    umsatzsteuerKonto: kontoOderLeer.describe("Kontonummer, z. B. 2200. Typ umsatzsteuer und bezugsteuer: Pflicht; vorsteuer: nicht erlaubt; andere: genau eines der beiden Konten"),
+    vorsteuerKonto: kontoOderLeer.describe("Kontonummer, z. B. 1170. Typ vorsteuer: Pflicht; umsatzsteuer: nicht erlaubt; bezugsteuer: freiwillig"),
+    ziffer1: z.string().regex(/^\d{3}$/).nullable().optional().describe("Ziffer des MWST-Abrechnungsformulars, z. B. 200; bei Bezugsteuer die geschuldete Steuer (383)"),
+    ziffer2: z.string().regex(/^\d{3}$/).nullable().optional().describe("zweite Ziffer, z. B. 303; bei Bezugsteuer die Vorsteuer (405)"),
+    gueltigVon: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().describe("leer: ohne Anfang; massgebend ist das Steuerdatum der Buchung"),
+    gueltigBis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().describe("leer: ohne Ende"),
+    gesperrt: z.boolean().optional(),
+  };
+  const mwstSatz = z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).describe("fester Satz in Prozent, z. B. 8.1");
+  const mwstTyp = z.enum(["umsatzsteuer", "vorsteuer", "bezugsteuer", "andere"]);
+  const mwstBetragsart = z.enum(["inklusive", "exklusive", "steuerbetrag", "ohne"]).describe("inklusive: erfasster Betrag enthält die Steuer; exklusive: Steuer kommt dazu; steuerbetrag: ganzer Betrag ist Steuer; ohne: keine Steuerrechnung");
+
+  server.registerTool(
+    "mwst_codes_auflisten",
+    {
+      title: "MWST-Codes auflisten",
+      description:
+        "Die Steuercodes des Unternehmens (Stammdaten › Mehrwertsteuer): Code, Bezeichnung, fester Satz, Typ, Betragsart, Umsatzsteuerkonto, Vorsteuerkonto, Ziffer 1 und 2 des MWST-Abrechnungsformulars, " +
+        "Gültigkeit, gesperrt und verwendet. Die id eines Codes gehört beim Buchen ins Feld mwstCodeId.",
+      inputSchema: { unternehmenId: z.string().uuid().describe("ID des Unternehmens") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ unternehmenId }) => {
+      const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/mwst-codes`);
+      return r.ok ? text(r.daten) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "mwst_code_anlegen",
+    {
+      title: "MWST-Code anlegen",
+      description:
+        "Legt einen Steuercode mit festem Satz an. Nur der Inhaber darf das. Ändert sich ein Steuersatz, einen neuen Code anlegen und den alten mit gueltigBis begrenzen oder sperren. " +
+        "Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        code: mwstCode.describe("z. B. V81; Grossbuchstaben, Ziffern, Bindestrich, höchstens 10 Zeichen"),
+        ...mwstEingabe,
+        bezeichnung: z.string().min(1).max(120),
+        satz: mwstSatz,
+        typ: mwstTyp,
+        betragsart: mwstBetragsart,
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/mwst-codes`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "MWST-Code angelegt.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "mwst_code_aendern",
+    {
+      title: "MWST-Code ändern, sperren oder aktivieren",
+      description:
+        "Ändert einen Steuercode; nur die angegebenen Felder ändern sich. Nur der Inhaber darf das. " +
+        "Verwendeter Code (eine Buchungszeile nennt ihn, auch im Entwurf): Code, Satz, Typ und Betragsart bleiben fest; Bezeichnung, Konten, Ziffern, Gültigkeit und Sperre lassen sich ändern. " +
+        "Für mehrere Codes auf einmal: mwst_codes_sammelaktion. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        mwstCode: mwstCode.describe("heutiger Code, z. B. V81"),
+        code: mwstCode.optional().describe("neuer Code (nur solange der Code nicht verwendet ist)"),
+        satz: mwstSatz.optional(),
+        typ: mwstTyp.optional(),
+        betragsart: mwstBetragsart.optional(),
+        ...mwstEingabe,
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, mwstCode: bisher, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      if (!Object.keys(rest).length) return fehler({ code: "ungueltige_eingabe", title: "Mindestens ein Feld angeben" });
+      const r = await aufruf("PATCH", `/v1/unternehmen/${unternehmenId}/mwst-codes/${bisher}`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "MWST-Code geändert.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "mwst_code_loeschen",
+    {
+      title: "MWST-Code löschen",
+      description:
+        "Löscht einen Steuercode. Geht nur, wenn ihn keine Buchungszeile nennt (auch kein Entwurf) und er an keinem Konto als Vorschlag hinterlegt ist. Sonst den Code sperren. " +
+        "Nur der Inhaber darf das. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: { unternehmenId: z.string().uuid().describe("ID des Unternehmens"), mwstCode: mwstCode },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ unternehmenId, mwstCode: code }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("DELETE", `/v1/unternehmen/${unternehmenId}/mwst-codes/${code}`);
+      return r.ok ? text({ geloescht: code }, "MWST-Code gelöscht.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "mwst_codes_sammelaktion",
+    {
+      title: "Mehrere MWST-Codes sperren, aktivieren oder löschen",
+      description:
+        "Führt sperren, aktivieren oder loeschen für mehrere Steuercodes in einem Aufruf aus. Jeder Code wird einzeln geprüft: Erlaubtes wird ausgeführt (erledigt), " +
+        "der Rest bleibt unverändert und steht mit Grund unter uebersprungen (z. B. verwendet). Mit nurPruefen true wird nichts gespeichert. " +
+        "Nur der Inhaber darf das. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt; vor dem Löschen zuerst mit nurPruefen zeigen und bestätigen lassen.",
+      inputSchema: {
+        unternehmenId: z.string().uuid().describe("ID des Unternehmens"),
+        aktion: z.enum(["sperren", "aktivieren", "loeschen"]),
+        codes: z.array(mwstCode).min(1).max(200),
+        nurPruefen: z.boolean().optional().describe("true: nichts speichern, nur zeigen, was geschehen würde"),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/mwst-codes/sammelaktion`, rest, idempotenzSchluessel);
+      if (!r.ok) return fehler(r.daten);
+      const d = r.daten as { erledigt: unknown[]; uebersprungen: unknown[]; nurPruefen: boolean };
+      return text(r.daten, `${d.nurPruefen ? "Nur geprüft, nichts gespeichert. Möglich" : "Erledigt"}: ${d.erledigt.length}, übersprungen: ${d.uebersprungen.length}.`);
+    },
+  );
+
   server.registerTool(
     "buchungen_auflisten",
     {
@@ -333,7 +463,8 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       description:
         "Erfasst eine Buchung als ENTWURF; gebucht wird erst, wenn ein Mensch den Entwurf freigibt (oder der Zugang ausdrücklich direkt buchen darf und buchen=true gesetzt ist). " +
         "Jede Zeile hat Konto-ID, Seite S (Soll) oder H (Haben) und einen Betrag als Zeichenkette mit zwei Nachkommastellen, z. B. \"120.50\". " +
-        "Summe Soll muss Summe Haben ergeben. Gib einen eindeutigen idempotenzSchluessel mit; derselbe Schlüssel erzeugt nie eine zweite Buchung.",
+        "Mit MWST-Code ist der Betrag der Zeile je nach Betragsart des Codes inklusive oder exklusive Steuer (bei inklusive wird die Zeile netto gebucht und die Steuer auf das Steuerkonto). " +
+        "Summe Soll muss Summe Haben ergeben, die von Rebell ergänzten Steuerzeilen eingerechnet. Gib einen eindeutigen idempotenzSchluessel mit; derselbe Schlüssel erzeugt nie eine zweite Buchung.",
       inputSchema: {
         unternehmenId: z.string().uuid(),
         datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Buchungsdatum (bestimmt die Periode)"),
@@ -346,7 +477,8 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
               kontoId: z.string().uuid(),
               seite: z.enum(["S", "H"]),
               betrag: z.string().regex(/^\d{1,17}\.\d{2}$/),
-              mwstCodeId: z.string().uuid().optional().describe("MWST-Code; Pflicht bei Konten mit MWST «ja», nicht erlaubt bei «nein» (siehe konto_abfragen, Feld mwst)"),
+              mwstCodeId: z.string().uuid().optional().describe("id des MWST-Codes (siehe mwst_codes_auflisten); Pflicht bei Konten mit MWST «ja», nicht erlaubt bei «nein» (siehe konto_abfragen, Feld mwst). Rebell rechnet die Steuer aus Code und Satz und ergänzt die Steuerzeile selbst: keine eigene Zeile für die Steuer erfassen."),
+              mwstBetrag: z.string().regex(/^\d{1,17}\.\d{2}$/).optional().describe("nur wenn der Steuerbetrag vom gerechneten abweichen soll (z. B. Rappendifferenz zum Beleg)"),
               kostenstelleId: z.string().uuid().optional().describe("Kostenstelle; Pflicht bei Konten mit Kostenstelle «pflicht», abgelehnt bei «nicht_erlaubt» (siehe kostenstellen_auflisten)"),
               geschaeftspartnerId: z.string().uuid().optional().describe("Kunde oder Lieferant (siehe geschaeftspartner_suchen)"),
             }),

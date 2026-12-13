@@ -135,12 +135,46 @@ describe("F5 MCP-Server", () => {
     await c.close();
   });
 
+  it("Sprint 11: MWST-Codes über MCP: lesen für alle, pflegen nur für den Inhaber; Buchen mit Code rechnet die Steuer; fremder Zugang sieht nichts", async () => {
+    const c = await verbinden(ENTWURF);
+    const codes = JSON.parse(inhalt(await c.callTool({ name: "mwst_codes_auflisten", arguments: { unternehmenId: u1 } }))) as { id: string; code: string; satz: string; typ: string; umsatzsteuerKonto: string | null; vorsteuerKonto: string | null }[];
+    expect(codes).toHaveLength(25);
+    const v81 = codes.find((x) => x.code === "V81")!;
+    expect(v81).toMatchObject({ satz: "8.10", typ: "umsatzsteuer", umsatzsteuerKonto: "2200", vorsteuerKonto: null });
+    const versuche: [string, Record<string, unknown>][] = [
+      ["mwst_code_anlegen", { code: "T1", bezeichnung: "Test", satz: "1", typ: "umsatzsteuer", betragsart: "inklusive", umsatzsteuerKonto: "2200", idempotenzSchluessel: "mcp-s11-0001" }],
+      ["mwst_code_aendern", { mwstCode: "V38", gesperrt: true, idempotenzSchluessel: "mcp-s11-0002" }],
+      ["mwst_code_loeschen", { mwstCode: "V38" }],
+      ["mwst_codes_sammelaktion", { aktion: "sperren", codes: ["V38"], idempotenzSchluessel: "mcp-s11-0003" }],
+    ];
+    for (const [name, args] of versuche) {
+      const r = await c.callTool({ name, arguments: { unternehmenId: u1, ...args } });
+      expect(r.isError, name).toBe(true);
+      expect(inhalt(r)).toContain("keine_berechtigung");
+    }
+    expect(inhalt(await c.callTool({ name: "mwst_code_aendern", arguments: { unternehmenId: u1, mwstCode: "V38", idempotenzSchluessel: "mcp-s11-0004" } }))).toContain("ungueltige_eingabe");
+    const konten = JSON.parse(inhalt(await c.callTool({ name: "konto_abfragen", arguments: { unternehmenId: u1 } }))) as { id: string; nummer: string }[];
+    const k = (n: string) => konten.find((x) => x.nummer === n)!.id;
+    const b = await c.callTool({
+      name: "buchung_erfassen",
+      arguments: { unternehmenId: u1, datum: "2026-06-02", text: "Verkauf mit MWST", idempotenzSchluessel: "mcp-s11-0005", zeilen: [{ kontoId: k("1020"), seite: "S", betrag: "108.10" }, { kontoId: k("3200"), seite: "H", betrag: "108.10", mwstCodeId: v81.id }] },
+    });
+    expect(b.isError, inhalt(b)).toBeFalsy();
+    const buchung = JSON.parse(inhalt(b).split("\n\n").slice(1).join("\n\n")) as { zeilen: { kontoNummer: string; betrag: string; mwstCode: string | null; mwstBezugZeile: number | null }[] };
+    expect(buchung.zeilen.map((z) => `${z.kontoNummer} ${z.betrag}`)).toEqual(["1020 108.10", "3200 100.00", "2200 8.10"]);
+    expect(buchung.zeilen[2]).toMatchObject({ mwstCode: "V81", mwstBezugZeile: 2 });
+    const fremd = await c.callTool({ name: "mwst_codes_auflisten", arguments: { unternehmenId: u2 } });
+    expect(fremd.isError).toBe(true);
+    await c.close();
+  });
+
   it("bietet die Werkzeuge an", async () => {
     const c = await verbinden(ENTWURF);
     const { tools } = await c.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
       "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
-      "konten_sammelaktion", "konto_abfragen", "konto_aendern", "konto_anlegen", "konto_loeschen", "kostenstelle_anlegen", "kostenstellen_auflisten", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
+      "konten_sammelaktion", "konto_abfragen", "konto_aendern", "konto_anlegen", "konto_loeschen", "kostenstelle_anlegen", "kostenstellen_auflisten",
+      "mwst_code_aendern", "mwst_code_anlegen", "mwst_code_loeschen", "mwst_codes_auflisten", "mwst_codes_sammelaktion", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
       "zahlungsbedingung_anlegen", "zahlungsbedingungen_auflisten",
     ]);
     await c.close();

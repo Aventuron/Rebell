@@ -332,7 +332,7 @@ describe("F3 Buchen über die API", () => {
 describe("F2 über die API", () => {
   it("MWST-Codes und Sätze", async () => {
     const c = await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/mwst-codes`, headers: kopf(SCHLUESSEL_DIREKT) });
-    expect(c.json().map((x: { kuerzel: string }) => x.kuerzel)).toContain("UN");
+    expect(c.json().map((x: { code: string }) => x.code)).toContain("V81");
     const s = await app.inject({ method: "GET", url: `/v1/mwst-saetze`, headers: kopf(SCHLUESSEL_DIREKT) });
     expect(s.json()).toContainEqual(expect.objectContaining({ satzart: "normal", gueltig_ab: "2024-01-01", prozent: "8.10" }));
   });
@@ -711,8 +711,8 @@ describe("Sprint 7: Kontenplan über die API", () => {
     expect((await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { art: "ertrag", gruppe: "36 Übrige Erlöse aus Lieferungen und Leistungen" } })).json().code).toBe("konto_bebucht");
     expect((await app.inject({ method: "DELETE", url: `${basis()}/6589`, headers: inhaber() })).json().code).toBe("konto_bebucht");
 
-    const codes = (await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/mwst-codes`, headers: inhaber() })).json() as { id: string; kuerzel: string }[];
-    const vn = codes.find((c) => c.kuerzel === "VN")!.id;
+    const codes = (await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/mwst-codes`, headers: inhaber() })).json() as { id: string; code: string }[];
+    const vn = codes.find((c) => c.code === "MD81")!.id;
     const ja = await app.inject({ method: "PATCH", url: `${basis()}/6589`, headers: inhaber(neuerSchluessel()), payload: { mwst: "ja", mwstCodeId: vn, gruppe: "67 Sonstiger betrieblicher Aufwand", kostenstelle: "optional" } });
     expect(ja.json()).toMatchObject({ mwst: "ja", mwstCodeId: vn, gruppe: "67 Sonstiger betrieblicher Aufwand", bebucht: true });
     expect((await buchen()).json().code).toBe("mwst_code_fehlt");
@@ -908,5 +908,167 @@ describe("Sprint 9: Sammelkonten, Sammelaktion und Sammelkonto je Kunde und Lief
     }
     expect((await app.inject({ method: "POST", url: `${basis()}/sammelaktion`, payload: { aktion: "sperren", nummern: ["6500"] } })).statusCode).toBe(401);
     expect((await konten())["6500"]).toMatchObject({ gesperrt: false });
+  });
+});
+
+describe("Sprint 11: Mehrwertsteuer über die API", () => {
+  const inhaber = (idem?: string) => ({ "x-test-benutzer": inhaberId, ...(idem ? { "idempotency-key": idem } : {}) });
+  const basis = () => `/v1/unternehmen/${u1}/mwst-codes`;
+  type Code = { id: string; code: string; satz: string; typ: string; betragsart: string; umsatzsteuerKonto: string | null; vorsteuerKonto: string | null; ziffer1: string | null; ziffer2: string | null; gueltigVon: string | null; gueltigBis: string | null; gesperrt: boolean; verwendet: boolean };
+  const codes = async () => Object.fromEntries(((await app.inject({ method: "GET", url: basis(), headers: inhaber() })).json() as Code[]).map((c) => [c.code, c]));
+  const buchen = (zeilen: unknown[], extra: Record<string, unknown> = {}) =>
+    app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { datum: "2026-09-01", text: "Sprint 11", buchen: true, zeilen, ...extra } });
+
+  it("AK1: die Liste zeigt Retos Vorgabe mit Satz, Typ, zwei Konten, Ziffern und Gültigkeit", async () => {
+    const c = await codes();
+    expect(Object.keys(c)).toHaveLength(25);
+    expect(c["V81"]).toMatchObject({ satz: "8.10", typ: "umsatzsteuer", betragsart: "inklusive", umsatzsteuerKonto: "2200", vorsteuerKonto: null, ziffer1: "200", ziffer2: "303", gueltigVon: "2024-01-01", gueltigBis: null, gesperrt: false });
+    expect(c["MD81"]).toMatchObject({ typ: "vorsteuer", umsatzsteuerKonto: null, vorsteuerKonto: "1170", ziffer1: "400" });
+    expect(c["B81"]).toMatchObject({ typ: "bezugsteuer", betragsart: "exklusive", umsatzsteuerKonto: "2200", vorsteuerKonto: "1171", ziffer1: "383", ziffer2: "405" });
+  });
+
+  it("AK2/AK3: anlegen (201), vergebener Code (409), falsche Angaben (400); ändern; Idempotency-Key Pflicht", async () => {
+    const neu = { code: "V77", bezeichnung: "Umsatz 7.7% (alt)", satz: "7.7", typ: "umsatzsteuer", betragsart: "inklusive", umsatzsteuerKonto: "2200", ziffer1: "200", ziffer2: "302", gueltigBis: "2023-12-31" };
+    expect((await app.inject({ method: "POST", url: basis(), headers: inhaber(), payload: neu })).statusCode).toBe(400);
+    const r = await app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload: neu });
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({ code: "V77", satz: "7.70", ziffer2: "302", gueltigBis: "2023-12-31", verwendet: false, gesperrt: false });
+    const doppelt = await app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload: neu });
+    expect(doppelt.statusCode).toBe(409);
+    expect(doppelt.json().code).toBe("mwst_code_vergeben");
+    for (const falsch of [{ ...neu, code: "v78" }, { ...neu, code: "V78", satz: "8,1" }, { ...neu, code: "V78", typ: "anders" }, { ...neu, code: "V78", ziffer1: "20" }, { code: "V78", bezeichnung: "x" }]) {
+      expect((await app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload: falsch })).statusCode).toBe(400);
+    }
+    // Typ und Konten passen nicht zusammen
+    const konten = await app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload: { ...neu, code: "V78", vorsteuerKonto: "1170" } });
+    expect(konten.statusCode).toBe(400);
+    expect(konten.json().code).toBe("ungueltige_eingabe");
+    expect((await app.inject({ method: "POST", url: basis(), headers: inhaber(neuerSchluessel()), payload: { ...neu, code: "V78", umsatzsteuerKonto: "9999" } })).statusCode).toBe(404);
+    const um = await app.inject({ method: "PATCH", url: `${basis()}/V77`, headers: inhaber(neuerSchluessel()), payload: { code: "V77-A", satz: "7.70", bezeichnung: "Umsatz 7.7% bis 2023", gueltigVon: "2018-01-01" } });
+    expect(um.statusCode, um.body).toBe(200);
+    expect(um.json()).toMatchObject({ code: "V77-A", bezeichnung: "Umsatz 7.7% bis 2023", gueltigVon: "2018-01-01" });
+    expect((await app.inject({ method: "PATCH", url: `${basis()}/V77`, headers: inhaber(neuerSchluessel()), payload: { bezeichnung: "x" } })).statusCode).toBe(404);
+  });
+
+  it("AK7/AK8/AK10: Buchen rechnet die Steuer, ergänzt die Steuerzeile und meldet sie in REST und GraphQL; Steuerbetrag überschreibbar", async () => {
+    const c = await codes();
+    const r = await buchen([{ kontoId: konto["1020"], seite: "S", betrag: "1081.00" }, { kontoId: konto["3200"], seite: "H", betrag: "1081.00", mwstCodeId: c["V81"]!.id }]);
+    expect(r.statusCode, r.body).toBe(201);
+    const z = r.json().zeilen as { zeile: number; kontoNummer: string; seite: string; betrag: string; mwstCode: string | null; mwstBetrag: string | null; mwstGerechnet: string | null; erfassterBetrag: string | null; mwstBezugZeile: number | null }[];
+    expect(z).toHaveLength(3);
+    expect(z[1]).toMatchObject({ kontoNummer: "3200", seite: "H", betrag: "1000.00", mwstCode: "V81", mwstBetrag: "81.00", mwstGerechnet: "81.00", erfassterBetrag: "1081.00", mwstBezugZeile: null });
+    expect(z[2]).toMatchObject({ kontoNummer: "2200", seite: "H", betrag: "81.00", mwstCode: "V81", mwstBezugZeile: 2 });
+
+    // Bezugsteuer: geschuldete Steuer im Haben auf 2200, Vorsteuer im Soll auf 1171
+    const b = await buchen([{ kontoId: konto["6500"] ?? konto["6570"], seite: "S", betrag: "1000.00", mwstCodeId: c["B81"]!.id }, { kontoId: konto["1020"], seite: "H", betrag: "1000.00" }]);
+    expect(b.statusCode, b.body).toBe(201);
+    const bz = b.json().zeilen as typeof z;
+    expect(bz.map((x) => `${x.kontoNummer} ${x.seite} ${x.betrag}`)).toEqual(expect.arrayContaining(["2200 H 81.00", "1171 S 81.00"]));
+
+    // überschriebener Steuerbetrag: gebucht 81.05, gerechnet 81.00
+    const u = await buchen([{ kontoId: konto["1020"], seite: "S", betrag: "1081.00" }, { kontoId: konto["3200"], seite: "H", betrag: "1081.00", mwstCodeId: c["V81"]!.id, mwstBetrag: "81.05" }]);
+    expect(u.statusCode, u.body).toBe(201);
+    expect(u.json().zeilen[1]).toMatchObject({ betrag: "999.95", mwstBetrag: "81.05", mwstGerechnet: "81.00" });
+
+    const g = await app.inject({
+      method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_DIREKT),
+      payload: { query: `query($u: ID!, $b: ID!) { mwstCodes(unternehmenId: $u) { code satz typ umsatzsteuerKonto vorsteuerKonto ziffer1 ziffer2 verwendet } buchung(id: $b) { zeilen { kontoNummer mwstCode mwstBetrag mwstGerechnet erfassterBetrag mwstBezugZeile } } }`, variables: { u: u1, b: r.json().id } },
+    });
+    expect(g.json().errors).toBeUndefined();
+    expect(g.json().data.mwstCodes.find((x: { code: string }) => x.code === "V81")).toMatchObject({ satz: "8.10", typ: "umsatzsteuer", umsatzsteuerKonto: "2200", verwendet: true });
+    expect(g.json().data.buchung.zeilen[2]).toMatchObject({ kontoNummer: "2200", mwstCode: "V81", mwstBezugZeile: 2 });
+  });
+
+  it("AK8: Vorschau «So wird gebucht» rechnet wie das Buchen und speichert nichts", async () => {
+    const c = await codes();
+    const vorher = (await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT) })).json().eintraege.length;
+    const v = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u1}/buchungen/vorschau`, headers: kopf(SCHLUESSEL_DIREKT),
+      payload: { datum: "2026-09-01", zeilen: [{ kontoId: konto["3200"], seite: "H", betrag: "108.10", mwstCodeId: c["V81"]!.id }] },
+    });
+    expect(v.statusCode, v.body).toBe(200);
+    expect(v.json()).toMatchObject({ summeSoll: "0.00", summeHaben: "108.10" });
+    expect(v.json().zeilen.map((x: { kontoNummer: string; betrag: string }) => `${x.kontoNummer} ${x.betrag}`)).toEqual(["3200 100.00", "2200 8.10"]);
+    expect((await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT) })).json().eintraege.length).toBe(vorher);
+  });
+
+  it("AK4/AK5/AK6: verwendeter Code hat Code, Satz, Typ fest; sperren und Gültigkeit wirken beim Buchen; löschen nur unverwendet", async () => {
+    const c = await codes();
+    expect(c["V81"]!.verwendet).toBe(true);
+    for (const fest of [{ satz: "8.5" }, { code: "V82" }, { typ: "andere" }, { betragsart: "exklusive" }]) {
+      const r = await app.inject({ method: "PATCH", url: `${basis()}/V81`, headers: inhaber(neuerSchluessel()), payload: fest });
+      expect(r.statusCode, JSON.stringify(fest)).toBe(409);
+      expect(r.json().code).toBe("mwst_code_verwendet");
+    }
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/V81`, headers: inhaber() })).json().code).toBe("mwst_code_verwendet");
+    const zeilen = [{ kontoId: konto["1020"], seite: "S", betrag: "108.10" }, { kontoId: konto["3200"], seite: "H", betrag: "108.10", mwstCodeId: c["V81"]!.id }];
+    // Gültigkeit: massgebend ist das Steuerdatum
+    const bis = await app.inject({ method: "PATCH", url: `${basis()}/V81`, headers: inhaber(neuerSchluessel()), payload: { gueltigBis: "2026-08-31", bezeichnung: "Umsatz 8.1% (bis August)" } });
+    expect(bis.statusCode, bis.body).toBe(200);
+    const zuSpaet = await buchen(zeilen);
+    expect(zuSpaet.statusCode).toBe(422);
+    expect(zuSpaet.json().code).toBe("mwst_code_nicht_gueltig");
+    expect((await buchen(zeilen, { steuerdatum: "2026-08-31" })).statusCode).toBe(201);
+    await app.inject({ method: "PATCH", url: `${basis()}/V81`, headers: inhaber(neuerSchluessel()), payload: { gueltigBis: null } });
+    // Sperre
+    expect((await app.inject({ method: "PATCH", url: `${basis()}/V81`, headers: inhaber(neuerSchluessel()), payload: { gesperrt: true } })).json().gesperrt).toBe(true);
+    const gesperrt = await buchen(zeilen);
+    expect(gesperrt.statusCode).toBe(422);
+    expect(gesperrt.json().code).toBe("mwst_code_gesperrt");
+    await app.inject({ method: "PATCH", url: `${basis()}/V81`, headers: inhaber(neuerSchluessel()), payload: { gesperrt: false } });
+    expect((await buchen(zeilen)).statusCode).toBe(201);
+    // unverwendet: löschen geht, danach 404
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/V77-A`, headers: inhaber() })).statusCode).toBe(204);
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/V77-A`, headers: inhaber() })).statusCode).toBe(404);
+  });
+
+  it("AK2: Sammelaktion und «Aus Vorgabe ergänzen»", async () => {
+    const aktion = (payload: unknown) => app.inject({ method: "POST", url: `${basis()}/sammelaktion`, headers: inhaber(neuerSchluessel()), payload });
+    const pruefen = await aktion({ aktion: "loeschen", codes: ["V81", "V26", "XX"], nurPruefen: true });
+    expect(pruefen.statusCode, pruefen.body).toBe(200);
+    expect(pruefen.json().erledigt.map((x: { code: string }) => x.code)).toEqual(["V26"]);
+    expect(pruefen.json().uebersprungen.map((x: { code: string; fehler: string }) => `${x.code} ${x.fehler}`)).toEqual(["V81 mwst_code_verwendet", "XX nicht_gefunden"]);
+    expect((await codes())["V26"]).toBeDefined();
+    const echt = await aktion({ aktion: "loeschen", codes: ["V26"] });
+    expect(echt.json().erledigt).toHaveLength(1);
+    expect((await codes())["V26"]).toBeUndefined();
+    const sperren = await aktion({ aktion: "sperren", codes: ["V38", "V0"] });
+    expect(sperren.json().erledigt).toHaveLength(2);
+    expect((await aktion({ aktion: "sperren", codes: ["V38"] })).json().uebersprungen[0].fehler).toBe("unveraendert");
+    await aktion({ aktion: "aktivieren", codes: ["V38", "V0"] });
+    const erg = await app.inject({ method: "POST", url: `${basis()}/ergaenzen`, headers: inhaber() });
+    expect(erg.statusCode, erg.body).toBe(200);
+    expect(erg.json().angelegt).toEqual(["V26"]);
+    expect((await app.inject({ method: "POST", url: `${basis()}/ergaenzen`, headers: inhaber() })).json().angelegt).toEqual([]);
+  });
+
+  it("AK12: nur der Inhaber pflegt; ein Schlüssel (Buchhalter) liest; fremder Mandant sieht und ändert nichts", async () => {
+    const lesen = await app.inject({ method: "GET", url: basis(), headers: kopf(SCHLUESSEL_DIREKT) });
+    expect(lesen.statusCode).toBe(200);
+    const neu = { code: "T1", bezeichnung: "Test", satz: "1", typ: "umsatzsteuer", betragsart: "inklusive", umsatzsteuerKonto: "2200" };
+    for (const r of [
+      await app.inject({ method: "POST", url: basis(), headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: neu }),
+      await app.inject({ method: "PATCH", url: `${basis()}/V38`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { gesperrt: true } }),
+      await app.inject({ method: "DELETE", url: `${basis()}/V38`, headers: kopf(SCHLUESSEL_DIREKT) }),
+      await app.inject({ method: "POST", url: `${basis()}/sammelaktion`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { aktion: "sperren", codes: ["V38"] } }),
+      await app.inject({ method: "POST", url: `${basis()}/ergaenzen`, headers: kopf(SCHLUESSEL_DIREKT) }),
+    ]) {
+      expect(r.statusCode, r.body).toBe(403);
+    }
+    for (const r of [
+      await app.inject({ method: "GET", url: basis(), headers: kopf(SCHLUESSEL_FREMD) }),
+      await app.inject({ method: "PATCH", url: `${basis()}/V38`, headers: kopf(SCHLUESSEL_FREMD, neuerSchluessel()), payload: { gesperrt: true } }),
+      await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/buchungen/vorschau`, headers: kopf(SCHLUESSEL_FREMD), payload: { datum: "2026-09-01", zeilen: [{ kontoId: konto["1020"], seite: "S", betrag: "1.00" }] } }),
+    ]) {
+      expect([403, 404]).toContain(r.statusCode);
+    }
+    // ein Code des fremden Unternehmens lässt sich nicht buchen
+    const fremd = ((await app.inject({ method: "GET", url: `/v1/unternehmen/${fremdU}/mwst-codes`, headers: kopf(SCHLUESSEL_FREMD) })).json() as Code[])[0];
+    if (fremd) {
+      const r = await buchen([{ kontoId: konto["1020"], seite: "S", betrag: "10.00" }, { kontoId: konto["3200"], seite: "H", betrag: "10.00", mwstCodeId: fremd.id }]);
+      expect(r.statusCode).toBe(422);
+      expect(r.json().code).toBe("mwst_code_fremd");
+    }
+    expect((await codes())["V38"]!.gesperrt).toBe(false);
   });
 });
