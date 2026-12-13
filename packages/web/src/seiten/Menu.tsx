@@ -36,11 +36,39 @@ const platz = (u: string, seite: PlatzhalterSeite) => ({ id: seite as string, ti
 const bericht = (u: string, art: string, titel: string) => ({ id: art, titel, ziel: linkOptions({ to: "/u/$u/berichte/$art", params: { u, art } }) });
 
 /**
+ * Sprint 12: Was das Unternehmen nicht führt, zeigt das Menu nicht. «debitoren», «kreditoren» und «kostenstellen» sind
+ * die Schalter unter Einstellungen › Unternehmen; «mwst» gilt, wenn eine MWST-Methode gewählt ist (effektiv oder Saldo).
+ */
+export type Schalter = "debitoren" | "kreditoren" | "mwst" | "kostenstellen";
+interface Punkt {
+  id: string;
+  titel: string;
+  wenn?: Schalter;
+  ziel: { to: string; params: Record<string, string> };
+}
+interface Gruppe {
+  titel: string;
+  nurInhaber?: boolean;
+  wenn?: Schalter;
+  punkte: Punkt[];
+}
+
+/** Die Schalter eines Unternehmens, wie das Menu sie braucht */
+export function schalterVon(firma: { debitoren_aktiv?: boolean; kreditoren_aktiv?: boolean; kostenstellen_aktiv?: boolean; mwst_methode?: string } | undefined): Record<Schalter, boolean> {
+  return {
+    debitoren: firma?.debitoren_aktiv === true,
+    kreditoren: firma?.kreditoren_aktiv === true,
+    kostenstellen: firma?.kostenstellen_aktiv === true,
+    mwst: firma?.mwst_methode === "effektiv" || firma?.mwst_methode === "saldo",
+  };
+}
+
+/**
  * Aufbau des Unternehmens-Menus; «nurInhaber» zeigt die Gruppe nur Inhabern des Unternehmens.
  * Jeder Punkt hat einen festen Schlüssel «id» (klein, Ziffern, Bindestrich; nie ändern, er steht bei den Favoriten
  * der Benutzer). Ein neuer Punkt hier bekommt Stern und Favoriten-Eintrag von selbst.
  */
-function gruppen(u: string) {
+function gruppen(u: string): Gruppe[] {
   return [
     {
       titel: "Hauptbuch",
@@ -49,17 +77,17 @@ function gruppen(u: string) {
         { id: "buchung-erfassen", titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
       ],
     },
-    { titel: "Debitoren", nebenbuch: "debitoren" as const, punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
-    { titel: "Kreditoren", nebenbuch: "kreditoren" as const, punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
+    { titel: "Debitoren", wenn: "debitoren", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
+    { titel: "Kreditoren", wenn: "kreditoren", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
     { titel: "Bank & Kasse", punkte: [platz(u, "bank-belege-erfassen")] },
-    { titel: "Mehrwertsteuer", punkte: [platz(u, "mwst-abrechnung"), platz(u, "mwst-vergangene"), platz(u, "mwst-umsatzabstimmung")] },
+    { titel: "Mehrwertsteuer", wenn: "mwst", punkte: [platz(u, "mwst-abrechnung"), platz(u, "mwst-vergangene"), platz(u, "mwst-umsatzabstimmung")] },
     {
       titel: "Berichtswesen",
       punkte: [bericht(u, "bilanz", "Bilanz"), bericht(u, "erfolgsrechnung", "Erfolgsrechnung"), bericht(u, "saldenliste", "Saldenliste"), platz(u, "jahresrechnung")],
     },
     {
       titel: "Dokumentenarchiv",
-      punkte: [{ id: "hauptbuchbelege", titel: "Hauptbuchbelege", ziel: linkOptions({ to: "/u/$u/archiv", params: { u } }) }, platz(u, "debitorenbelege"), platz(u, "kreditorenbelege"), platz(u, "bankbelege")],
+      punkte: [{ id: "hauptbuchbelege", titel: "Hauptbuchbelege", ziel: linkOptions({ to: "/u/$u/archiv", params: { u } }) }, { ...platz(u, "debitorenbelege"), wenn: "debitoren" }, { ...platz(u, "kreditorenbelege"), wenn: "kreditoren" }, platz(u, "bankbelege")],
     },
     {
       titel: "Stammdaten",
@@ -67,7 +95,8 @@ function gruppen(u: string) {
       punkte: [
         { id: "einstellungen-kontenplan", titel: "Kontenplan", ziel: linkOptions({ to: "/u/$u/kontenplan", params: { u } }) },
         // Schlüssel aus Sprint 10 (damals Platzhalter) bleibt, damit gesetzte Favoriten gültig bleiben
-        { id: "stammdaten-mwst", titel: "Mehrwertsteuer", ziel: linkOptions({ to: "/u/$u/mehrwertsteuer", params: { u } }) },
+        { id: "stammdaten-mwst", titel: "Mehrwertsteuer", wenn: "mwst", ziel: linkOptions({ to: "/u/$u/mehrwertsteuer", params: { u } }) },
+        { id: "stammdaten-kostenstellen", titel: "Kostenstellen", wenn: "kostenstellen", ziel: linkOptions({ to: "/u/$u/kostenstellen", params: { u } }) },
       ],
     },
     {
@@ -92,8 +121,8 @@ export function UnternehmensMenu({ u, offen: menuOffen = false }: { u: string; o
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const firma = unternehmen.data?.find((x) => x.id === u);
   const inhaber = firma?.inhaber === true;
-  // Nebenbücher erscheinen nur, wenn das Unternehmen sie aktiviert hat (Einstellungen › Unternehmen)
-  const nebenbuch = { debitoren: firma?.debitoren_aktiv === true, kreditoren: firma?.kreditoren_aktiv === true };
+  // Debitoren, Kreditoren, Mehrwertsteuer und Kostenstellen erscheinen nur, wenn das Unternehmen sie führt
+  const an = schalterVon(firma);
   const pfad = useLocation({ select: (l) => l.pathname });
   const alle = gruppen(u);
   const aktiv = alle.find((g) => g.punkte.some((p) => adresse(p.ziel) === pfad))?.titel;
@@ -116,7 +145,10 @@ export function UnternehmensMenu({ u, offen: menuOffen = false }: { u: string; o
     mutationFn: (v: { id: string; an: boolean }) => api.favoritSetzen(v.id, v.an),
     onSuccess: (liste) => qc.setQueryData(["favoriten"], liste),
   });
-  const sichtbar = alle.filter((g) => (!g.nurInhaber || inhaber) && (!g.nebenbuch || nebenbuch[g.nebenbuch]));
+  const sichtbar = alle
+    .filter((g) => (!g.nurInhaber || inhaber) && (!g.wenn || an[g.wenn]))
+    .map((g) => ({ ...g, punkte: g.punkte.filter((p) => !p.wenn || an[p.wenn]) }))
+    .filter((g) => g.punkte.length > 0);
   const gewaehlt = new Set(favoriten.data ?? []);
   const punkte = sichtbar.flatMap((g) => g.punkte.map((p) => ({ ...p, gruppe: g.titel })));
   const mehrfach = new Set(punkte.filter((p) => punkte.some((q) => q !== p && q.titel === p.titel)).map((p) => p.titel));

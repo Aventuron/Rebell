@@ -77,3 +77,19 @@ export function differenz(a: string, b: string): string {
   const r = d < 0n ? -d : d;
   return `${r / 100n}.${String(r % 100n).padStart(2, "0")}`;
 }
+
+/**
+ * Kostenstellenbereich «von bis» (Sprint 12), gleich wie in der API: reine Zahlen werden als Zahlen verglichen
+ * (90 liegt vor 100), sonst alphabetisch ohne Rücksicht auf Gross- und Kleinschreibung. Beide Grenzen gehören dazu.
+ */
+export function imKostenstellenbereich(nummer: string, von: string, bis: string): boolean {
+  const zahl = (s: string) => /^\d+$/.test(s);
+  if (zahl(von) && zahl(bis)) return zahl(nummer) && Number(nummer) >= Number(von) && Number(nummer) <= Number(bis);
+  const [n, v, b] = [nummer.toUpperCase(), von.toUpperCase(), bis.toUpperCase()];
+  return n >= v && n <= b;
+}
+
+/** Gilt am Tag (JJJJ-MM-TT)? Leere Grenzen heissen unbefristet. */
+export function gueltigAm(x: { gueltigVon: string | null; gueltigBis: string | null }, tag: string): boolean {
+  return (!x.gueltigVon || x.gueltigVon <= tag) && (!x.gueltigBis || x.gueltigBis >= tag);
+}

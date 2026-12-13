@@ -202,7 +202,15 @@ export const Partner = {
 export const Kostenstelle = {
   $id: "Kostenstelle",
   type: "object",
-  properties: { id: Uuid, nummer: { type: "string" }, bezeichnung: { type: "string" }, aktiv: { type: "boolean" } },
+  properties: {
+    id: Uuid,
+    nummer: { type: "string" },
+    bezeichnung: { type: "string" },
+    aktiv: { type: "boolean", description: "false: gesperrt, lässt sich nicht bebuchen" },
+    gueltigVon: { type: "string", format: "date", nullable: true, description: "Erster Tag, an dem sich die Kostenstelle bebuchen lässt; null: ohne Anfang" },
+    gueltigBis: { type: "string", format: "date", nullable: true, description: "Letzter Tag, an dem sich die Kostenstelle bebuchen lässt; null: unbefristet" },
+    bebucht: { type: "boolean", description: "Eine Buchungszeile nennt die Kostenstelle (auch im Entwurf und storniert): Nummer fest, Löschen nicht möglich" },
+  },
 } as const;
 
 export const Beleg = {

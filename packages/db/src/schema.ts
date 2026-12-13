@@ -219,6 +219,8 @@ export interface Kostenstelle {
   nummer: string;
   bezeichnung: string;
   aktiv: Standard<boolean>;
+  gueltig_von: ColumnType<string | null, string | null | undefined, string | null>;
+  gueltig_bis: ColumnType<string | null, string | null | undefined, string | null>;
   erstellt_am: Zeitpunkt;
 }
 

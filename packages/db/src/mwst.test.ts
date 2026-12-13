@@ -408,7 +408,8 @@ describe("AK9: Überführung der bisherigen Codes (Migration 0021)", () => {
       await c.query("commit");
       const vorher = (await c.query("select zeile, konto_id, seite, betrag, mwst_code_id, mwst_betrag from rebell.buchungszeile where buchung_id = $1 order by zeile", [b])).rows;
 
-      expect(await migrieren(c)).toEqual(["0021_mwst_stammdaten.sql"]);
+      // spätere Migrationen laufen mit (Sprint 12: 0022)
+      expect((await migrieren(c))[0]).toBe("0021_mwst_stammdaten.sql");
 
       const liste = async (u: string) =>
         Object.fromEntries(

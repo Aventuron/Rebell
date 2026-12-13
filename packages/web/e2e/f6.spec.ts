@@ -128,7 +128,8 @@ test("F7: Konto mit Pflicht-Kostenstelle verlangt die Kostenstelle schon bei der
   await page.getByLabel("Betrag").fill("2400");
   await page.keyboard.press("Enter");
   await expect(page.locator("form.erfassung .fehler")).toHaveText(/verlangt eine Kostenstelle/);
-  await page.getByLabel("Kostenstelle").fill("100");
+  // exact: sonst trifft die Suche auch den Stern «Favorit: Kostenstellen» im Menu (Sprint 12)
+  await page.getByLabel("Kostenstelle", { exact: true }).fill("100");
   await page.keyboard.press("Enter");
   const z = zeile("Miete Dezember");
   await expect(z).toBeVisible();
@@ -242,6 +243,8 @@ test("K8: Banana-Export wählen, Rückfrage entscheiden, Geschäftsjahr eröffne
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await expect(page.getByRole("alert")).toContainText("kein Geschäftsjahr beginnt am 2025-01-01");
   await page.getByRole("button", { name: "Geschäftsjahr ab 2025-01-01 eröffnen" }).click();
+  // erst weiter, wenn das Geschäftsjahr eröffnet ist (die Meldung verschwindet); sonst kommt «Übernehmen» zu früh
+  await expect(page.getByRole("button", { name: "Geschäftsjahr ab 2025-01-01 eröffnen" })).toHaveCount(0);
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await expect(page.getByRole("status")).toContainText("Alle Konten stimmen mit Banana überein");
   const abstimmung = page.getByRole("table", { name: "Abstimmung" });
@@ -260,7 +263,8 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
     Mehrwertsteuer: ["MwSt. Abrechnung", "Vergangene MwSt. Abrechnungen", "MwSt. Umsatzabstimmung"],
     Berichtswesen: ["Bilanz", "Erfolgsrechnung", "Saldenliste", "Jahresrechnung"],
     Dokumentenarchiv: ["Hauptbuchbelege", "Debitorenbelege", "Kreditorenbelege", "Bankbelege"],
-    Stammdaten: ["Kontenplan", "Mehrwertsteuer"],
+    // Sprint 12: die Muster GmbH führt MWST, Debitoren, Kreditoren und Kostenstellen (server.mjs), darum ist alles sichtbar
+    Stammdaten: ["Kontenplan", "Mehrwertsteuer", "Kostenstellen"],
     Einstellungen: ["Unternehmen", "Datenübernahme"],
   };
   await expect(links.locator("summary")).toHaveText(["Favoriten", ...Object.keys(erwartet)]);

@@ -2,7 +2,7 @@
 art: baustein
 kennung: erfassung
 titel: Buchung erfassen (Erfassungszeile)
-stand: Sprint 11
+stand: Sprint 12
 ---
 
 # Buchung erfassen (Erfassungszeile)
@@ -71,7 +71,7 @@ Zeigt alle Zeilen, die aus deiner Eingabe entstehen: die Zeile mit dem MWST-Code
 
 **Kostenstelle** (Feld)
 
-Die Nummer der Kostenstelle, z. B. für eine Filiale oder ein Projekt. Das Feld erscheint nur, wenn das Unternehmen die Kostenstellen aktiviert und mindestens eine Kostenstelle hat. Verlangt eines der beiden Konten eine Kostenstelle, musst du sie angeben; sie gilt dann für die Zeile dieses Kontos. Sonst ist das Feld freiwillig und gilt für die Soll-Zeile.
+Die Nummer der Kostenstelle, z. B. für eine Filiale oder ein Projekt. Das Feld erscheint nur, wenn das Unternehmen die Kostenstellen aktiviert und mindestens eine Kostenstelle hat. Vorgeschlagen werden die aktiven Kostenstellen, die am Buchungsdatum gültig sind; gepflegt werden sie unter «Stammdaten › Kostenstellen». Verlangt eines der beiden Konten eine Kostenstelle, musst du sie angeben; sie gilt dann für die Zeile dieses Kontos. Sonst ist das Feld freiwillig und gilt für die Soll-Zeile.
 
 ## erfassung.erfassen
 

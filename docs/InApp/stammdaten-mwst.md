@@ -5,12 +5,12 @@ titel: Mehrwertsteuer
 adresse: /u/$u/mehrwertsteuer
 menu: Stammdaten › Mehrwertsteuer
 bausteine: [rahmen]
-stand: Sprint 11
+stand: Sprint 12
 ---
 
 # Mehrwertsteuer
 
-Hier siehst du die MWST-Codes (Steuercodes) deines Unternehmens. Ein MWST-Code sagt Rebell, wie eine Buchung besteuert wird: mit welchem Satz, auf welches Steuerkonto und in welche Ziffer der MWST-Abrechnung. Beim Erfassen einer Buchung wählst du nur den Code; Rebell rechnet die Steuer und bucht sie selbst. Die Seite sieht und ändert nur der Inhaber des Unternehmens.
+Hier siehst du die MWST-Codes (Steuercodes) deines Unternehmens. Ein MWST-Code sagt Rebell, wie eine Buchung besteuert wird: mit welchem Satz, auf welches Steuerkonto und in welche Ziffer der MWST-Abrechnung. Beim Erfassen einer Buchung wählst du nur den Code; Rebell rechnet die Steuer und bucht sie selbst. Die Seite sieht und ändert nur der Inhaber des Unternehmens. Der Menupunkt erscheint nur, wenn das Unternehmen MWST-pflichtig ist (MWST-Methode «Effektiv» oder «Saldosteuersatz» unter «Einstellungen › Unternehmen»).
 
 Rebell liefert eine Vorgabe mit den üblichen Codes. Du passt sie hier an: eigene Codes anlegen, Codes bearbeiten, sperren, wieder aktivieren und löschen. Ein Klick auf eine Zeile öffnet den Code zum Bearbeiten. Mit dem Kästchen vor der Zeile wählst du Codes aus; «Sperren», «Aktivieren» und «Löschen» über der Tabelle wirken auf alle ausgewählten Codes. Was bei einem Code nicht geht, überspringt Rebell und nennt dir den Grund.
 

@@ -21,6 +21,8 @@ let basis: string;
 let u1: string;
 let u2: string;
 const ENTWURF = "rbl_mcp_entwurf_1234567890";
+let rebellTest: Rebell;
+let inhaberTest: string;
 const FREMD = "rbl_mcp_fremd_1234567890";
 
 async function verbinden(schluessel: string) {
@@ -35,7 +37,9 @@ beforeAll(async () => {
   t = await testDatenbank();
   const speicher = new DateiSpeicher(await mkdtemp(path.join(tmpdir(), "rebell-mcp-archiv-")));
   const rebell = new Rebell(t.api, new Versiegler(generateKeyPairSync("ed25519").privateKey, speicher));
+  rebellTest = rebell;
   const a = (await t.admin.query("select * from rebell.mandant_eroeffnen('M', 'M GmbH', 'gmbh', 'I', 'i@mcp.test')")).rows[0];
+  inhaberTest = a.benutzer_id;
   const b = (await t.admin.query("select * from rebell.mandant_eroeffnen('N', 'N GmbH', 'gmbh', 'I', 'i@mcp2.test')")).rows[0];
   u1 = a.unternehmen_id;
   u2 = b.unternehmen_id;
@@ -173,7 +177,7 @@ describe("F5 MCP-Server", () => {
     const { tools } = await c.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
       "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
-      "konten_sammelaktion", "konto_abfragen", "konto_aendern", "konto_anlegen", "konto_loeschen", "kostenstelle_anlegen", "kostenstellen_auflisten",
+      "konten_sammelaktion", "konto_abfragen", "konto_aendern", "konto_anlegen", "konto_loeschen", "kostenstelle_aendern", "kostenstelle_anlegen", "kostenstelle_loeschen", "kostenstellen_auflisten", "kostenstellen_sammelaktion",
       "mwst_code_aendern", "mwst_code_anlegen", "mwst_code_loeschen", "mwst_codes_auflisten", "mwst_codes_sammelaktion", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
       "zahlungsbedingung_anlegen", "zahlungsbedingungen_auflisten",
     ]);
@@ -244,10 +248,25 @@ describe("F5 MCP-Server", () => {
     expect(inhalt(falsch)).toContain("uid_ungueltig");
     const gefunden = JSON.parse(inhalt(await c.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1, suche: "Druckerei" } })));
     expect(gefunden).toHaveLength(1);
-    const ks = await c.callTool({ name: "kostenstelle_anlegen", arguments: { unternehmenId: u1, nummer: "100", bezeichnung: "Verwaltung", idempotenzSchluessel: "mcp-ks-0001" } });
-    expect(ks.isError).toBeFalsy();
+    // Sprint 12: Kostenstellen pflegt nur der Inhaber. Der Zugang (Rolle Buchhalter) listet auf, ändert aber nichts.
+    await rebellTest.als({ typ: "benutzer", benutzerId: inhaberTest }, "api", async (trx, k) => {
+      const { kostenstelleAnlegen } = await import("@rebell/db");
+      await kostenstelleAnlegen(trx, k, u1, { nummer: "100", bezeichnung: "Verwaltung", gueltigBis: "2026-12-31" });
+    });
+    const versuche: [string, Record<string, unknown>][] = [
+      ["kostenstelle_anlegen", { nummer: "110", bezeichnung: "Verkauf", idempotenzSchluessel: "mcp-ks-0001" }],
+      ["kostenstelle_aendern", { kostenstelle: "100", bezeichnung: "Anders", idempotenzSchluessel: "mcp-ks-0002" }],
+      ["kostenstelle_loeschen", { kostenstelle: "100" }],
+      ["kostenstellen_sammelaktion", { aktion: "sperren", von: "100", bis: "199", idempotenzSchluessel: "mcp-ks-0003" }],
+    ];
+    for (const [name, args] of versuche) {
+      const r = await c.callTool({ name, arguments: { unternehmenId: u1, ...args } });
+      expect(r.isError, name).toBe(true);
+      expect(inhalt(r), name).toContain("keine_berechtigung");
+    }
+    expect(inhalt(await c.callTool({ name: "kostenstelle_aendern", arguments: { unternehmenId: u1, kostenstelle: "100", idempotenzSchluessel: "mcp-ks-0004" } }))).toContain("ungueltige_eingabe");
     const liste = JSON.parse(inhalt(await c.callTool({ name: "kostenstellen_auflisten", arguments: { unternehmenId: u1 } })));
-    expect(liste.map((x: { nummer: string }) => x.nummer)).toEqual(["100"]);
+    expect(liste).toMatchObject([{ nummer: "100", bezeichnung: "Verwaltung", aktiv: true, gueltigVon: null, gueltigBis: "2026-12-31", bebucht: false }]);
     // fremder Zugang sieht nichts
     const f = await verbinden(FREMD);
     const fremd = await f.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1 } });

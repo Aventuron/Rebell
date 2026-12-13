@@ -4,6 +4,7 @@ export * from "./vorlagen.js";
 export * from "./rebell.js";
 export * from "./stammdaten.js";
 export * from "./mwst.js";
+export * from "./kostenstellen.js";
 export * from "./berichte.js";
 export * from "./archiv.js";
 export * from "./versiegelung.js";

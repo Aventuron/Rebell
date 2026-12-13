@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { gueltigAm } from "../eingabe.js";
 import { api, kontoText, type Konto, type Kostenstelle, type MwstCode } from "../api.js";
 
 /** Kontenplan eines Unternehmens, nachschlagbar über die Kontonummer */
@@ -28,11 +29,12 @@ export function useKostenstellen(u: string) {
   }, [q.data]);
 }
 
-export function KostenstellenListe({ liste }: { liste: Kostenstelle[] }) {
+/** Vorschläge beim Erfassen: aktive Kostenstellen; mit «am» nur, was am Buchungsdatum gültig ist (Sprint 12) */
+export function KostenstellenListe({ liste, am }: { liste: Kostenstelle[]; am?: string }) {
   return (
     <datalist id="kostenstellen">
       {liste
-        .filter((k) => k.aktiv)
+        .filter((k) => k.aktiv && (!am || gueltigAm(k, am)))
         .map((k) => (
           <option key={k.id} value={k.nummer}>
             {k.bezeichnung}

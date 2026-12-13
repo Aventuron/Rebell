@@ -44,3 +44,14 @@ export function ibanNormalisieren(eingabe: string): string {
 export function imKontobereich(nummer: string, von: string, bis: string): boolean {
   return nummer >= von && nummer.slice(0, bis.length) <= bis;
 }
+
+/**
+ * Kostenstellenbereich «von bis» (Sprint 12): Sind Nummer und beide Grenzen reine Zahlen, wird als Zahl verglichen
+ * (90 liegt vor 100). Sonst alphabetisch ohne Rücksicht auf Gross- und Kleinschreibung. Beide Grenzen gehören dazu.
+ */
+export function imKostenstellenbereich(nummer: string, von: string, bis: string): boolean {
+  const zahl = (s: string) => /^\d+$/.test(s);
+  if (zahl(von) && zahl(bis)) return zahl(nummer) && Number(nummer) >= Number(von) && Number(nummer) <= Number(bis);
+  const [n, v, b] = [nummer.toUpperCase(), von.toUpperCase(), bis.toUpperCase()];
+  return n >= v && n <= b;
+}

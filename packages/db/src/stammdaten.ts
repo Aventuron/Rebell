@@ -9,41 +9,6 @@ import { kmuKontenrahmen } from "./vorlagen.js";
  */
 
 // ---------------------------------------------------------------------------
-// Kostenstellen
-// ---------------------------------------------------------------------------
-export async function kostenstellenListe(trx: Trx, k: Kontext, unternehmenId: string) {
-  darfLesen(k, unternehmenId);
-  return trx
-    .selectFrom("rebell.kostenstelle")
-    .select(["id", "nummer", "bezeichnung", "aktiv"])
-    .where("unternehmen_id", "=", unternehmenId)
-    .orderBy("nummer")
-    .execute();
-}
-
-export async function kostenstelleAnlegen(trx: Trx, k: Kontext, unternehmenId: string, e: { nummer: string; bezeichnung: string }) {
-  darfSchreiben(k, unternehmenId);
-  return trx
-    .insertInto("rebell.kostenstelle")
-    .values({ mandant_id: k.mandantId, unternehmen_id: unternehmenId, nummer: e.nummer.trim(), bezeichnung: e.bezeichnung.trim() })
-    .returning(["id", "nummer", "bezeichnung", "aktiv"])
-    .executeTakeFirstOrThrow();
-}
-
-export async function kostenstelleAendern(trx: Trx, k: Kontext, unternehmenId: string, id: string, e: { bezeichnung?: string; aktiv?: boolean }) {
-  darfSchreiben(k, unternehmenId);
-  const set: { bezeichnung?: string; aktiv?: boolean } = {};
-  if (e.bezeichnung !== undefined) set.bezeichnung = e.bezeichnung.trim();
-  if (e.aktiv !== undefined) set.aktiv = e.aktiv;
-  const q = Object.keys(set).length
-    ? trx.updateTable("rebell.kostenstelle").set(set).where("id", "=", id).where("unternehmen_id", "=", unternehmenId).returning(["id", "nummer", "bezeichnung", "aktiv"])
-    : trx.selectFrom("rebell.kostenstelle").select(["id", "nummer", "bezeichnung", "aktiv"]).where("id", "=", id).where("unternehmen_id", "=", unternehmenId);
-  const r = await q.executeTakeFirst();
-  if (!r) throw new FachFehler("nicht_gefunden", "Kostenstelle");
-  return r;
-}
-
-// ---------------------------------------------------------------------------
 // Kontenplan (Sprint 7): Konten anlegen, ändern, sperren, löschen. Nur der Inhaber des Unternehmens.
 // Die Regeln (bebucht, gesperrt, Systemkonto) erzwingt die Datenbank (Migration 0015).
 // ---------------------------------------------------------------------------

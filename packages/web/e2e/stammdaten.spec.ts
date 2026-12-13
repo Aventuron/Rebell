@@ -50,7 +50,8 @@ test.afterAll(async () => {
 test("AK1/AK2: «Stammdaten» steht zwischen «Dokumentenarchiv» und «Einstellungen»; der Kontenplan liegt nicht mehr bei den Einstellungen", async () => {
   const titel = await nav().locator("summary").allTextContents();
   expect(titel.slice(-3)).toEqual(["Dokumentenarchiv", "Stammdaten", "Einstellungen"]);
-  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer"]);
+  // Sprint 12: «Kostenstellen» erscheint, weil die Neukundin Treuhand die Kostenstellen aktiviert hat (sprint9.spec.ts)
+  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer", "Kostenstellen"]);
   await expect((await aufklappen("Einstellungen")).getByRole("link")).toHaveText(["Unternehmen", "Datenübernahme"]);
 });
 

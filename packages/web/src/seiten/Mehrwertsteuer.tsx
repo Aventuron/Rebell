@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { AlertDialog, Dialog } from "radix-ui";
 import { api, kontoText, type Betragsart, type MwstCode, type MwstCodeEingabe, type MwstSammelAktion, type MwstSammelaktionErgebnis, type MwstTyp } from "../api.js";
 import { datumAnzeigen, datumLesen, heute } from "../eingabe.js";
@@ -37,6 +37,8 @@ const zeileText = (z: { code: string; bezeichnung: string | null }) => `${z.code
 export function Mehrwertsteuer() {
   const { u } = useParams({ from: "/u/$u/mehrwertsteuer" });
   const qc = useQueryClient();
+  const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
+  const firma = unternehmen.data?.find((x) => x.id === u);
   const codes = useQuery({ queryKey: ["mwst-codes", u], queryFn: () => api.mwstCodes(u) });
   const [suche, setSuche] = useState("");
   const [typ, setTyp] = useState<MwstTyp | "">("");
@@ -140,6 +142,26 @@ export function Mehrwertsteuer() {
     }
   }
 
+  // Sprint 12: Ohne MWST-Pflicht fehlt die Seite im Menu; wer sie über die Adresse aufruft, sieht nur, wo die Methode gewählt wird
+  if (firma && firma.mwst_methode === "keine") {
+    return (
+      <>
+        <p className="hinweis brotkrumen">Stammdaten</p>
+        <h1>Mehrwertsteuer</h1>
+        <p className="hinweis">
+          Dieses Unternehmen ist nicht MWST-pflichtig. Die MWST-Methode wird unter{" "}
+          {firma.inhaber ? (
+            <Link to="/u/$u/einstellungen" params={{ u }}>
+              Einstellungen › Unternehmen
+            </Link>
+          ) : (
+            "Einstellungen › Unternehmen"
+          )}{" "}
+          gewählt.
+        </p>
+      </>
+    );
+  }
   if (codes.isError) return <p className="fehler">{(codes.error as Error).message}</p>;
   if (!codes.data) return <p className="hinweis">Laden …</p>;
   const keine = auswahl.size === 0 || laeuft;
