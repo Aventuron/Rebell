@@ -370,3 +370,6 @@ main.registrieren { width: min(34rem, calc(100% - 2rem)); margin-top: 4vh; }
 .erfassung .so-wird-gebucht h2 { margin-top: 0.5rem; }
 table.raster tr.steuerzeile td { color: var(--gedaempft); }
 table.raster tr.steuerzeile .marke { margin-left: 0; }
+/* Kurze Codes (V0, I0): Knopf und Auswahlkästchen brauchen je 24px freie Fläche (WCAG 2.5.8) */
+table.mwstcodes button.zeilenknopf { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; }
+table.mwstcodes td.wahl + td { padding-left: 0.9rem; }
