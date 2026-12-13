@@ -60,7 +60,12 @@ import {
   type KontoKostenstelle,
   kostenstelleAendern,
   kostenstelleAnlegen,
+  kostenstelleLoeschen,
   kostenstellenListe,
+  kostenstellenSammelaktion,
+  KOSTENSTELLEN_SAMMELAKTION_MAX,
+  type KostenstelleEingabe,
+  type KostenstellenSammelaktionEingabe,
   zahlungsbedingungAendern,
   zahlungsbedingungAnlegen,
   zahlungsbedingungenListe,
@@ -700,24 +705,32 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     (req) => als(req, (trx, k) => favoritSetzen(trx, k, req.params.punkt, false)),
   );
 
-  // ---------------- Kostenstellen (F7) ----------------
+  // ---------------- Kostenstellen (F7; Sprint 12: Stammdaten › Kostenstellen) ----------------
+  // «kennung» ist die Nummer der Kostenstelle oder ihre id (UUID)
   const KsP = { type: "object", required: ["unternehmenId", "id"], properties: { unternehmenId: Uuid, id: Uuid } };
+  const KsKennung = { type: "object", required: ["unternehmenId", "kennung"], properties: { unternehmenId: Uuid, kennung: { type: "string", pattern: "^[A-Za-z0-9._-]{1,36}$", description: "Nummer der Kostenstelle oder ihre id" } } };
+  const ksNummer = { type: "string", pattern: "^[A-Za-z0-9._-]{1,20}$" };
+  const ksDatum = { type: "string", format: "date", nullable: true };
+  const KS_REGELN =
+    "Nur der Inhaber pflegt Kostenstellen. Bebucht (eine Buchungszeile nennt sie, auch im Entwurf und storniert): die Nummer bleibt fest und Löschen geht nicht (kostenstelle_bebucht). " +
+    "Gesperrt (aktiv: false): nur «aktiv: true» ist erlaubt (kostenstelle_gesperrt). Gültig von und Gültig bis sind freiwillig; beim Buchen zählt das Buchungsdatum (kostenstelle_nicht_gueltig), ein Storno ist ausgenommen.";
   app.get<U>(
     "/v1/unternehmen/:unternehmenId/kostenstellen",
-    { schema: { tags: ["Stammdaten"], summary: "Kostenstellen", params: UP, response: { 200: { type: "array", items: { $ref: "Kostenstelle#" } }, ...fehler(401, 403) } } },
+    { schema: { tags: ["Stammdaten"], summary: "Kostenstellen (Stammdaten › Kostenstellen)", params: UP, response: { 200: { type: "array", items: { $ref: "Kostenstelle#" } }, ...fehler(401, 403) } } },
     (req) => als(req, (trx, k) => kostenstellenListe(trx, k, req.params.unternehmenId)),
   );
-  app.post<U & { Body: { nummer: string; bezeichnung: string } }>(
+  app.post<U & { Body: { nummer: string; bezeichnung: string; gueltigVon?: string | null; gueltigBis?: string | null } }>(
     "/v1/unternehmen/:unternehmenId/kostenstellen",
     {
       schema: {
         tags: ["Stammdaten"],
-        summary: "Kostenstelle anlegen",
+        summary: "Kostenstelle anlegen (nur Inhaber)",
+        description: KS_REGELN,
         params: UP,
         headers: idemKopf,
         body: {
           type: "object", additionalProperties: false, required: ["nummer", "bezeichnung"],
-          properties: { nummer: { type: "string", pattern: "^[A-Za-z0-9._-]{1,20}$" }, bezeichnung: { type: "string", minLength: 1, maxLength: 200 } },
+          properties: { nummer: ksNummer, bezeichnung: { type: "string", minLength: 1, maxLength: 200 }, gueltigVon: ksDatum, gueltigBis: ksDatum },
         },
         response: { 201: { $ref: "Kostenstelle#" }, ...fehler(400, 401, 403, 409) },
       },
@@ -727,21 +740,86 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       return reply.status(201).send(await als(req, (trx, k) => kostenstelleAnlegen(trx, k, req.params.unternehmenId, req.body)));
     },
   );
-  app.patch<{ Params: { unternehmenId: string; id: string }; Body: { bezeichnung?: string; aktiv?: boolean } }>(
-    "/v1/unternehmen/:unternehmenId/kostenstellen/:id",
+  const ksKurz = { type: "object", properties: { nummer: { type: "string" }, bezeichnung: { type: "string" } } };
+  app.post<U & { Body: KostenstellenSammelaktionEingabe }>(
+    "/v1/unternehmen/:unternehmenId/kostenstellen/sammelaktion",
     {
       schema: {
         tags: ["Stammdaten"],
-        summary: "Kostenstelle ändern oder deaktivieren",
-        params: KsP,
+        summary: "Mehrere Kostenstellen ändern, sperren, aktivieren oder löschen (nur Inhaber)",
+        description:
+          "Wirkt auf die Kostenstellen in «nummern» oder auf den Bereich «von» bis «bis» (beide Grenzen eingeschlossen; reine Zahlen werden als Zahlen verglichen, 90 liegt vor 100; " +
+          "Nummern mit Buchstaben alphabetisch). Jede Kostenstelle wird einzeln geprüft: Was erlaubt ist, wird ausgeführt und steht unter «erledigt»; jede andere bleibt, wie sie ist, " +
+          "und steht mit Fehlercode unter «uebersprungen» (z. B. kostenstelle_bebucht, kostenstelle_gesperrt, nicht_gefunden; unveraendert, wenn sie schon im gewünschten Zustand ist). " +
+          "«aendern» setzt Gültig von und/oder Gültig bis: ein Datum setzt, null leert, weggelassen bleibt. Mit «nurPruefen» wird nichts gespeichert; die Antwort zeigt, was geschehen würde.",
+        params: UP,
         headers: idemKopf,
-        body: { type: "object", additionalProperties: false, properties: { bezeichnung: { type: "string", minLength: 1, maxLength: 200 }, aktiv: { type: "boolean" } } },
-        response: { 200: { $ref: "Kostenstelle#" }, ...fehler(400, 401, 403, 404) },
+        body: {
+          type: "object", additionalProperties: false, required: ["aktion"],
+          properties: {
+            aktion: { type: "string", enum: ["aendern", "sperren", "aktivieren", "loeschen"] },
+            nummern: { type: "array", minItems: 1, maxItems: KOSTENSTELLEN_SAMMELAKTION_MAX, items: ksNummer },
+            von: { ...ksNummer, description: "Anfang des Bereichs (statt nummern), zusammen mit bis" },
+            bis: { ...ksNummer, description: "Ende des Bereichs, eingeschlossen" },
+            gueltigVon: { ...ksDatum, description: "nur bei aendern" },
+            gueltigBis: { ...ksDatum, description: "nur bei aendern" },
+            nurPruefen: { type: "boolean", description: "true: nichts speichern, nur zeigen, was geschehen würde" },
+          },
+        },
+        response: {
+          200: {
+            type: "object",
+            properties: {
+              aktion: { type: "string" },
+              nurPruefen: { type: "boolean" },
+              erledigt: { type: "array", items: ksKurz },
+              uebersprungen: { type: "array", items: { type: "object", properties: { nummer: { type: "string" }, bezeichnung: { type: "string", nullable: true }, code: { type: "string" }, meldung: { type: "string" } } } },
+            },
+          },
+          ...fehler(400, 401, 403),
+        },
       },
     },
     async (req) => {
       idempotenz(req);
-      return als(req, (trx, k) => kostenstelleAendern(trx, k, req.params.unternehmenId, req.params.id, req.body));
+      return als(req, (trx, k) => kostenstellenSammelaktion(trx, k, req.params.unternehmenId, req.body));
+    },
+  );
+  app.patch<{ Params: { unternehmenId: string; kennung: string }; Body: KostenstelleEingabe }>(
+    "/v1/unternehmen/:unternehmenId/kostenstellen/:kennung",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Kostenstelle ändern, sperren oder aktivieren (nur Inhaber)",
+        description: "Nur die angegebenen Felder ändern sich. " + KS_REGELN,
+        params: KsKennung,
+        headers: idemKopf,
+        body: {
+          type: "object", additionalProperties: false, minProperties: 1,
+          properties: { nummer: ksNummer, bezeichnung: { type: "string", minLength: 1, maxLength: 200 }, gueltigVon: ksDatum, gueltigBis: ksDatum, aktiv: { type: "boolean" } },
+        },
+        response: { 200: { $ref: "Kostenstelle#" }, ...fehler(400, 401, 403, 404, 409) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => kostenstelleAendern(trx, k, req.params.unternehmenId, req.params.kennung, req.body));
+    },
+  );
+  app.delete<{ Params: { unternehmenId: string; kennung: string } }>(
+    "/v1/unternehmen/:unternehmenId/kostenstellen/:kennung",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Kostenstelle löschen (nur Inhaber)",
+        description: "Geht nur, wenn die Kostenstelle nie bebucht wurde (kostenstelle_bebucht) und nicht gesperrt ist (kostenstelle_gesperrt). Sonst sperren oder über «Gültig bis» beenden.",
+        params: KsKennung,
+        response: { 204: { type: "null" }, ...fehler(401, 403, 404, 409) },
+      },
+    },
+    async (req, reply) => {
+      await als(req, (trx, k) => kostenstelleLoeschen(trx, k, req.params.unternehmenId, req.params.kennung));
+      return reply.status(204).send();
     },
   );
 

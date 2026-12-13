@@ -166,6 +166,17 @@ export interface Kostenstelle {
   nummer: string;
   bezeichnung: string;
   aktiv: boolean;
+  gueltigVon: string | null;
+  gueltigBis: string | null;
+  bebucht: boolean;
+}
+export type KostenstelleEingabe = Partial<Omit<Kostenstelle, "id" | "bebucht">>;
+export type KostenstellenSammelAktion = "aendern" | "sperren" | "aktivieren" | "loeschen";
+export interface KostenstellenSammelaktionErgebnis {
+  aktion: KostenstellenSammelAktion;
+  nurPruefen: boolean;
+  erledigt: { nummer: string; bezeichnung: string }[];
+  uebersprungen: { nummer: string; bezeichnung: string | null; code: string; meldung: string }[];
 }
 
 export interface Zeile {
@@ -396,6 +407,12 @@ export const api = {
   kontenVorlage: (uid: string) => aufruf<VorlageKonto[]>("GET", `${u(uid)}/konten/vorlage`),
   kontenErgaenzen: (uid: string, nummern: string[]) => aufruf<{ ergaenzt: number }>("POST", `${u(uid)}/konten/ergaenzen`, { nummern }, true),
   kostenstellen: (uid: string) => aufruf<Kostenstelle[]>("GET", `${u(uid)}/kostenstellen`),
+  kostenstelleAnlegen: (uid: string, b: KostenstelleEingabe) => aufruf<Kostenstelle>("POST", `${u(uid)}/kostenstellen`, b, true),
+  kostenstelleAendern: (uid: string, nummer: string, b: KostenstelleEingabe) => aufruf<Kostenstelle>("PATCH", `${u(uid)}/kostenstellen/${encodeURIComponent(nummer)}`, b, true),
+  kostenstellenSammelaktion: (
+    uid: string,
+    b: { aktion: KostenstellenSammelAktion; nummern: string[]; gueltigVon?: string | null; gueltigBis?: string | null; nurPruefen?: boolean },
+  ) => aufruf<KostenstellenSammelaktionErgebnis>("POST", `${u(uid)}/kostenstellen/sammelaktion`, b, true),
   journal: (uid: string, f: { status?: Status; nach?: string } = {}) => {
     const q = new URLSearchParams({ anzahl: "200", mitZeilen: "true" });
     if (f.status) q.set("status", f.status);

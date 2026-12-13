@@ -53,7 +53,7 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 | Protokoll einer Buchung | Wer hat wann was geändert |
 | Buchung erfassen | Neue Buchung, immer als **Entwurf** |
 | Buchung stornieren | Gegenbuchung zu einer gebuchten Buchung (nur auf deinen ausdrücklichen Wunsch) |
-| Kostenstellen auflisten, Kostenstelle anlegen | Kostenstellen des Unternehmens |
+| Kostenstellen auflisten, anlegen, ändern, sperren, aktivieren, löschen, mehrere auf einmal | Kostenstellen des Unternehmens mit Gültigkeit (Pflege nur als Inhaber) |
 | Zahlungsbedingungen auflisten, Zahlungsbedingung anlegen | Zahlungsfrist, Skonto (bis zwei Stufen) und Raten |
 | Geschäftspartner suchen, Geschäftspartner anlegen | Kunden und Lieferanten mit Adresse und UID (eine IBAN erfasst nur ein Mensch in Rebell) |
 | Belege auflisten, Beleg archivieren, Beleg verknüpfen | Belege (PDF, Foto) unveränderbar archivieren und mit Buchungen verknüpfen |
@@ -114,6 +114,21 @@ Im Menu links unter «Stammdaten › Mehrwertsteuer» pflegt der Inhaber die MWS
 - **Sperren, Aktivieren, Löschen:** Codes anhaken und die Schaltfläche über der Tabelle wählen. Gesperrte Codes und Codes ausserhalb ihrer Gültigkeit lassen sich beim Buchen nicht wählen.
 
 Dasselbe geht mit Claude: «Zeige die MWST-Codes», «Lege den Code V85 mit 8.5% an», «Sperre den Code V81». Beim Buchen nennst du Claude den Code; die Steuerzeile ergänzt Rebell.
+
+## 4b. Kostenstellen
+
+Im Menu links unter «Stammdaten › Kostenstellen» pflegt der Inhaber die Kostenstellen des Unternehmens, zum Beispiel je Filiale, Abteilung oder Projekt. Der Menupunkt erscheint, sobald unter «Einstellungen › Unternehmen» «Kostenstellen aktivieren» angehakt ist.
+
+- **Tabelle:** Je Kostenstelle siehst du Nummer, Bezeichnung, Gültig von, Gültig bis und Status. Du suchst nach Nummer oder Bezeichnung und filterst nach Stichtag («Gültig am») und Status.
+- **Anlegen und bearbeiten:** «Kostenstelle anlegen» öffnet ein Fenster mit Nummer (1 bis 20 Zeichen, z. B. «100» oder «BERN-1»), Bezeichnung und Gültigkeit. Ein Klick auf eine Zeile öffnet die Kostenstelle zum Bearbeiten.
+- **Gültigkeit:** «Gültig von» und «Gültig bis» sind freiwillig. Liegt das Buchungsdatum ausserhalb, lehnt Rebell die Buchung auf dieser Kostenstelle ab. So beendest du ein Projekt auf einen Stichtag.
+- **Bebucht:** Sobald eine Buchung die Kostenstelle nennt (auch ein Entwurf), bleibt die Nummer fest, und die Kostenstelle lässt sich nicht mehr löschen, nur sperren.
+- **Mehrere auf einmal:** Hake Kostenstellen an oder wähle mit «Kostenstelle von» und «bis» einen Bereich. «Ändern» setzt oder leert die Gültigkeit für alle angehakten; «Sperren», «Aktivieren» und «Löschen» wirken ebenfalls auf alle. Was bei einer Kostenstelle nicht geht, überspringt Rebell und nennt den Grund.
+- **Beim Erfassen:** Das Feld «Kostenstelle» schlägt nur aktive Kostenstellen vor, die am Buchungsdatum gültig sind.
+
+Dasselbe geht mit Claude: «Zeige die Kostenstellen», «Lege die Kostenstelle 300 Projekt Umbau an, gültig bis 30.6.2027», «Sperre die Kostenstellen 100 bis 199».
+
+**Menu:** Rebell zeigt im Menu nur, was dein Unternehmen führt. «Debitoren» und «Kreditoren» erscheinen, wenn sie aktiviert sind; «Mehrwertsteuer» und «Stammdaten › Mehrwertsteuer», wenn das Unternehmen MWST-pflichtig ist; «Stammdaten › Kostenstellen», wenn die Kostenstellen aktiviert sind. Alles stellst du unter «Einstellungen › Unternehmen» ein.
 
 ## 5. API für Entwickler
 

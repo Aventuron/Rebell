@@ -419,10 +419,13 @@ describe("F7 Geschäftspartner und Kostenstellen über REST und GraphQL", () => 
   });
 
   it("AK2: Pflicht-Kostenstelle über die API: ohne Kostenstelle 422 kostenstelle_fehlt, mit Kostenstelle gebucht", async () => {
-    const ks = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/kostenstellen`, headers: kopf(SCHLUESSEL_DIREKT, "kost-0001"), payload: { nummer: "200", bezeichnung: "Vertrieb" } });
+    // Sprint 12: Kostenstellen pflegt nur der Inhaber; ein API-Schlüssel mit der Rolle Buchhalter darf nicht anlegen
+    const zugang = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/kostenstellen`, headers: kopf(SCHLUESSEL_DIREKT, "kost-0000"), payload: { nummer: "200", bezeichnung: "Vertrieb" } });
+    expect(zugang.statusCode).toBe(403);
+    const ks = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/kostenstellen`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "kost-0001" }, payload: { nummer: "200", bezeichnung: "Vertrieb" } });
     expect(ks.statusCode).toBe(201);
     ksId = ks.json().id;
-    const doppelt = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/kostenstellen`, headers: kopf(SCHLUESSEL_DIREKT, "kost-0002"), payload: { nummer: "200", bezeichnung: "Nochmal" } });
+    const doppelt = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/kostenstellen`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "kost-0002" }, payload: { nummer: "200", bezeichnung: "Nochmal" } });
     expect(doppelt.json().code).toBe("doppelt");
     const pflicht = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}/konten/6000`, headers: { "x-test-benutzer": inhaberId, "idempotency-key": "konto-0001" }, payload: { kostenstelle: "pflicht" } });
     expect(pflicht.statusCode, pflicht.body).toBe(200);
@@ -444,11 +447,11 @@ describe("F7 Geschäftspartner und Kostenstellen über REST und GraphQL", () => 
   });
 
   it("AK3: über GraphQL lesbar; fremder Zugang sieht nichts", async () => {
-    const q = `query($u: ID!) { kostenstellen(unternehmenId: $u) { nummer aktiv } geschaeftspartner(unternehmenId: $u, rolle: kunde) { name uid iban kunde }
+    const q = `query($u: ID!) { kostenstellen(unternehmenId: $u) { nummer aktiv gueltigVon gueltigBis bebucht } geschaeftspartner(unternehmenId: $u, rolle: kunde) { name uid iban kunde }
       konten(unternehmenId: $u) { nummer kostenstelle } }`;
     const r = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_DIREKT), payload: { query: q, variables: { u: u1 } } });
     const d = r.json().data;
-    expect(d.kostenstellen).toEqual([{ nummer: "200", aktiv: true }]);
+    expect(d.kostenstellen).toEqual([{ nummer: "200", aktiv: true, gueltigVon: null, gueltigBis: null, bebucht: true }]);
     expect(d.geschaeftspartner).toEqual([{ name: "Muster Kunde AG", uid: "CHE-116.281.710", iban: "CH9300762011623852957", kunde: true }]);
     expect(d.konten.find((k: { nummer: string }) => k.nummer === "6000").kostenstelle).toBe("pflicht");
     const fremd = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_FREMD), payload: { query: q, variables: { u: u1 } } });
@@ -1070,5 +1073,114 @@ describe("Sprint 11: Mehrwertsteuer über die API", () => {
       expect(r.json().code).toBe("mwst_code_fremd");
     }
     expect((await codes())["V38"]!.gesperrt).toBe(false);
+  });
+});
+
+describe("Sprint 12: Kostenstellenstammdaten über REST und GraphQL", () => {
+  const basis = () => `/v1/unternehmen/${u1}/kostenstellen`;
+  let n = 0;
+  const ich = () => ({ "x-test-benutzer": inhaberId, "idempotency-key": `s12-${++n}-${Date.now()}` });
+  type Ks = { id: string; nummer: string; bezeichnung: string; aktiv: boolean; gueltigVon: string | null; gueltigBis: string | null; bebucht: boolean };
+  const liste = async () => Object.fromEntries(((await app.inject({ method: "GET", url: basis(), headers: { "x-test-benutzer": inhaberId } })).json() as Ks[]).map((x) => [x.nummer, x]));
+  const anlegen = (payload: object) => app.inject({ method: "POST", url: basis(), headers: ich(), payload });
+  const aendern = (kennung: string, payload: object) => app.inject({ method: "PATCH", url: `${basis()}/${kennung}`, headers: ich(), payload });
+  const sammel = (payload: object) => app.inject({ method: "POST", url: `${basis()}/sammelaktion`, headers: ich(), payload });
+  const buchen = (ks: string, datum: string) =>
+    app.inject({
+      method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, `s12-b-${++n}-${Date.now()}`),
+      payload: { datum, text: "Sprint 12", buchen: true, zeilen: [{ kontoId: konto["6500"], seite: "S", betrag: "50.00", kostenstelleId: ks }, { kontoId: konto["1020"], seite: "H", betrag: "50.00" }] },
+    });
+
+  beforeAll(async () => {
+    const an = await app.inject({ method: "PATCH", url: `/v1/unternehmen/${u1}`, headers: ich(), payload: { kostenstellenAktiv: true } });
+    expect(an.statusCode, an.body).toBe(200);
+  });
+
+  it("AK2: anlegen mit Gültigkeit, ändern über Nummer und id, sperren, aktivieren, löschen", async () => {
+    const neu = await anlegen({ nummer: "S12-1", bezeichnung: "Projekt Umbau", gueltigVon: "2026-03-01", gueltigBis: "2026-12-31" });
+    expect(neu.statusCode, neu.body).toBe(201);
+    expect(neu.json()).toMatchObject({ nummer: "S12-1", bezeichnung: "Projekt Umbau", aktiv: true, gueltigVon: "2026-03-01", gueltigBis: "2026-12-31", bebucht: false });
+    expect((await anlegen({ nummer: "S12-1", bezeichnung: "Doppelt" })).json().code).toBe("doppelt");
+    expect((await anlegen({ nummer: "S12 2", bezeichnung: "Leerzeichen" })).statusCode).toBe(400);
+    expect((await anlegen({ nummer: "S12-2", bezeichnung: "Verdreht", gueltigVon: "2026-12-31", gueltigBis: "2026-01-01" })).statusCode).toBe(400);
+    const a = await aendern("S12-1", { nummer: "S12-9", bezeichnung: "Projekt Umbau Büro", gueltigBis: null });
+    expect(a.statusCode, a.body).toBe(200);
+    expect(a.json()).toMatchObject({ nummer: "S12-9", bezeichnung: "Projekt Umbau Büro", gueltigVon: "2026-03-01", gueltigBis: null });
+    expect((await aendern(neu.json().id, { aktiv: false })).json()).toMatchObject({ nummer: "S12-9", aktiv: false });
+    const gesperrt = await aendern("S12-9", { bezeichnung: "Geht nicht" });
+    expect(gesperrt.statusCode).toBe(409);
+    expect(gesperrt.json().code).toBe("kostenstelle_gesperrt");
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/S12-9`, headers: { "x-test-benutzer": inhaberId } })).json().code).toBe("kostenstelle_gesperrt");
+    expect((await aendern("S12-9", { aktiv: true })).json().aktiv).toBe(true);
+    expect((await aendern("S12-9", {})).statusCode).toBe(400);
+    expect((await aendern("gibt-es-nicht", { bezeichnung: "x" })).statusCode).toBe(404);
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/S12-9`, headers: { "x-test-benutzer": inhaberId } })).statusCode).toBe(204);
+    expect((await liste())["S12-9"]).toBeUndefined();
+  });
+
+  it("AK3/AK6: bebucht bleibt die Nummer fest; ausserhalb der Gültigkeit und gesperrt wird nicht gebucht", async () => {
+    const ks = (await anlegen({ nummer: "810", bezeichnung: "Projekt Messe", gueltigVon: "2026-04-01", gueltigBis: "2026-09-30" })).json() as Ks;
+    const frueh = await buchen(ks.id, "2026-03-31");
+    expect(frueh.statusCode).toBe(422);
+    expect(frueh.json().code).toBe("kostenstelle_nicht_gueltig");
+    expect((await buchen(ks.id, "2026-10-01")).json().code).toBe("kostenstelle_nicht_gueltig");
+    expect((await buchen(ks.id, "2026-04-01")).statusCode).toBe(201);
+    expect((await liste())["810"]!.bebucht).toBe(true);
+    const nummer = await aendern("810", { nummer: "811" });
+    expect(nummer.statusCode).toBe(409);
+    expect(nummer.json().code).toBe("kostenstelle_bebucht");
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/810`, headers: { "x-test-benutzer": inhaberId } })).json().code).toBe("kostenstelle_bebucht");
+    expect((await aendern("810", { bezeichnung: "Projekt Messe Basel", gueltigBis: "2026-12-31" })).json()).toMatchObject({ bezeichnung: "Projekt Messe Basel", gueltigBis: "2026-12-31" });
+    await aendern("810", { aktiv: false });
+    expect((await buchen(ks.id, "2026-05-01")).json().code).toBe("kostenstelle_inaktiv");
+    await aendern("810", { aktiv: true });
+  });
+
+  it("AK4/AK5: Sammelaktion mit Bereich und Liste, nurPruefen, Übersprungenes mit Grund", async () => {
+    for (const nr of ["820", "821", "822"]) expect((await anlegen({ nummer: nr, bezeichnung: `Stelle ${nr}` })).statusCode).toBe(201);
+    const a = await sammel({ aktion: "aendern", von: "820", bis: "829", gueltigVon: "2027-01-01" });
+    expect(a.statusCode, a.body).toBe(200);
+    expect(a.json()).toMatchObject({ aktion: "aendern", nurPruefen: false, erledigt: [{ nummer: "820" }, { nummer: "821" }, { nummer: "822" }], uebersprungen: [] });
+    expect((await liste())["821"]).toMatchObject({ gueltigVon: "2027-01-01", gueltigBis: null });
+    const leeren = await sammel({ aktion: "aendern", nummern: ["820", "821", "822"], gueltigVon: null, gueltigBis: "2027-12-31" });
+    expect(leeren.json().erledigt).toHaveLength(3);
+    expect((await liste())["822"]).toMatchObject({ gueltigVon: null, gueltigBis: "2027-12-31" });
+    const s = await sammel({ aktion: "sperren", nummern: ["821", "999"] });
+    expect(s.json().erledigt).toEqual([{ nummer: "821", bezeichnung: "Stelle 821" }]);
+    expect(s.json().uebersprungen).toMatchObject([{ nummer: "999", code: "nicht_gefunden" }]);
+    const pruefen = await sammel({ aktion: "loeschen", nummern: ["810", "820", "821", "822"], nurPruefen: true });
+    expect(pruefen.json().erledigt.map((x: { nummer: string }) => x.nummer)).toEqual(["820", "822"]);
+    expect(pruefen.json().uebersprungen.map((x: { nummer: string; code: string }) => [x.nummer, x.code])).toEqual([["810", "kostenstelle_bebucht"], ["821", "kostenstelle_gesperrt"]]);
+    expect((await liste())["820"]).toBeDefined();
+    expect((await sammel({ aktion: "aktivieren", nummern: ["821"] })).json().erledigt).toHaveLength(1);
+    expect((await sammel({ aktion: "loeschen", von: "820", bis: "822" })).json().erledigt).toHaveLength(3);
+    expect(Object.keys(await liste()).filter((x) => x.startsWith("82"))).toEqual([]);
+    expect((await sammel({ aktion: "aendern", nummern: ["810"] })).statusCode).toBe(400);
+    expect((await sammel({ aktion: "sperren", nummern: ["810"], von: "1", bis: "9" })).statusCode).toBe(400);
+  });
+
+  it("AK10/AK11: nur der Inhaber pflegt; ein Schlüssel (Buchhalter) liest; fremder Mandant sieht und ändert nichts; GraphQL liest die neuen Felder", async () => {
+    expect((await app.inject({ method: "GET", url: basis(), headers: kopf(SCHLUESSEL_DIREKT) })).statusCode).toBe(200);
+    for (const r of [
+      await app.inject({ method: "POST", url: basis(), headers: kopf(SCHLUESSEL_DIREKT, `s12-x-${++n}-${Date.now()}`), payload: { nummer: "830", bezeichnung: "Nein" } }),
+      await app.inject({ method: "PATCH", url: `${basis()}/810`, headers: kopf(SCHLUESSEL_DIREKT, `s12-x-${++n}-${Date.now()}`), payload: { bezeichnung: "Nein" } }),
+      await app.inject({ method: "DELETE", url: `${basis()}/810`, headers: kopf(SCHLUESSEL_DIREKT) }),
+      await app.inject({ method: "POST", url: `${basis()}/sammelaktion`, headers: kopf(SCHLUESSEL_DIREKT, `s12-x-${++n}-${Date.now()}`), payload: { aktion: "sperren", nummern: ["810"] } }),
+    ]) {
+      expect(r.statusCode, r.body).toBe(403);
+    }
+    for (const r of [
+      await app.inject({ method: "GET", url: basis(), headers: kopf(SCHLUESSEL_FREMD) }),
+      await app.inject({ method: "PATCH", url: `${basis()}/810`, headers: kopf(SCHLUESSEL_FREMD, `s12-x-${++n}-${Date.now()}`), payload: { bezeichnung: "Fremd" } }),
+      await app.inject({ method: "DELETE", url: `${basis()}/810`, headers: kopf(SCHLUESSEL_FREMD) }),
+    ]) {
+      expect(r.statusCode, r.body).toBe(403);
+    }
+    expect((await liste())["810"]).toMatchObject({ bezeichnung: "Projekt Messe Basel", aktiv: true });
+    const q = `query($u: ID!) { kostenstellen(unternehmenId: $u) { nummer bezeichnung aktiv gueltigVon gueltigBis bebucht } }`;
+    const g = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_DIREKT), payload: { query: q, variables: { u: u1 } } });
+    expect(g.json().data.kostenstellen).toContainEqual({ nummer: "810", bezeichnung: "Projekt Messe Basel", aktiv: true, gueltigVon: "2026-04-01", gueltigBis: "2026-12-31", bebucht: true });
+    const fremd = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_FREMD), payload: { query: q, variables: { u: u1 } } });
+    expect(fremd.json().errors[0].extensions.code).toBe("keine_berechtigung");
   });
 });

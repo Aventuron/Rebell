@@ -334,7 +334,7 @@ export function Erfassung({ u }: { u: string }) {
       )}
       <button disabled={erfassen.isPending}>Erfassen (Enter)</button>
       <KontoListe konten={konten.liste} />
-      <KostenstellenListe liste={kst.liste} />
+      <KostenstellenListe liste={kst.liste} am={tag} />
       <MwstCodeListe liste={mwstCodes.liste} tag={tag} />
       <p className="fehler" role="alert">
         {fehler || (zuRechnen && vorschau.isError ? vorschau.error.message : "")}

@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { api, RECHTSFORMEN } from "../api.js";
 import { laender } from "./Registrieren.js";
 
@@ -19,6 +19,8 @@ export function Einstellungen() {
   const [landWahl, setLandWahl] = useState<{ id: string; land: string } | null>(null);
   const [meldung, setMeldung] = useState("");
   const [fehler, setFehler] = useState("");
+  // Sprint 12: Nach dem Aktivieren verlangen die Erfolgskonten eine Kostenstelle; ohne Kostenstelle lässt sich dort nichts buchen
+  const [ohneKostenstelle, setOhneKostenstelle] = useState(false);
 
   if (!x) return <p className="hinweis">Laden …</p>;
   const land = landWahl?.id === x.id ? landWahl.land : (x.land ?? "CH");
@@ -27,6 +29,7 @@ export function Einstellungen() {
     e.preventDefault();
     setFehler("");
     setMeldung("");
+    setOhneKostenstelle(false);
     const f = new FormData(e.currentTarget);
     const t = (n: string) => String(f.get(n) ?? "").trim();
     try {
@@ -47,6 +50,7 @@ export function Einstellungen() {
       });
       await qc.invalidateQueries({ queryKey: ["unternehmen"] });
       setMeldung("Gespeichert.");
+      if (f.get("kostenstellen") === "on") setOhneKostenstelle((await qc.fetchQuery({ queryKey: ["kostenstellen", u], queryFn: () => api.kostenstellen(u) })).length === 0);
     } catch (err) {
       setFehler((err as Error).message);
     }
@@ -133,6 +137,15 @@ export function Einstellungen() {
         <p className="ok" role="status">
           {meldung}
         </p>
+        {ohneKostenstelle && (
+          <p className="hinweis" data-hinweis="kostenstelle-fehlt">
+            Es gibt noch keine Kostenstelle. Lege die erste unter{" "}
+            <Link to="/u/$u/kostenstellen" params={{ u }}>
+              Stammdaten › Kostenstellen
+            </Link>{" "}
+            an.
+          </p>
+        )}
         <p className="fehler" role="alert">
           {fehler}
         </p>

@@ -47,7 +47,10 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | mwst_code_vergeben | 409 | Den Code gibt es im Unternehmen schon | Einen anderen Code wählen. |
 | mwst_konto_falsch | 422 | Der Code hat die Betragsart «Steuerbetrag», die Zeile lautet aber nicht auf das Steuerkonto des Codes | Die Zeile direkt auf das Steuerkonto des Codes buchen (z. B. 1171 bei F1050). |
 | zahlungsbedingung_ungueltig | 422 | Zahlungsbedingung ungültig | Skonto: höchstens zwei Stufen, Stufe 2 später und mit kleinerem Satz, beide innerhalb der Zahlungsfrist, Satz über 0 und unter 100 %. Raten: zusammen genau 100 %, Fälligkeiten aufsteigend, höchstens 12. Vorauszahlung: 0 Tage, ohne Skonto. |
-| kostenstelle_inaktiv | 422 | Kostenstelle deaktiviert | Aktive Kostenstelle wählen oder sie wieder aktivieren. |
+| kostenstelle_inaktiv | 422 | Die Kostenstelle ist gesperrt | Aktive Kostenstelle wählen, oder der Inhaber aktiviert sie unter «Stammdaten › Kostenstellen». |
+| kostenstelle_nicht_gueltig | 422 | Das Buchungsdatum liegt vor «Gültig von» oder nach «Gültig bis» der Kostenstelle | Andere Kostenstelle wählen, das Datum prüfen, oder der Inhaber passt die Gültigkeit unter «Stammdaten › Kostenstellen» an. Ein Storno ist ausgenommen. |
+| kostenstelle_bebucht | 409 | Die Kostenstelle kommt in einer Buchung vor (auch Entwurf oder storniert); ihre Nummer soll geändert oder sie soll gelöscht werden | Nummer bleibt fest. Statt löschen: sperren oder mit «Gültig bis» beenden. |
+| kostenstelle_gesperrt | 409 | Eine gesperrte Kostenstelle soll geändert oder gelöscht werden | Zuerst aktivieren, dann ändern oder löschen. |
 | bezug_fremd | 422 | Kostenstelle oder Partner gehört zu einem anderen Unternehmen | Kostenstelle bzw. Partner des richtigen Unternehmens wählen. |
 | uid_ungueltig | 422 | UID falsch geschrieben oder Prüfziffer falsch | Format CHE-123.456.789; im UID-Register (uid.admin.ch) nachschlagen. |
 | iban_ungueltig | 422 | IBAN falsch (Prüfziffer, Länge) | IBAN von der Rechnung oder dem Einzahlungsschein abschreiben; CH-IBAN hat 21 Zeichen. |
@@ -175,3 +178,21 @@ Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registrie
 | Ein Entwurf lässt sich nicht freigeben: konto_gesperrt | Das Konto wurde gesperrt, nachdem der Entwurf entstand | Konto aktivieren oder im Entwurf ein anderes Konto wählen. |
 | Ein Konto fehlt beim Erfassen in den Vorschlägen | Das Konto ist gesperrt | Der Inhaber aktiviert es im Kontenplan. |
 | Die gewünschte Gruppe fehlt in der Auswahl | Die Auswahl zeigt nur die Gruppen des KMU-Kontenrahmens, die zur Art passen | Zuerst die richtige Art wählen. Eigene Gruppen gibt es nicht. |
+
+## Kostenstellen und Menu (Sprint 12)
+
+| Meldung oder Frage | Ursache | Lösung |
+| --- | --- | --- |
+| «Wo pflege ich die Kostenstellen?» | – | Menu links «Stammdaten › Kostenstellen». Den Punkt sieht nur der Inhaber, und nur wenn «Kostenstellen aktivieren» angehakt ist. |
+| «Stammdaten › Kostenstellen» fehlt im Menu | «Kostenstellen aktivieren» ist nicht angehakt, oder der Zugang ist nicht Inhaber | Der Inhaber hakt es unter «Einstellungen › Unternehmen» an und speichert. |
+| Der Bereich «Mehrwertsteuer» und «Stammdaten › Mehrwertsteuer» fehlen im Menu | Die MWST-Methode des Unternehmens ist «nicht MWST-pflichtig» | So gewollt (seit Sprint 12). Wird das Unternehmen MWST-pflichtig, stellt der Inhaber die MWST-Methode unter «Einstellungen › Unternehmen» um. |
+| Ein Favorit ist verschwunden | Der Menupunkt ist ausgeblendet, weil das Unternehmen den Bereich nicht führt | Der Favorit bleibt gespeichert und erscheint wieder, sobald der Bereich aktiviert ist. |
+| keine_berechtigung (403) beim Anlegen einer Kostenstelle, auch mit API-Schlüssel oder über Claude als Buchhalter | Seit Sprint 12 pflegt nur der Inhaber die Kostenstellen; ein API-Schlüssel ist nie Inhaber | Der Inhaber legt die Kostenstelle an (Oberfläche oder Claude mit seinem Zugang). |
+| doppelt (409) beim Anlegen oder Umbenennen | Die Nummer gibt es im Unternehmen schon | Eine freie Nummer wählen. |
+| «Nummer» ist beim Bearbeiten grau | Die Kostenstelle ist bebucht | Die Nummer bleibt fest. Für eine andere Nummer eine neue Kostenstelle anlegen und die alte sperren oder mit «Gültig bis» beenden. |
+| Eine Kostenstelle öffnet sich nur zum Ansehen, mit der Schaltfläche «Aktivieren» | Sie ist gesperrt | «Aktivieren» klicken, danach ändern. |
+| Nach einer Aktion steht «N Kostenstellen übersprungen» mit einer Liste | Bei diesen ist die Aktion nicht erlaubt; der Grund steht in Klammern (bebucht, gesperrt, bereits gesperrt, bereits aktiv, bereits so) | Die übrigen sind erledigt. Bebuchte lassen sich sperren statt löschen. |
+| Eine Kostenstelle fehlt beim Erfassen in den Vorschlägen | Sie ist gesperrt, oder das Buchungsdatum liegt ausserhalb ihrer Gültigkeit | Datum prüfen; sonst aktiviert der Inhaber sie oder passt die Gültigkeit an. |
+| Ein Entwurf lässt sich nicht freigeben: kostenstelle_nicht_gueltig | Die Gültigkeit wird beim Buchen geprüft, nicht beim Speichern des Entwurfs | Kostenstelle oder Datum im Entwurf ändern, oder die Gültigkeit anpassen. |
+| «Kostenstelle von/bis» 100 bis 199 hakt 1500 nicht an | Nummern nur aus Ziffern werden als Zahlen verglichen (anders als im Kontenplan); Nummern mit Buchstaben alphabetisch | So gewollt. |
+| Nach «Kostenstellen aktivieren» erscheint der Hinweis, es gebe noch keine Kostenstelle | Konten der Erfolgsrechnung verlangen jetzt eine Kostenstelle, es ist aber noch keine angelegt | Dem Link im Hinweis folgen und die erste Kostenstelle anlegen. |

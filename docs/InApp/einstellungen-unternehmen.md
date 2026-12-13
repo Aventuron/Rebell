@@ -5,7 +5,7 @@ titel: Einstellungen
 adresse: /u/$u/einstellungen
 menu: Einstellungen › Unternehmen
 bausteine: [rahmen]
-stand: Sprint 9
+stand: Sprint 12
 ---
 
 # Einstellungen des Unternehmens
@@ -76,7 +76,7 @@ Wie das Unternehmen die Mehrwertsteuer abrechnet: nicht MWST-pflichtig, effektiv
 
 **Kostenstellen aktivieren** (Kästchen)
 
-Angehakt: Beim Buchen gilt, was im Kontenplan je Konto unter «Kostenstelle» steht (Pflicht, Nicht erlaubt, Optional). Beim Anhaken setzt Rebell alle Konten der Erfolgsrechnung (Aufwand, Ertrag) auf «Pflicht» und alle Bilanzkonten auf «Nicht erlaubt»; gesperrte Konten bleiben, wie sie sind. Danach passt du einzelne Konten im Kontenplan an. Ohne Haken gibt es keine Kostenstellen: Die Spalte «Kostenstelle» im Kontenplan und das Feld beim Erfassen sind ausgeblendet, und eine Buchung mit Kostenstelle ist nicht erlaubt.
+Angehakt: Beim Buchen gilt, was im Kontenplan je Konto unter «Kostenstelle» steht (Pflicht, Nicht erlaubt, Optional). Beim Anhaken setzt Rebell alle Konten der Erfolgsrechnung (Aufwand, Ertrag) auf «Pflicht» und alle Bilanzkonten auf «Nicht erlaubt»; gesperrte Konten bleiben, wie sie sind. Danach passt du einzelne Konten im Kontenplan an. Mit Haken erscheint im Menu «Stammdaten › Kostenstellen»; dort legst du die Kostenstellen an. Hat das Unternehmen noch keine Kostenstelle, zeigt Rebell nach dem Speichern einen Hinweis mit dem Link dorthin. Ohne Haken gibt es keine Kostenstellen: Der Menupunkt, die Spalte «Kostenstelle» im Kontenplan und das Feld beim Erfassen sind ausgeblendet, und eine Buchung mit Kostenstelle ist nicht erlaubt.
 
 ## einstellungen-unternehmen.debitoren
 

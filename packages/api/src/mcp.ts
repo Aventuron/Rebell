@@ -521,11 +521,18 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
   );
 
   // ---------------- Stammdaten (F7) ----------------
+  const ksNummer = z.string().regex(/^[A-Za-z0-9._-]{1,20}$/);
+  const ksDatum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
+  const KS_REGELN =
+    "Regeln: Nur der Inhaber pflegt Kostenstellen. Bebucht (eine Buchungszeile nennt sie, auch im Entwurf): Nummer fest, Löschen nicht möglich. " +
+    "Gesperrt (aktiv false): nur aktivieren ist erlaubt. Gültig von/bis sind freiwillig; eine Buchung mit Buchungsdatum ausserhalb wird abgelehnt (Storno ausgenommen).";
   server.registerTool(
     "kostenstellen_auflisten",
     {
       title: "Kostenstellen auflisten",
-      description: "Kostenstellen eines Unternehmens (Nummer, Bezeichnung, aktiv). Konten mit Kostenstelle «pflicht» lassen sich nur mit Kostenstelle buchen, Konten mit «nicht_erlaubt» nur ohne.",
+      description:
+        "Kostenstellen eines Unternehmens (Nummer, Bezeichnung, aktiv, Gültig von/bis, bebucht). Konten mit Kostenstelle «pflicht» lassen sich nur mit Kostenstelle buchen, Konten mit «nicht_erlaubt» nur ohne. " +
+        "Bebuchbar ist eine Kostenstelle, wenn sie aktiv ist und das Buchungsdatum in ihrer Gültigkeit liegt.",
       inputSchema: { unternehmenId: z.string().uuid() },
       annotations: { readOnlyHint: true },
     },
@@ -539,11 +546,13 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     "kostenstelle_anlegen",
     {
       title: "Kostenstelle anlegen",
-      description: "Legt eine Kostenstelle an. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      description: "Legt eine Kostenstelle an. " + KS_REGELN + " Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
       inputSchema: {
         unternehmenId: z.string().uuid(),
-        nummer: z.string().regex(/^[A-Za-z0-9._-]{1,20}$/),
+        nummer: ksNummer,
         bezeichnung: z.string().min(1).max(200),
+        gueltigVon: ksDatum.describe("Datum JJJJ-MM-TT; weglassen: ohne Anfang"),
+        gueltigBis: ksDatum.describe("Datum JJJJ-MM-TT; weglassen: unbefristet"),
         idempotenzSchluessel: z.string().min(8).max(200),
       },
       annotations: { destructiveHint: false, idempotentHint: true },
@@ -552,6 +561,82 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
       if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
       const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/kostenstellen`, rest, idempotenzSchluessel);
       return r.ok ? text(r.daten, "Kostenstelle angelegt.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "kostenstelle_aendern",
+    {
+      title: "Kostenstelle ändern, sperren oder aktivieren",
+      description:
+        "Ändert eine Kostenstelle; nur die angegebenen Felder. «aktiv: false» sperrt sie, «aktiv: true» aktiviert sie. Bei gueltigVon und gueltigBis leert null die Grenze. " +
+        KS_REGELN + " Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        kostenstelle: ksNummer.describe("heutige Nummer der Kostenstelle"),
+        nummer: ksNummer.optional().describe("neue Nummer (nur solange die Kostenstelle nicht bebucht ist)"),
+        bezeichnung: z.string().min(1).max(200).optional(),
+        gueltigVon: ksDatum,
+        gueltigBis: ksDatum,
+        aktiv: z.boolean().optional(),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, kostenstelle, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      if (!Object.keys(rest).length) return fehler({ code: "ungueltige_eingabe", title: "Mindestens ein Feld angeben" });
+      const r = await aufruf("PATCH", `/v1/unternehmen/${unternehmenId}/kostenstellen/${encodeURIComponent(kostenstelle)}`, rest, idempotenzSchluessel);
+      return r.ok ? text(r.daten, "Kostenstelle geändert.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "kostenstelle_loeschen",
+    {
+      title: "Kostenstelle löschen",
+      description:
+        "Löscht eine Kostenstelle. Geht nur, wenn sie nie bebucht wurde (auch kein Entwurf) und nicht gesperrt ist. Sonst sperren oder über Gültig bis beenden. " +
+        "Nur der Inhaber darf das. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: { unternehmenId: z.string().uuid(), kostenstelle: ksNummer.describe("Nummer der Kostenstelle") },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ unternehmenId, kostenstelle }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("DELETE", `/v1/unternehmen/${unternehmenId}/kostenstellen/${encodeURIComponent(kostenstelle)}`);
+      return r.ok ? text({ geloescht: kostenstelle }, "Kostenstelle gelöscht.") : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "kostenstellen_sammelaktion",
+    {
+      title: "Mehrere Kostenstellen ändern, sperren, aktivieren oder löschen",
+      description:
+        "Führt eine Aktion für mehrere Kostenstellen in einem Aufruf aus: aendern (Gültig von und/oder Gültig bis setzen; null leert), sperren, aktivieren oder loeschen. " +
+        "Die Kostenstellen entweder als Liste (nummern) oder als Bereich (von, bis; reine Zahlen werden als Zahlen verglichen, sonst alphabetisch; beide Grenzen eingeschlossen). " +
+        "Jede Kostenstelle wird einzeln geprüft: Erlaubtes wird ausgeführt (erledigt), der Rest bleibt unverändert und steht mit Grund unter uebersprungen (z. B. bebucht, gesperrt). " +
+        "Mit nurPruefen true wird nichts gespeichert; so lässt sich vor dem Löschen zeigen, was geschehen würde. " +
+        "Nur der Inhaber darf das. Nur ausführen, wenn der Benutzer es ausdrücklich verlangt; vor dem Löschen zuerst mit nurPruefen zeigen und bestätigen lassen.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        aktion: z.enum(["aendern", "sperren", "aktivieren", "loeschen"]),
+        nummern: z.array(ksNummer).min(1).max(500).optional().describe("Nummern der Kostenstellen; oder stattdessen von und bis"),
+        von: ksNummer.optional().describe("Anfang des Bereichs, z. B. 200"),
+        bis: ksNummer.optional().describe("Ende des Bereichs (eingeschlossen), z. B. 299"),
+        gueltigVon: ksDatum.describe("nur bei aendern"),
+        gueltigBis: ksDatum.describe("nur bei aendern"),
+        nurPruefen: z.boolean().optional().describe("true: nichts speichern, nur zeigen, was geschehen würde"),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/kostenstellen/sammelaktion`, rest, idempotenzSchluessel);
+      if (!r.ok) return fehler(r.daten);
+      const d = r.daten as { erledigt: unknown[]; uebersprungen: unknown[]; nurPruefen: boolean };
+      return text(r.daten, `${d.nurPruefen ? "Nur geprüft, nichts gespeichert. Möglich" : "Erledigt"}: ${d.erledigt.length}, übersprungen: ${d.uebersprungen.length}.`);
     },
   );
 

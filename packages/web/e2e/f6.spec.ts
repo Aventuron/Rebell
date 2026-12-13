@@ -128,7 +128,8 @@ test("F7: Konto mit Pflicht-Kostenstelle verlangt die Kostenstelle schon bei der
   await page.getByLabel("Betrag").fill("2400");
   await page.keyboard.press("Enter");
   await expect(page.locator("form.erfassung .fehler")).toHaveText(/verlangt eine Kostenstelle/);
-  await page.getByLabel("Kostenstelle").fill("100");
+  // exact: sonst trifft die Suche auch den Stern «Favorit: Kostenstellen» im Menu (Sprint 12)
+  await page.getByLabel("Kostenstelle", { exact: true }).fill("100");
   await page.keyboard.press("Enter");
   const z = zeile("Miete Dezember");
   await expect(z).toBeVisible();
@@ -260,7 +261,8 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
     Mehrwertsteuer: ["MwSt. Abrechnung", "Vergangene MwSt. Abrechnungen", "MwSt. Umsatzabstimmung"],
     Berichtswesen: ["Bilanz", "Erfolgsrechnung", "Saldenliste", "Jahresrechnung"],
     Dokumentenarchiv: ["Hauptbuchbelege", "Debitorenbelege", "Kreditorenbelege", "Bankbelege"],
-    Stammdaten: ["Kontenplan", "Mehrwertsteuer"],
+    // Sprint 12: die Muster GmbH führt MWST, Debitoren, Kreditoren und Kostenstellen (server.mjs), darum ist alles sichtbar
+    Stammdaten: ["Kontenplan", "Mehrwertsteuer", "Kostenstellen"],
     Einstellungen: ["Unternehmen", "Datenübernahme"],
   };
   await expect(links.locator("summary")).toHaveText(["Favoriten", ...Object.keys(erwartet)]);
