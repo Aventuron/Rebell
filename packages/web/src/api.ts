@@ -127,7 +127,39 @@ export interface SammelaktionErgebnis {
 }
 export interface Kontengruppe { art: KontoArt; gruppe: string }
 export interface VorlageKonto { nummer: string; bezeichnung: string; art: KontoArt; gruppe: string }
-export interface MwstCode { id: string; kuerzel: string; bezeichnung: string | { de?: string }; gesperrt: boolean }
+export type MwstTyp = "umsatzsteuer" | "vorsteuer" | "bezugsteuer" | "andere";
+export type Betragsart = "inklusive" | "exklusive" | "steuerbetrag" | "ohne";
+/** Steuercode der Stammdaten › Mehrwertsteuer (Sprint 11); Konten als Kontonummern */
+export interface MwstCode {
+  id: string;
+  code: string;
+  bezeichnung: string;
+  satz: string;
+  typ: MwstTyp;
+  betragsart: Betragsart;
+  umsatzsteuerKonto: string | null;
+  vorsteuerKonto: string | null;
+  ziffer1: string | null;
+  ziffer2: string | null;
+  gueltigVon: string | null;
+  gueltigBis: string | null;
+  gesperrt: boolean;
+  verwendet: boolean;
+}
+export type MwstCodeEingabe = Partial<Omit<MwstCode, "id" | "verwendet">>;
+export type MwstSammelAktion = "sperren" | "aktivieren" | "loeschen";
+export interface MwstSammelaktionErgebnis {
+  aktion: MwstSammelAktion;
+  nurPruefen: boolean;
+  erledigt: { code: string; bezeichnung: string }[];
+  uebersprungen: { code: string; bezeichnung: string | null; fehler: string; meldung: string }[];
+}
+/** «So wird gebucht»: alle Zeilen samt den Steuerzeilen, die Rebell ergänzt */
+export interface SteuerVorschau {
+  zeilen: (Zeile & { zeile: number; kontoNummer: string; kontoBezeichnung: string })[];
+  summeSoll: string;
+  summeHaben: string;
+}
 
 export interface Kostenstelle {
   id: string;
@@ -143,7 +175,13 @@ export interface Zeile {
   seite: Seite;
   betrag: string;
   mwstCodeId?: string | null;
+  /** beim Erfassen: überschreibt den gerechneten Steuerbetrag; in der Antwort: gebuchter Steuerbetrag */
   mwstBetrag?: string | null;
+  /** nur in Antworten (Sprint 11) */
+  mwstCode?: string | null;
+  mwstGerechnet?: string | null;
+  erfassterBetrag?: string | null;
+  mwstBezugZeile?: number | null;
   text?: string | null;
   kostenstelleId?: string | null;
   geschaeftspartnerId?: string | null;
@@ -344,6 +382,13 @@ export const api = {
   // Kontenplan (Sprint 7)
   kontengruppen: () => aufruf<Kontengruppe[]>("GET", "/v1/kontengruppen"),
   mwstCodes: (uid: string) => aufruf<MwstCode[]>("GET", `${u(uid)}/mwst-codes`),
+  // Stammdaten › Mehrwertsteuer (Sprint 11)
+  mwstCodeAnlegen: (uid: string, b: MwstCodeEingabe) => aufruf<MwstCode>("POST", `${u(uid)}/mwst-codes`, b, true),
+  mwstCodeAendern: (uid: string, code: string, b: MwstCodeEingabe) => aufruf<MwstCode>("PATCH", `${u(uid)}/mwst-codes/${encodeURIComponent(code)}`, b, true),
+  mwstCodesSammelaktion: (uid: string, b: { aktion: MwstSammelAktion; codes: string[]; nurPruefen?: boolean }) =>
+    aufruf<MwstSammelaktionErgebnis>("POST", `${u(uid)}/mwst-codes/sammelaktion`, b, true),
+  mwstCodesErgaenzen: (uid: string) => aufruf<{ angelegt: string[] }>("POST", `${u(uid)}/mwst-codes/ergaenzen`),
+  steuerVorschau: (uid: string, b: { datum: string; zeilen: Zeile[] }) => aufruf<SteuerVorschau>("POST", `${u(uid)}/buchungen/vorschau`, b),
   kontoAnlegen: (uid: string, b: KontoEingabe) => aufruf<unknown>("POST", `${u(uid)}/konten`, b, true),
   kontoAendern: (uid: string, nummer: string, b: KontoEingabe) => aufruf<unknown>("PATCH", `${u(uid)}/konten/${encodeURIComponent(nummer)}`, b, true),
   kontenSammelaktion: (uid: string, b: SammelaktionEingabe) => aufruf<SammelaktionErgebnis>("POST", `${u(uid)}/konten/sammelaktion`, b, true),

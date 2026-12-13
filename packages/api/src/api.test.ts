@@ -950,7 +950,7 @@ describe("Sprint 11: Mehrwertsteuer über die API", () => {
     expect((await app.inject({ method: "PATCH", url: `${basis()}/V77`, headers: inhaber(neuerSchluessel()), payload: { bezeichnung: "x" } })).statusCode).toBe(404);
   });
 
-  it("AK7/AK8/AK10: Buchen rechnet die Steuer, ergänzt die Steuerzeile und meldet sie in REST und GraphQL; Steuerbetrag überschreibbar", async () => {
+  it("AK6/AK7/AK10: Buchen rechnet die Steuer, ergänzt die Steuerzeile und meldet sie in REST und GraphQL; Steuerbetrag überschreibbar", async () => {
     const c = await codes();
     const r = await buchen([{ kontoId: konto["1020"], seite: "S", betrag: "1081.00" }, { kontoId: konto["3200"], seite: "H", betrag: "1081.00", mwstCodeId: c["V81"]!.id }]);
     expect(r.statusCode, r.body).toBe(201);
@@ -979,7 +979,7 @@ describe("Sprint 11: Mehrwertsteuer über die API", () => {
     expect(g.json().data.buchung.zeilen[2]).toMatchObject({ kontoNummer: "2200", mwstCode: "V81", mwstBezugZeile: 2 });
   });
 
-  it("AK8: Vorschau «So wird gebucht» rechnet wie das Buchen und speichert nichts", async () => {
+  it("AK6: Vorschau «So wird gebucht» rechnet wie das Buchen und speichert nichts", async () => {
     const c = await codes();
     const vorher = (await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT) })).json().eintraege.length;
     const v = await app.inject({
@@ -992,7 +992,7 @@ describe("Sprint 11: Mehrwertsteuer über die API", () => {
     expect((await app.inject({ method: "GET", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT) })).json().eintraege.length).toBe(vorher);
   });
 
-  it("AK4/AK5/AK6: verwendeter Code hat Code, Satz, Typ fest; sperren und Gültigkeit wirken beim Buchen; löschen nur unverwendet", async () => {
+  it("AK3/AK5: verwendeter Code hat Code, Satz, Typ fest; sperren und Gültigkeit wirken beim Buchen; löschen nur unverwendet", async () => {
     const c = await codes();
     expect(c["V81"]!.verwendet).toBe(true);
     for (const fest of [{ satz: "8.5" }, { code: "V82" }, { typ: "andere" }, { betragsart: "exklusive" }]) {
@@ -1022,7 +1022,7 @@ describe("Sprint 11: Mehrwertsteuer über die API", () => {
     expect((await app.inject({ method: "DELETE", url: `${basis()}/V77-A`, headers: inhaber() })).statusCode).toBe(404);
   });
 
-  it("AK2: Sammelaktion und «Aus Vorgabe ergänzen»", async () => {
+  it("AK4/AK8: Sammelaktion und «Aus Vorgabe ergänzen»", async () => {
     const aktion = (payload: unknown) => app.inject({ method: "POST", url: `${basis()}/sammelaktion`, headers: inhaber(neuerSchluessel()), payload });
     const pruefen = await aktion({ aktion: "loeschen", codes: ["V81", "V26", "XX"], nurPruefen: true });
     expect(pruefen.statusCode, pruefen.body).toBe(200);
@@ -1042,7 +1042,7 @@ describe("Sprint 11: Mehrwertsteuer über die API", () => {
     expect((await app.inject({ method: "POST", url: `${basis()}/ergaenzen`, headers: inhaber() })).json().angelegt).toEqual([]);
   });
 
-  it("AK12: nur der Inhaber pflegt; ein Schlüssel (Buchhalter) liest; fremder Mandant sieht und ändert nichts", async () => {
+  it("AK2/AK10: nur der Inhaber pflegt; ein Schlüssel (Buchhalter) liest; fremder Mandant sieht und ändert nichts", async () => {
     const lesen = await app.inject({ method: "GET", url: basis(), headers: kopf(SCHLUESSEL_DIREKT) });
     expect(lesen.statusCode).toBe(200);
     const neu = { code: "T1", bezeichnung: "Test", satz: "1", typ: "umsatzsteuer", betragsart: "inklusive", umsatzsteuerKonto: "2200" };

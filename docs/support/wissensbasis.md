@@ -41,6 +41,11 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | kostenstelle_nicht_erlaubt | 422 | Das Konto erlaubt keine Kostenstelle (Kontenplan: Kostenstelle «Nicht erlaubt», Vorgabe bei Aktiv und Passiv), und das Unternehmen hat die Kostenstellen aktiviert | Kostenstelle in der Zeile weglassen, oder der Inhaber stellt das Konto im Kontenplan auf «Optional». |
 | mwst_code_fehlt | 422 | Das Konto hat MWST «Ja» und verlangt einen MWST-Code | MWST-Code in der Zeile angeben, oder der Inhaber stellt das Konto im Kontenplan auf «Optional». Gilt nur für Unternehmen mit MWST. |
 | mwst_code_nicht_erlaubt | 422 | Das Konto hat MWST «Nein», die Zeile trägt aber einen MWST-Code | MWST-Code aus der Zeile entfernen, oder der Inhaber stellt das Konto im Kontenplan auf «Optional» oder «Ja». |
+| mwst_code_gesperrt | 422 | Die Zeile nennt einen gesperrten MWST-Code | Anderen Code wählen, oder der Inhaber aktiviert den Code unter «Stammdaten › Mehrwertsteuer». Storno ist ausgenommen. |
+| mwst_code_nicht_gueltig | 422 | Das Steuerdatum der Buchung (ohne eigene Angabe das Buchungsdatum) liegt ausserhalb von «Gültig von» und «Gültig bis» des Codes | Den Code wählen, der an diesem Datum gilt, oder der Inhaber passt die Gültigkeit an. |
+| mwst_code_verwendet | 409 | Eine Buchung nennt den Code (auch ein Entwurf oder eine stornierte Buchung); Code, Satz, Typ oder Betragsart sollen geändert oder der Code soll gelöscht werden | Für andere Werte einen neuen Code anlegen und den alten sperren oder mit «Gültig bis» beenden. |
+| mwst_code_vergeben | 409 | Den Code gibt es im Unternehmen schon | Einen anderen Code wählen. |
+| mwst_konto_falsch | 422 | Der Code hat die Betragsart «Steuerbetrag», die Zeile lautet aber nicht auf das Steuerkonto des Codes | Die Zeile direkt auf das Steuerkonto des Codes buchen (z. B. 1171 bei F1050). |
 | zahlungsbedingung_ungueltig | 422 | Zahlungsbedingung ungültig | Skonto: höchstens zwei Stufen, Stufe 2 später und mit kleinerem Satz, beide innerhalb der Zahlungsfrist, Satz über 0 und unter 100 %. Raten: zusammen genau 100 %, Fälligkeiten aufsteigend, höchstens 12. Vorauszahlung: 0 Tage, ohne Skonto. |
 | kostenstelle_inaktiv | 422 | Kostenstelle deaktiviert | Aktive Kostenstelle wählen oder sie wieder aktivieren. |
 | bezug_fremd | 422 | Kostenstelle oder Partner gehört zu einem anderen Unternehmen | Kostenstelle bzw. Partner des richtigen Unternehmens wählen. |
@@ -71,7 +76,20 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 
 **«Die Übernahme aus Banana zeigt Rückfragen.»** Rebell ordnet nur zu, was eindeutig ist (gleiche Nummer und Art, Einzelkonten auf Sammelkonten, neue Konten in einer passenden Gruppe). Alles andere entscheidet der Kunde oder sein Treuhänder, nicht der Support. Die Datei des Kunden nie anfordern: sie enthält seine ganze Buchhaltung.
 
-**MWST-Sätze.** Die Satztabelle enthält 7.7/2.5/3.7 % bis 31.12.2023 und 8.1/2.6/3.8 % ab 1.1.2024 (ESTV, geprüft 6.12.2026). Sätze werden nie überschrieben, nur ergänzt.
+**MWST-Sätze.** Die Satztabelle enthält 7.7/2.5/3.7 % bis 31.12.2023 und 8.1/2.6/3.8 % ab 1.1.2024 (ESTV, geprüft 6.12.2026). Sätze werden nie überschrieben, nur ergänzt. Seit Sprint 11 rechnet das Buchen nicht mehr mit dieser Tabelle, sondern mit dem festen Satz am MWST-Code.
+
+**MWST-Codes und Steuerbuchung (seit Sprint 11).** Die Codes pflegt der Inhaber unter «Stammdaten › Mehrwertsteuer». Beim Buchen genügt der Code auf der Zeile: Rebell rechnet die Steuer und ergänzt die Steuerzeile selbst. Häufige Fragen:
+
+| Frage oder Meldung | Ursache | Antwort |
+| --- | --- | --- |
+| «Die Buchung hat eine Zeile mehr, als ich erfasst habe.» | Rebell hat die Steuerzeile ergänzt (in der Buchung mit «Steuerzeile» gekennzeichnet) | Das ist richtig so. Bei Bezugsteuer sind es zwei Steuerzeilen. |
+| «Der Betrag auf dem Aufwand- oder Ertragskonto ist kleiner als erfasst.» | Der Code hat die Betragsart «Inklusive»: der erfasste Betrag enthält die Steuer | Netto steht auf dem Konto, die Steuer auf dem Steuerkonto. Vor dem Erfassen zeigt «So wird gebucht» die Zeilen. |
+| «Die Steuer stimmt um Rappen nicht mit der Rechnung überein.» | Rundung des Lieferanten | Im Feld «Steuer» den Betrag der Rechnung eintragen. Die Abweichung bleibt in der Buchung sichtbar. Ob die Abweichung fachlich in Ordnung ist, entscheidet der Kunde oder sein Treuhänder. |
+| «Code, Satz, Typ und Betragsart sind beim Bearbeiten grau.» | Der Code ist verwendet | Neuen Code anlegen, alten sperren oder mit «Gültig bis» beenden. |
+| «Meine alten Codes (UN, VN, …) sind gesperrt oder weg.» | Mit Sprint 11 wurden die früheren Codes durch die neue Vorgabe ersetzt; unbenutzte gelöscht, benutzte gesperrt | Bestehende Buchungen sind unverändert. Für neue Buchungen die neuen Codes verwenden (UN→V81, VN→MD81, IN→IB81 usw.). |
+| «Der Steuersatz ändert sich. Was tun?» | Der Satz steht fest am Code | Neue Codes mit dem neuen Satz und «Gültig von» anlegen; bei den alten «Gültig bis» setzen. |
+| «S1 und S2 lassen sich nicht aktivieren.» | Saldosteuersatz: der Satz ist noch 0 | Zuerst den bewilligten Satz am Code eintragen, dann aktivieren. Mit diesen Codes rechnet Rebell keine Steuerbuchung. |
+| keine_berechtigung (403) beim Ändern eines Codes | Der Zugang ist nicht Inhaber (Buchhalter, Lesend oder API-Schlüssel) | Der Inhaber pflegt die Codes selbst. |
 
 ## Was der Support nicht kann
 

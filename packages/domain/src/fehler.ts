@@ -22,7 +22,7 @@ export const FEHLER = {
   mwst_code_nicht_gueltig: { status: 422, titel: "Der MWST-Code ist an diesem Datum nicht gültig (Gültig von, Gültig bis)" },
   mwst_code_verwendet: { status: 409, titel: "Der MWST-Code ist verwendet: Code, Satz, Typ und Betragsart bleiben fest, Löschen ist nicht möglich" },
   mwst_code_vergeben: { status: 409, titel: "Diesen MWST-Code gibt es im Unternehmen bereits" },
-  mwst_konto_falsch: { status: 422, titel: "Bei der Betragsart «Steuerbetrag» lautet die Zeile auf das Hauptbuchkonto des MWST-Codes" },
+  mwst_konto_falsch: { status: 422, titel: "Bei der Betragsart «Steuerbetrag» lautet die Zeile auf das Steuerkonto des MWST-Codes" },
   konto_bebucht: { status: 409, titel: "Das Konto ist bebucht: Nummer und Art bleiben fest, Löschen ist nicht möglich" },
   konto_systemkonto: { status: 409, titel: "Konten hinter MWST-Codes lassen sich weder sperren noch löschen" },
   sammelkonto_standard: { status: 409, titel: "Das Standard-Sammelkonto lässt sich weder sperren noch löschen; zuerst ein anderes Sammelkonto der Art zum Standard machen" },

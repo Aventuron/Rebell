@@ -5,7 +5,7 @@ titel: Journal
 adresse: /u/$u/journal
 menu: Hauptbuch › Journal
 bausteine: [rahmen, erfassung]
-stand: Sprint 4
+stand: Sprint 11
 ---
 
 # Journal
@@ -48,7 +48,13 @@ Die Nummer des Kontos im Soll. Bei einer Sammelbuchung mit mehreren Soll-Konten 
 
 **Haben** (Spalte)
 
-Die Nummer des Kontos im Haben. Bei einer Sammelbuchung mit mehreren Haben-Konten steht hier deren Anzahl.
+Die Nummer des Kontos im Haben. Bei einer Sammelbuchung mit mehreren Haben-Konten steht hier deren Anzahl. Steuerzeilen, die Rebell zu einem MWST-Code ergänzt hat, zählen in «Soll» und «Haben» nicht mit.
+
+## journal.mwst
+
+**MWST** (Spalte)
+
+Die MWST-Codes der Buchung, zum Beispiel «V81». Leer bei Buchungen ohne MWST.
 
 ## journal.betrag
 

@@ -69,3 +69,11 @@ export function heute(): string {
 export function imKontobereich(nummer: string, von: string, bis: string): boolean {
   return nummer >= von && nummer.slice(0, bis.length) <= bis;
 }
+
+/** Unterschied zweier Beträge als Betrag ohne Vorzeichen, z. B. "108.10" und "100.00" ergibt "8.10" */
+export function differenz(a: string, b: string): string {
+  const rappen = (x: string) => BigInt(x.replace(".", ""));
+  const d = rappen(a) - rappen(b);
+  const r = d < 0n ? -d : d;
+  return `${r / 100n}.${String(r % 100n).padStart(2, "0")}`;
+}

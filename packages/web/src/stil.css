@@ -364,3 +364,9 @@ main.registrieren { width: min(34rem, calc(100% - 2rem)); margin-top: 4vh; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Sprint 11: Steuerbuchung */
+.erfassung .so-wird-gebucht { flex-basis: 100%; }
+.erfassung .so-wird-gebucht h2 { margin-top: 0.5rem; }
+table.raster tr.steuerzeile td { color: var(--gedaempft); }
+table.raster tr.steuerzeile .marke { margin-left: 0; }

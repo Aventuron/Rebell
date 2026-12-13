@@ -2,12 +2,14 @@
 art: baustein
 kennung: erfassung
 titel: Buchung erfassen (Erfassungszeile)
-stand: Sprint 4
+stand: Sprint 11
 ---
 
 # Buchung erfassen (Erfassungszeile)
 
 In dieser Zeile erfasst du eine Buchung ganz mit der Tastatur: Datum, Text, Soll-Konto, Haben-Konto, Betrag, dann Enter. Mit Tab springst du von Feld zu Feld. Die Buchung wird als Entwurf gespeichert; in der Buchhaltung zählt sie erst, wenn du sie freigibst. Nach dem Erfassen bleibt das Datum stehen und der Cursor springt in den Text, damit du gleich die nächste Buchung tippen kannst.
+
+Hat dein Unternehmen MWST-Codes, erscheinen zusätzlich die Felder «MWST-Code» und «Steuer». Sobald ein Code gewählt ist, zeigt Rebell unter der Zeile, wie gebucht wird.
 
 Für eine Buchung mit mehr als zwei Konten (Sammelbuchung) erfasst du zuerst eine einfache Buchung, öffnest sie im Journal und ergänzt dort weitere Zeilen.
 
@@ -43,7 +45,27 @@ Die Nummer des Kontos, das im Haben gebucht wird, z. B. 1020 für die Bank. Vors
 
 **Betrag** (Feld)
 
-Der Betrag in Franken, grösser als null. Du kannst «49», «49.5», «12,30» oder «1'234.50» tippen; Rebell macht daraus immer einen Betrag mit zwei Stellen nach dem Punkt. Derselbe Betrag gilt für Soll und Haben.
+Der Betrag in Franken, grösser als null. Du kannst «49», «49.5», «12,30» oder «1'234.50» tippen; Rebell macht daraus immer einen Betrag mit zwei Stellen nach dem Punkt. Ohne MWST-Code gilt derselbe Betrag für Soll und Haben. Mit MWST-Code sagt die Betragsart des Codes, ob der Betrag die Steuer enthält («Inklusive») oder ob sie dazukommt («Exklusive»).
+
+## erfassung.mwst-code
+
+**MWST-Code** (Feld)
+
+Der Steuercode der Buchung, zum Beispiel «V81» für einen Verkauf mit 8.1% oder «IB81» für Betriebsaufwand mit 8.1% Vorsteuer. Beim Tippen schlägt Rebell die Codes vor, die am Buchungsdatum gültig und nicht gesperrt sind; unter dem Feld steht die Bezeichnung. Ist am Konto ein Code als Vorschlag hinterlegt, füllt Rebell das Feld vor. Leer heisst: Buchung ohne MWST.
+
+Der Code gehört zur Zeile mit dem Aufwand- oder Ertragskonto. Verlangt ein Konto einen MWST-Code (MWST «Ja») oder erlaubt es keinen (MWST «Nein»), richtet sich Rebell danach. Die Codes pflegt der Inhaber unter «Stammdaten › Mehrwertsteuer».
+
+## erfassung.steuer
+
+**Steuer** (Feld)
+
+Der Steuerbetrag, den Rebell aus Betrag, Code und Satz rechnet. Du kannst ihn überschreiben, zum Beispiel wenn auf der Rechnung wegen einer Rundung 8.15 statt 8.10 steht. Dann steht unter dem Feld der gerechnete Betrag und die Abweichung; beides bleibt in der Buchung sichtbar. Leerst du das Feld, gilt wieder der gerechnete Betrag.
+
+## erfassung.so-wird-gebucht
+
+**So wird gebucht** (Anzeige)
+
+Zeigt alle Zeilen, die aus deiner Eingabe entstehen: die Zeile mit dem MWST-Code, die Steuerzeile auf dem Steuerkonto und die Gegenzeile. Die Steuerzeile ergänzt Rebell selbst. Bei Bezugsteuer entstehen zwei Steuerzeilen: die geschuldete Steuer und die Vorsteuer.
 
 ## erfassung.kostenstelle
 

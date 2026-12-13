@@ -1,6 +1,6 @@
 # Datenmodell
 
-Stand 12.12.2026 · Beschreibt die gebauten Tabellen und Regeln auf `main` (Migrationen `packages/db/migrations/0001` bis `0020`). Wird mit jedem Sprint nachgeführt, der am Datenmodell etwas ändert.
+Stand 13.12.2026 · Beschreibt die gebauten Tabellen und Regeln auf `main` (Migrationen `packages/db/migrations/0001` bis `0021`). Wird mit jedem Sprint nachgeführt, der am Datenmodell etwas ändert.
 
 Alle Tabellen liegen im Schema `rebell`. Die Tabellen der Anmeldung (Better Auth) liegen im Schema `auth` und sind hier nicht einzeln aufgeführt.
 
@@ -11,7 +11,7 @@ Alle Tabellen liegen im Schema `rebell`. Die Tabellen der Anmeldung (Better Auth
 3. **Soll gleich Haben** prüft die Datenbank beim Buchen.
 4. **Beträge als Dezimalzahlen** mit zwei Nachkommastellen (`numeric(19,2)`), nie Gleitkomma.
 5. **Wer, wann, über welchen Weg:** Jede Änderung steht im Änderungsprotokoll mit Absender (Benutzer, API-Schlüssel, Agent, System) und Weg (Oberfläche, API, MCP, Agent, Import, System), mit Vorher und Nachher.
-6. **Gültigkeit über Zeit:** MWST-Sätze und Bankverbindungen haben ein «gültig ab»; alte Werte werden nie überschrieben.
+6. **Gültigkeit über Zeit:** Bankverbindungen haben ein «gültig ab»; MWST-Codes tragen einen festen Satz und «Gültig von» und «Gültig bis». Ändert ein Steuersatz, entsteht ein neuer Code; der alte wird begrenzt oder gesperrt und nie überschrieben, sobald er verwendet ist.
 
 ## Mandant und Zugang
 
@@ -39,8 +39,8 @@ Alle Tabellen liegen im Schema `rebell`. Die Tabellen der Anmeldung (Better Auth
 | Tabelle | Wichtige Angaben | Regeln |
 | --- | --- | --- |
 | `konto` | Nummer (3 bis 6 Ziffern), Bezeichnung (mehrsprachig, Deutsch Pflicht), Art (Aktiv, Passiv, Aufwand, Ertrag), Gruppe im KMU-Kontenrahmen, Währung, Standard-MWST-Code, Sammelkonto (Debitoren, Kreditoren), Standard-Sammelkonto, Kostenstelle (pflicht, nicht_erlaubt, optional), MWST (ja, nein, optional), gesperrt | Kontenplan beim Anlegen vollständig oder schlank, danach anpassbar (eigene Konten anlegen, ändern, sperren, löschen; nur Inhaber). Bebucht ist ein Konto, sobald eine Buchungszeile es nennt, auch im Entwurf oder storniert: Nummer und Art bleiben fest, Löschen ist gesperrt. Gesperrt: keine Änderung ausser Aktivieren, kein Löschen, keine neue Buchungszeile. Konten hinter aktiven MWST-Codes weder sperr- noch löschbar. Sammelkonto: mehrere je Art möglich (Debitoren nur an Aktiv-, Kreditoren nur an Passivkonten), Kennzeichen nur am unbebuchten Konto änderbar; je Art höchstens ein Standard, das erste Sammelkonto einer Art wird es von selbst, ein neuer Standard löst den alten ab; der Standard ist weder sperr- noch löschbar; ein Sammelkonto mit aktiven Kunden oder Lieferanten ist nicht sperrbar, eines mit irgendeinem Verweis nicht löschbar (Migration 0017). MWST ja: MWST-Code beim Buchen Pflicht; nein: MWST-Code abgelehnt (nur bei Unternehmen mit MWST). Kostenstelle pflicht: Kostenstelle beim Buchen Pflicht; nicht_erlaubt: Kostenstelle abgelehnt; optional: beides geht (nur wenn das Unternehmen die Kostenstellen aktiviert hat; Storno von «nicht_erlaubt» ausgenommen). Vorgabe für neue Konten ohne Angabe: Aktiv und Passiv nicht_erlaubt, Aufwand und Ertrag pflicht (Migration 0018). Alles in der Datenbank erzwungen (Migrationen 0015, 0017 und 0018) |
-| `mwst_code` | Kürzel, Bezeichnung, Art (Umsatzsteuer, Vorsteuer Material/Dienstleistung, Vorsteuer Investitionen, Bezugsteuer, Privatanteil, Eigenverbrauch, steuerbefreit, ausgenommen, Saldosteuer), Satzart, Ziffer im ESTV-Formular, Steuerkonto, inklusive ja/nein, gesperrt | Der Satz kommt aus `mwst_satz` nach Datum |
-| `mwst_satz` | Satzart (normal, reduziert, Beherbergung), Prozent, gültig ab, Quelle | Unveränderbar; gilt für alle Mandanten |
+| `mwst_code` | Code (Kürzel, 1 bis 10 Zeichen), Bezeichnung, Satz in Prozent (fest am Code), Typ (Umsatzsteuer, Vorsteuer, Bezugsteuer, Andere), Betragsart (inklusive, exklusive, Steuerbetrag, ohne Steuerbuchung), Umsatzsteuerkonto, Vorsteuerkonto, Ziffer 1 und Ziffer 2 des MWST-Abrechnungsformulars, Gültig von, Gültig bis, gesperrt | Seit Sprint 11 (Migration `0021_mwst_stammdaten.sql`). Konten je Typ: Umsatzsteuer nur Umsatzsteuerkonto, Vorsteuer nur Vorsteuerkonto, Bezugsteuer Umsatzsteuerkonto und freiwillig Vorsteuerkonto, Andere genau eines. Bezugsteuer ist immer «exklusive». Sobald eine Buchungszeile den Code nennt (auch im Entwurf), bleiben Code, Satz, Typ und Betragsart fest und der Code ist nicht löschbar. Gesperrte Codes und Codes ausserhalb ihrer Gültigkeit am Steuerdatum lassen sich nicht buchen (Storno ausgenommen) |
+| `mwst_satz` | Satzart (normal, reduziert, Beherbergung), Prozent, gültig ab, Quelle | Unveränderbar; gilt für alle Mandanten. Nachschlagetabelle der ESTV-Sätze; beim Buchen gilt seit Sprint 11 der feste Satz am MWST-Code |
 | `kostenstelle` | Nummer, Bezeichnung, aktiv | Pro Unternehmen; nur deaktivierbar |
 | `zahlungsbedingung` | Kürzel, Bezeichnung, Tage netto, bis zwei Skontostufen (Tage, Prozent), Vorauszahlung, aktiv | Skonto Stufe 2 später und mit kleinerem Satz; nur deaktivierbar |
 | `zahlungsbedingung_rate` | Zahlungsbedingung, Nummer (1 bis 12), Prozent, Tage | Raten zusammen 100 % |
@@ -62,7 +62,7 @@ Gespeichert wird jede Buchung als Kopf mit mindestens zwei Zeilen; damit sind au
 | Tabelle | Wichtige Angaben | Regeln |
 | --- | --- | --- |
 | `buchung` | Unternehmen, Datum (bestimmt die Periode), Belegdatum, Steuerdatum (beide standardmässig gleich dem Datum), Belegnummer, Text, Status (Entwurf, gebucht, storniert), Storno von, storniert durch, Idempotenz-Schlüssel, Quelle (Oberfläche, API, MCP, Agent, Import), erfasst von und wann, gebucht von und wann | Entwurf änderbar und löschbar; gebucht unveränderbar; Belegnummer lückenlos pro Unternehmen, vergeben erst beim Buchen; Idempotenz-Schlüssel eindeutig pro Unternehmen; Storno als Gegenbuchung, nur in offener Periode |
-| `buchungszeile` | Konto, Seite (Soll oder Haben), Betrag, MWST-Code, MWST-Betrag, Bezug MWST (Zeile, zu der die Steuer gehört), Kostenstelle, Geschäftspartner, Text | Summe Soll gleich Summe Haben; Konto mit Kostenstelle «pflicht» nur mit, Konto mit «nicht_erlaubt» nur ohne Kostenstelle buchbar (wenn das Unternehmen die Kostenstellen aktiviert hat; sonst gar keine Kostenstelle); Sammelkonto nur bei aktiviertem Nebenbuch buchbar; Konto mit MWST-Pflicht nur mit MWST-Code buchbar |
+| `buchungszeile` | Konto, Seite (Soll oder Haben), Betrag, MWST-Code, MWST-Betrag (gebuchte Steuer der Zeile), gerechnete Steuer (`mwst_gerechnet`), erfasster Betrag vor der Steuerrechnung (`mwst_eingabe`), Bezug MWST (Zeile, zu der die Steuer gehört), Kostenstelle, Geschäftspartner, Text | Seit Sprint 11 ergänzt Rebell zu jeder Zeile mit MWST-Code die Steuerzeilen selbst (eigene Zeilen mit Code und Bezug auf die Ursprungszeile); weicht der gebuchte vom gerechneten Steuerbetrag ab, wurde er überschrieben. Summe Soll gleich Summe Haben; Konto mit Kostenstelle «pflicht» nur mit, Konto mit «nicht_erlaubt» nur ohne Kostenstelle buchbar (wenn das Unternehmen die Kostenstellen aktiviert hat; sonst gar keine Kostenstelle); Sammelkonto nur bei aktiviertem Nebenbuch buchbar; Konto mit MWST-Pflicht nur mit MWST-Code buchbar |
 | `belegnummer_zaehler` | Letzte Belegnummer pro Unternehmen | |
 
 ## Belegarchiv

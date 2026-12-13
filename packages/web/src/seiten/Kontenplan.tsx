@@ -73,7 +73,7 @@ export function Kontenplan() {
     setUebersprungen(liste);
   };
 
-  const codeName = useMemo(() => new Map((codes.data ?? []).map((c) => [c.id, c.kuerzel])), [codes.data]);
+  const codeName = useMemo(() => new Map((codes.data ?? []).map((c) => [c.id, c.code])), [codes.data]);
   const sichtbar = useMemo(() => {
     const s = suche.trim().toLowerCase();
     return (konten.data ?? []).filter(
@@ -554,7 +554,7 @@ function KontoDialog({ u, konto, mitKostenstelle, vergeben, schliessen, fertig }
                   <option value="">Keiner</option>
                   {aktiveCodes.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.kuerzel} {text(c.bezeichnung)}
+                      {c.code} {c.bezeichnung}
                     </option>
                   ))}
                 </select>
