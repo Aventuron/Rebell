@@ -1,6 +1,6 @@
 # Sprint 10: Menu anpassen
 
-Stand 13.12.2026 · Inhalt von Reto bestimmt (13.12.2026) · Abnahme durch Reto offen
+Stand 13.12.2026 · Inhalt von Reto bestimmt (13.12.2026) · von Reto abgenommen am 13.12.2026
 
 | | |
 | --- | --- |
@@ -48,7 +48,7 @@ Mit dem Vorschlag vorgelegt und mit Retos Startfreigabe («Passt») angenommen:
 4. Die Gruppe «Mehrwertsteuer» (Abrechnung) bleibt unverändert. «Mehrwertsteuer» steht damit zweimal im Menu: als Gruppe für die Abrechnung und unter «Stammdaten» für die Grundlagen.
 5. Die Kurzbefehle in der Ansicht Retro bleiben unverändert.
 
-Abweichung vom Vorschlag, bei der Abnahme von Reto zu bestätigen:
+Abweichung vom Vorschlag, Reto bei der Abnahme vorgelegt und mit der Abnahme angenommen:
 
 6. Der Vorschlag sah vor, die Hilfedatei `docs/InApp/einstellungen-kontenplan.md` in `stammdaten-kontenplan.md` umzubenennen. Das unterbleibt: Nach `docs/InApp/README.md` ist der Dateiname gleich dem Schlüssel des Menupunkts, und Kennungen werden nie geändert. Angepasst ist nur die Zeile `menu: Stammdaten › Kontenplan`. Für Kunden ist die Kennung nirgends sichtbar.
 7. Der Favorit zum neuen Punkt heisst «Mehrwertsteuer» ohne Zusatz, weil kein zweiter Unterpunkt so heisst (die Gruppe «Mehrwertsteuer» ist kein Unterpunkt).
@@ -70,16 +70,16 @@ Lokal grün am 13.12.2026: Oberfläche 34 Tests und 66 Abläufe im Browser (davo
 ## Für das Ausrollen
 
 1. Keine neuen Werte in der SOPS-Datei, kein neuer Dienst, keine Migration.
-2. Nur der Container `web-test` ändert sich.
+2. Geändert ist nur die Oberfläche. Beim Ausrollen von fc21f95 am 13.12.2026 mit `infra/scripts/deploy.sh test` wurden `web-test` und `api-test` neu erstellt (wenige Sekunden Neustart der Test-API); `pg-test` und alle Beta-Dienste blieben unverändert, Gesundheit ok.
 
 ## Checkliste vor Abschluss
 
-Wird bei der Abnahme mit Reto abgehakt.
+Mit Retos Abnahme vom 13.12.2026 abgehakt («ok» auf die vorgelegte Checkliste). Auf der Testumgebung geprüft wurde der Stand fc21f95.
 
-- [ ] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
-- [ ] `dokumentation/`: alle Dateien geprüft, keine Änderung nötig (die Gliederung des Menus ist dort nicht beschrieben; API, MCP und Datenmodell sind unverändert)
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Weg zum Kontenplan), `docs/support/wissensbasis.md` (zwei Stellen «Stammdaten › Kontenplan»), `docs/InApp/einstellungen-kontenplan.md` (Zeile `menu`), `docs/InApp/rahmen.md` (Bereiche nur für Inhaber), `docs/InApp/README.md` (Verzeichnis, Platzhalter)
-- [ ] `sprints/`: dieses Dokument
+- [x] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
+- [x] `dokumentation/`: alle Dateien geprüft, keine Änderung nötig (die Gliederung des Menus ist dort nicht beschrieben; API, MCP und Datenmodell sind unverändert)
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Weg zum Kontenplan), `docs/support/wissensbasis.md` (zwei Stellen «Stammdaten › Kontenplan»), `docs/InApp/einstellungen-kontenplan.md` (Zeile `menu`), `docs/InApp/rahmen.md` (Bereiche nur für Inhaber), `docs/InApp/README.md` (Verzeichnis, Platzhalter)
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
