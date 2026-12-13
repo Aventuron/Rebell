@@ -25,7 +25,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.65.2",
     "@rebell/api": "workspace:*",
     "@rebell/db": "workspace:*",
     "@types/qrcode": "1.5.6",
