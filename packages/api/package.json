@@ -25,7 +25,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@rebell/db": "workspace:*",
     "@rebell/domain": "workspace:*",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.30",
     "fastify": "5.12.8",
     "graphql": "17.1.0",
     "mercurius": "16.13.0",
