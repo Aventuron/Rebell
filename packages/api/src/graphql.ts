@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import mercurius from "mercurius";
 import { FachFehler } from "@rebell/domain";
-import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, kontoSaldo, kostenstellenListe, partnerListe, zahlungsbedingungenListe, protokollBuchung, profilLesen, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
+import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, mwstCodesListe, kontoSaldo, kostenstellenListe, partnerListe, zahlungsbedingungenListe, protokollBuchung, profilLesen, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
 
 /**
  * GraphQL, nur lesend (F5): dieselben Rechte wie REST und MCP, weil jede Abfrage im Kontext
@@ -44,7 +44,17 @@ const schema = /* GraphQL */ `
   type Zahlungsbedingung { id: ID! kuerzel: String! bezeichnung: String! tageNetto: Int! skonto: [Skonto!]! vorauszahlung: Boolean! raten: [Rate!]! aktiv: Boolean! }
   type KontoKurz { id: ID! nummer: String! bezeichnung: String! art: String! }
   type Saldo { konto: KontoKurz! soll: Betrag! haben: Betrag! saldo: Betrag! }
-  type Buchungszeile { zeile: Int! kontoId: ID! kontoNummer: String! seite: Seite! betrag: Betrag! mwstBetrag: Betrag text: String kostenstelleId: ID geschaeftspartnerId: ID }
+  type Buchungszeile {
+    zeile: Int! kontoId: ID! kontoNummer: String! seite: Seite! betrag: Betrag!
+    mwstCodeId: ID "MWST-Code, z. B. V81" mwstCode: String "gebuchter Steuerbetrag" mwstBetrag: Betrag "aus Code und Satz gerechnet" mwstGerechnet: Betrag
+    "erfasster Betrag vor der Steuerrechnung" erfassterBetrag: Betrag "Steuerzeile: Nummer der Zeile, zu der sie gehört" mwstBezugZeile: Int
+    text: String kostenstelleId: ID geschaeftspartnerId: ID
+  }
+  "Steuercode der Stammdaten › Mehrwertsteuer: fester Satz, Konten als Kontonummern, Ziffern des MWST-Abrechnungsformulars"
+  type MwstCode {
+    id: ID! code: String! bezeichnung: String! satz: String! typ: String! betragsart: String! umsatzsteuerKonto: String vorsteuerKonto: String
+    ziffer1: String ziffer2: String gueltigVon: Datum gueltigBis: Datum gesperrt: Boolean! "eine Buchungszeile nennt den Code" verwendet: Boolean!
+  }
   type Buchung {
     id: ID! unternehmenId: ID! datum: Datum! "Datum auf dem Beleg" belegdatum: Datum! "bestimmt bei vereinbartem Entgelt die MWST-Periode" steuerdatum: Datum!
     belegnummer: String text: String! status: Status!
@@ -82,6 +92,8 @@ const schema = /* GraphQL */ `
     saldo(unternehmenId: ID!, kontonummer: String!, bis: Datum): Saldo!
     buchungen(unternehmenId: ID!, status: Status, von: Datum, bis: Datum, nach: ID, anzahl: Int): Buchungsseite!
     buchung(id: ID!): Buchung!
+    "Steuercodes (Stammdaten › Mehrwertsteuer)"
+    mwstCodes(unternehmenId: ID!): [MwstCode!]!
     kostenstellen(unternehmenId: ID!): [Kostenstelle!]!
     zahlungsbedingungen(unternehmenId: ID!): [Zahlungsbedingung!]!
     geschaeftspartner(unternehmenId: ID!, suche: String, rolle: PartnerRolle): [Geschaeftspartner!]!
@@ -126,6 +138,7 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
           ausfuehren(req, async (trx, k) =>
             (await kontenListe(trx, k, a.unternehmenId)).map((kt) => ({ ...kt, bezeichnung: text(kt.bezeichnung), mwstCodeId: kt.mwst_code_id, sammelkontoStandard: kt.sammelkonto_standard })),
           ),
+        mwstCodes: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => mwstCodesListe(trx, k, a.unternehmenId)),
         kostenstellen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => kostenstellenListe(trx, k, a.unternehmenId)),
         zahlungsbedingungen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => zahlungsbedingungenListe(trx, k, a.unternehmenId)),
         geschaeftspartner: (_: unknown, a: { unternehmenId: string; suche?: string; rolle?: "kunde" | "lieferant" }, { req }: Ctx) =>

@@ -43,6 +43,17 @@ import {
   type Sammelkonto,
   type SammelaktionEingabe,
   kontengruppen,
+  mwstCodesListe,
+  mwstCodeAnlegen,
+  mwstCodeAendern,
+  mwstCodeLoeschen,
+  mwstCodesSammelaktion,
+  mwstCodesErgaenzen,
+  steuerVorschau,
+  MWST_SAMMELAKTION_MAX,
+  type MwstCodeEingabe,
+  type MwstSammelAktion,
+  type ZeileDaten,
   type KontoArt,
   type KontoEingabe,
   type KontoMwst,
@@ -867,16 +878,171 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     },
   );
 
-  app.get<U>("/v1/unternehmen/:unternehmenId/mwst-codes", { schema: { tags: ["Stammdaten"], summary: "MWST-Codes", params: UP, response: fehler(401, 403) } }, (req) =>
-    als(req, async (trx, k) => {
-      if (!k.lesen.includes(req.params.unternehmenId)) throw new FachFehler("keine_berechtigung");
-      return trx
-        .selectFrom("rebell.mwst_code")
-        .select(["id", "kuerzel", "bezeichnung", "art", "satzart", "saldo_satz_nr", "ziffer", "konto_id", "gesperrt"])
-        .where("unternehmen_id", "=", req.params.unternehmenId)
-        .orderBy("kuerzel")
-        .execute();
-    }),
+  // ---------------- MWST-Codes (Sprint 11): Stammdaten › Mehrwertsteuer ----------------
+  const MwstP = { type: "object", required: ["unternehmenId", "code"], properties: { unternehmenId: Uuid, code: { type: "string", pattern: "^[A-Z0-9][A-Z0-9-]{0,9}$" } } };
+  const kontoOderLeer = { type: "string", pattern: "^\\d{3,6}$", nullable: true };
+  const mwstFelder = {
+    code: { type: "string", pattern: "^[A-Z0-9][A-Z0-9-]{0,9}$", description: "1 bis 10 Zeichen: Grossbuchstaben, Ziffern, Bindestrich; im Unternehmen eindeutig. Diesen Code wählt man beim Buchen." },
+    bezeichnung: { type: "string", minLength: 1, maxLength: 120 },
+    satz: { type: "string", pattern: "^\\d{1,3}(\\.\\d{1,2})?$", description: "Fester Satz in Prozent, 0 bis 100, z. B. \"8.1\"" },
+    typ: { type: "string", enum: ["umsatzsteuer", "vorsteuer", "bezugsteuer", "andere"], description: "bezugsteuer: geschuldete Steuer auf das Umsatzsteuerkonto und zugleich Vorsteuer auf das Vorsteuerkonto" },
+    betragsart: {
+      type: "string", enum: ["inklusive", "exklusive", "steuerbetrag", "ohne"],
+      description: "inklusive: der erfasste Betrag enthält die Steuer; exklusive: die Steuer kommt dazu; steuerbetrag: der ganze Betrag ist Steuer (100 %); ohne: es wird keine Steuer gerechnet. Gilt beim Buchen und lässt sich dort nicht übersteuern.",
+    },
+    umsatzsteuerKonto: { ...kontoOderLeer, description: "Kontonummer. Typ umsatzsteuer und bezugsteuer: Pflicht; vorsteuer: nicht erlaubt; andere: genau eines der beiden Konten" },
+    vorsteuerKonto: { ...kontoOderLeer, description: "Kontonummer. Typ vorsteuer: Pflicht; umsatzsteuer: nicht erlaubt; bezugsteuer: freiwillig (ohne geht die Vorsteuer auf das Konto der Buchungszeile)" },
+    ziffer1: { type: "string", pattern: "^\\d{3}$", nullable: true, description: "Ziffer des MWST-Abrechnungsformulars (bei Bezugsteuer: geschuldete Steuer, z. B. 383)" },
+    ziffer2: { type: "string", pattern: "^\\d{3}$", nullable: true, description: "zweite Ziffer des Formulars (bei Bezugsteuer: Vorsteuer, z. B. 405)" },
+    gueltigVon: { ...Datum, nullable: true, description: "leer: ohne Anfang. Massgebend ist das Steuerdatum der Buchung." },
+    gueltigBis: { ...Datum, nullable: true, description: "leer: ohne Ende" },
+    gesperrt: { type: "boolean", description: "gesperrte Codes lassen sich beim Buchen nicht wählen" },
+  };
+  const MwstCode = {
+    type: "object",
+    properties: {
+      id: Uuid, code: { type: "string" }, bezeichnung: { type: "string" }, satz: { type: "string" }, typ: { type: "string" }, betragsart: { type: "string" },
+      umsatzsteuerKonto: { type: "string", nullable: true }, vorsteuerKonto: { type: "string", nullable: true }, ziffer1: { type: "string", nullable: true }, ziffer2: { type: "string", nullable: true },
+      gueltigVon: { type: "string", nullable: true }, gueltigBis: { type: "string", nullable: true }, gesperrt: { type: "boolean" },
+      verwendet: { type: "boolean", description: "eine Buchungszeile nennt den Code (auch im Entwurf): Code, Satz, Typ und Betragsart sind fest, Löschen geht nicht" },
+    },
+  };
+
+  app.get<U>(
+    "/v1/unternehmen/:unternehmenId/mwst-codes",
+    { schema: { tags: ["Stammdaten"], summary: "MWST-Codes (Stammdaten › Mehrwertsteuer)", params: UP, response: { 200: { type: "array", items: MwstCode }, ...fehler(401, 403) } } },
+    (req) => als(req, (trx, k) => mwstCodesListe(trx, k, req.params.unternehmenId)),
+  );
+
+  app.post<U & { Body: MwstCodeEingabe & { code: string; bezeichnung: string; satz: string; typ: MwstCodeEingabe["typ"] & string; betragsart: MwstCodeEingabe["betragsart"] & string } }>(
+    "/v1/unternehmen/:unternehmenId/mwst-codes",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "MWST-Code anlegen (nur Inhaber)",
+        description: "Legt einen Steuercode mit festem Satz an. Ändert sich ein Steuersatz, wird ein neuer Code angelegt und der alte mit «gueltigBis» begrenzt oder gesperrt.",
+        params: UP,
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, required: ["code", "bezeichnung", "satz", "typ", "betragsart"], properties: mwstFelder },
+        response: { 201: MwstCode, ...fehler(400, 401, 403, 404, 409, 422) },
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      const r = await als(req, (trx, k) => mwstCodeAnlegen(trx, k, req.params.unternehmenId, req.body));
+      return reply.status(201).send(r);
+    },
+  );
+
+  // Sammelaktion und Ergänzen stehen vor den Wegen mit :code (feste Wege haben ohnehin Vorrang)
+  app.post<U & { Body: { aktion: MwstSammelAktion; codes: string[]; nurPruefen?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/mwst-codes/sammelaktion",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Mehrere MWST-Codes sperren, aktivieren oder löschen (nur Inhaber)",
+        description:
+          "Jeder Code wird einzeln geprüft: Was erlaubt ist, wird ausgeführt und steht unter «erledigt»; jeder andere bleibt, wie er ist, und steht mit Fehlercode unter «uebersprungen» " +
+          "(z. B. mwst_code_verwendet beim Löschen, nicht_gefunden, unveraendert). Mit «nurPruefen» wird nichts gespeichert.",
+        params: UP,
+        headers: idemKopf,
+        body: {
+          type: "object", additionalProperties: false, required: ["aktion", "codes"],
+          properties: {
+            aktion: { type: "string", enum: ["sperren", "aktivieren", "loeschen"] },
+            codes: { type: "array", minItems: 1, maxItems: MWST_SAMMELAKTION_MAX, items: { type: "string", pattern: "^[A-Z0-9][A-Z0-9-]{0,9}$" } },
+            nurPruefen: { type: "boolean" },
+          },
+        },
+        response: {
+          200: {
+            type: "object",
+            properties: {
+              aktion: { type: "string" },
+              nurPruefen: { type: "boolean" },
+              erledigt: { type: "array", items: { type: "object", properties: { code: { type: "string" }, bezeichnung: { type: "string" } } } },
+              uebersprungen: { type: "array", items: { type: "object", properties: { code: { type: "string" }, bezeichnung: { type: "string", nullable: true }, fehler: { type: "string" }, meldung: { type: "string" } } } },
+            },
+          },
+          ...fehler(400, 401, 403),
+        },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => mwstCodesSammelaktion(trx, k, req.params.unternehmenId, req.body));
+    },
+  );
+
+  app.post<U>(
+    "/v1/unternehmen/:unternehmenId/mwst-codes/ergaenzen",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Fehlende MWST-Codes aus der Vorgabe ergänzen (nur Inhaber)",
+        description: "Legt die Codes der Vorgabe zur MWST-Methode des Unternehmens an, die noch fehlen. Bestehende Codes bleiben unverändert. Von sich aus wiederholbar.",
+        params: UP,
+        response: { 200: { type: "object", properties: { angelegt: { type: "array", items: { type: "string" } } } }, ...fehler(401, 403, 404) },
+      },
+    },
+    (req) => als(req, (trx, k) => mwstCodesErgaenzen(trx, k, req.params.unternehmenId)),
+  );
+
+  app.patch<U & { Params: { code: string }; Body: MwstCodeEingabe }>(
+    "/v1/unternehmen/:unternehmenId/mwst-codes/:code",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "MWST-Code ändern, sperren oder aktivieren (nur Inhaber)",
+        description:
+          "Nur die angegebenen Felder ändern sich. Verwendeter Code (eine Buchungszeile nennt ihn, auch im Entwurf): Code, Satz, Typ und Betragsart bleiben fest (mwst_code_verwendet); " +
+          "Bezeichnung, Konten, Ziffern, Gültigkeit und Sperre lassen sich ändern.",
+        params: MwstP,
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, minProperties: 1, properties: mwstFelder },
+        response: { 200: MwstCode, ...fehler(400, 401, 403, 404, 409, 422) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => mwstCodeAendern(trx, k, req.params.unternehmenId, req.params.code, req.body));
+    },
+  );
+
+  app.delete<U & { Params: { code: string } }>(
+    "/v1/unternehmen/:unternehmenId/mwst-codes/:code",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "MWST-Code löschen (nur Inhaber; nur unverwendet und nicht als Vorschlag an einem Konto hinterlegt)",
+        params: MwstP,
+        response: fehler(401, 403, 404, 409, 422),
+      },
+    },
+    async (req, reply) => {
+      await als(req, (trx, k) => mwstCodeLoeschen(trx, k, req.params.unternehmenId, req.params.code));
+      return reply.status(204).send();
+    },
+  );
+
+  app.post<U & { Body: { datum: string; steuerdatum?: string; zeilen: ZeileDaten[] } }>(
+    "/v1/unternehmen/:unternehmenId/buchungen/vorschau",
+    {
+      schema: {
+        tags: ["Buchungen"],
+        summary: "So wird gebucht: Steuer rechnen, ohne zu speichern",
+        description:
+          "Rechnet für die erfassten Zeilen die Steuer aus den MWST-Codes, genau wie beim Erfassen, und liefert alle Zeilen samt den Steuerzeilen, die Rebell ergänzt. Es wird nichts gespeichert. " +
+          "Die Zeilen müssen nicht ausgeglichen sein; «summeSoll» und «summeHaben» zeigen den Stand.",
+        params: UP,
+        body: {
+          type: "object", additionalProperties: false, required: ["datum", "zeilen"],
+          properties: { datum: Datum, steuerdatum: Datum, zeilen: { type: "array", minItems: 1, maxItems: 500, items: { $ref: "Buchungszeile#" } } },
+        },
+        response: fehler(400, 401, 403, 422),
+      },
+    },
+    (req) => als(req, (trx, k) => steuerVorschau(trx, k, req.params.unternehmenId, req.body)),
   );
 
   app.get("/v1/mwst-saetze", { schema: { tags: ["Stammdaten"], summary: "MWST-Sätze der ESTV mit gültig ab" } }, (req) =>

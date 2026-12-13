@@ -2,7 +2,7 @@
  * Sprint 10 «Menu anpassen» im Browser, gegen die echte API.
  * Läuft nach den Sprint-Dateien (gleiche Testdatenbank): Anna Neukundin ist Inhaberin der Neukundin Treuhand.
  * Geprüft wird das Unternehmens-Menu: die Gruppe «Stammdaten» vor «Einstellungen» mit «Kontenplan» und dem
- * Platzhalter «Mehrwertsteuer», nur für Inhaber; der Favorit «Kontenplan» behält seinen Schlüssel.
+ * Punkt «Mehrwertsteuer» (seit Sprint 11 eine eigene Seite), nur für Inhaber; der Favorit «Kontenplan» behält seinen Schlüssel.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -65,12 +65,12 @@ test("AK3: «Kontenplan» öffnet die bisherige Seite unter der bisherigen Adres
   await bild("1-stammdaten-kontenplan");
 });
 
-test("AK4: «Mehrwertsteuer» unter Stammdaten ist ein Platzhalter mit Bereich «Stammdaten»", async () => {
+test("AK4: «Mehrwertsteuer» unter Stammdaten öffnet die Seite der Steuercodes (seit Sprint 11, vorher Platzhalter) mit Bereich «Stammdaten»", async () => {
   await (await aufklappen("Stammdaten")).getByRole("link", { name: "Mehrwertsteuer", exact: true }).click();
-  await expect(seite).toHaveURL(new RegExp(`/u/${u}/bald/stammdaten-mwst$`));
+  await expect(seite).toHaveURL(new RegExp(`/u/${u}/mehrwertsteuer$`));
   await expect(seite.getByRole("heading", { level: 1, name: "Mehrwertsteuer" })).toBeVisible();
   await expect(seite.getByRole("main")).toContainText("Stammdaten");
-  await expect(seite.getByRole("main")).toContainText("Platzhalter");
+  await expect(seite.locator("table.mwstcodes tbody tr").first()).toBeVisible();
   await bild("2-stammdaten-mehrwertsteuer");
 });
 
@@ -108,7 +108,7 @@ for (const ansicht of ["hell", "retro"] as const) {
   test(`AK7: Ansicht ${ansicht}: kein Menutitel bricht um, Barrierefreiheit ohne Befund`, async () => {
     for (const dichte of ["uebersichtlich", "kompakt"]) {
       expect(await setzen({ ansicht, dichte })).toBe(200);
-      await seite.goto(`/u/${u}/bald/stammdaten-mwst`);
+      await seite.goto(`/u/${u}/mehrwertsteuer`);
       await expect(seite.getByRole("heading", { level: 1, name: "Mehrwertsteuer" })).toBeVisible();
       await expect(seite.locator("html")).toHaveAttribute("data-ansicht", ansicht);
       await aufklappen("Einstellungen");

@@ -6,6 +6,7 @@ import { BuchungSeite } from "./seiten/Buchung.js";
 import { Sicherheit } from "./seiten/Sicherheit.js";
 import { Einstellungen } from "./seiten/Einstellungen.js";
 import { Kontenplan } from "./seiten/Kontenplan.js";
+import { Mehrwertsteuer } from "./seiten/Mehrwertsteuer.js";
 import { Berichte } from "./seiten/Berichte.js";
 import { Archiv } from "./seiten/Belege.js";
 import { Uebernahme } from "./seiten/Uebernahme.js";
@@ -22,6 +23,7 @@ const journal = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/journal
 const buchung = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/buchungen/$b", component: BuchungSeite });
 const einstellungen = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/einstellungen", component: Einstellungen });
 const kontenplan = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/kontenplan", component: Kontenplan });
+const mehrwertsteuer = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/mehrwertsteuer", component: Mehrwertsteuer });
 const berichte = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/berichte/$art", component: Berichte });
 const archiv = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/archiv", component: Archiv });
 const uebernahme = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/uebernahme", component: Uebernahme });
@@ -40,7 +42,7 @@ const passwortVergessen = createRoute({ getParentRoute: () => wurzel, path: "/pa
 const passwortNeu = createRoute({ getParentRoute: () => wurzel, path: "/passwort-neu", component: PasswortNeu });
 const admin = createRoute({ getParentRoute: () => wurzel, path: "/admin", component: Admin });
 
-export const router = createRouter({ routeTree: wurzel.addChildren([start, home, buchungErfassen, platzhalter, global, journal, buchung, berichte, archiv, uebernahme, einstellungen, kontenplan, sicherheit, profil, emailWechsel, registrieren, emailBestaetigen, passwortVergessen, passwortNeu, admin]) });
+export const router = createRouter({ routeTree: wurzel.addChildren([start, home, buchungErfassen, platzhalter, global, journal, buchung, berichte, archiv, uebernahme, einstellungen, kontenplan, mehrwertsteuer, sicherheit, profil, emailWechsel, registrieren, emailBestaetigen, passwortVergessen, passwortNeu, admin]) });
 
 declare module "@tanstack/react-router" {
   interface Register {

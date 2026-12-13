@@ -5,7 +5,7 @@ titel: Kontenplan
 adresse: /u/$u/kontenplan
 menu: Stammdaten › Kontenplan
 bausteine: [rahmen]
-stand: Sprint 10
+stand: Sprint 11
 ---
 
 # Kontenplan
@@ -200,7 +200,7 @@ Die Einstellung wirkt nur bei Unternehmen, die mit MWST abrechnen, und gilt für
 
 **MWST-Code (Vorschlag)** (Auswahl)
 
-Der MWST-Code, der zu diesem Konto üblicherweise gehört. Bei MWST «Nein» ist das Feld leer.
+Der MWST-Code, der zu diesem Konto üblicherweise gehört. Beim Erfassen einer Buchung füllt Rebell damit das Feld «MWST-Code» vor. Zur Wahl stehen die aktiven Codes aus «Stammdaten › Mehrwertsteuer». Bei MWST «Nein» ist das Feld leer.
 
 ## einstellungen-kontenplan.kostenstelle
 

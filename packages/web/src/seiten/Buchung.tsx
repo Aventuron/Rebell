@@ -1,11 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { AlertDialog, Dialog } from "radix-ui";
-import { api, type Buchung, type Seite } from "../api.js";
-import { betragAnzeigen, betragLesen, datumAnzeigen, datumLesen, heute, summe } from "../eingabe.js";
+import { api, type Buchung, type Seite, type Zeile } from "../api.js";
+import { betragAnzeigen, betragLesen, datumAnzeigen, datumLesen, differenz, heute, summe } from "../eingabe.js";
 import { BelegeZurBuchung } from "./Belege.js";
-import { KontoListe, KostenstellenListe, useKonten, useKostenstellen } from "./konten.js";
+import { KontoListe, KostenstellenListe, MwstCodeListe, useKonten, useKostenstellen, useMwstCodes } from "./konten.js";
 
 const WEG: Record<string, string> = { api: "API", mcp: "Claude (MCP)", system: "System" };
 
@@ -80,6 +80,46 @@ export function BuchungSeite() {
 
 type Konten = ReturnType<typeof useKonten>;
 
+/** Zeilen einer Buchung: Steuerzeilen, die Rebell ergänzt hat, sind gekennzeichnet; ein angepasster Steuerbetrag zeigt die Abweichung */
+function Zeilentabelle({ zeilen, konten, titel }: { zeilen: Zeile[]; konten: Konten; titel: string }) {
+  const mitMwst = zeilen.some((z) => z.mwstCode);
+  return (
+    <div className="tabellenbereich"><table className="raster" aria-label={titel}>
+      <thead>
+        <tr>
+          <th>Konto</th>
+          <th className="zahl">Soll</th>
+          <th className="zahl">Haben</th>
+          {mitMwst && <th>MWST-Code</th>}
+          <th>Text</th>
+        </tr>
+      </thead>
+      <tbody>
+        {zeilen.map((z, i) => (
+          <tr key={z.zeile ?? i} className={z.mwstBezugZeile != null ? "steuerzeile" : undefined}>
+            <td>
+              {z.kontoNummer} {konten.name(z.kontoNummer ?? "")}
+            </td>
+            <td className="zahl">{z.seite === "S" ? betragAnzeigen(z.betrag) : ""}</td>
+            <td className="zahl">{z.seite === "H" ? betragAnzeigen(z.betrag) : ""}</td>
+            {mitMwst && (
+              <td>
+                {z.mwstBezugZeile != null ? <span className="marke grau">Steuerzeile</span> : (z.mwstCode ?? "")}
+                {z.mwstBezugZeile == null && z.mwstBetrag && z.mwstGerechnet && z.mwstBetrag !== z.mwstGerechnet && (
+                  <span className="marke">
+                    Steuer {betragAnzeigen(z.mwstBetrag)}, gerechnet {betragAnzeigen(z.mwstGerechnet)}, Abweichung {betragAnzeigen(differenz(z.mwstBetrag, z.mwstGerechnet))}
+                  </span>
+                )}
+              </td>
+            )}
+            <td>{z.text}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  );
+}
+
 function Ansicht({ x, konten }: { x: Buchung; konten: Konten }) {
   return (
     <>
@@ -89,28 +129,7 @@ function Ansicht({ x, konten }: { x: Buchung; konten: Konten }) {
         <dt>Text</dt>
         <dd>{x.text}</dd>
       </dl>
-      <div className="tabellenbereich"><table className="raster" aria-label="Zeilen">
-        <thead>
-          <tr>
-            <th>Konto</th>
-            <th className="zahl">Soll</th>
-            <th className="zahl">Haben</th>
-            <th>Text</th>
-          </tr>
-        </thead>
-        <tbody>
-          {x.zeilen.map((z) => (
-            <tr key={z.zeile}>
-              <td>
-                {z.kontoNummer} {konten.name(z.kontoNummer ?? "")}
-              </td>
-              <td className="zahl">{z.seite === "S" ? betragAnzeigen(z.betrag) : ""}</td>
-              <td className="zahl">{z.seite === "H" ? betragAnzeigen(z.betrag) : ""}</td>
-              <td>{z.text}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table></div>
+      <Zeilentabelle zeilen={x.zeilen} konten={konten} titel="Zeilen" />
     </>
   );
 }
@@ -120,12 +139,16 @@ interface ZeileEingabe {
   kst: string;
   soll: string;
   haben: string;
+  /** MWST-Code der Zeile und überschriebener Steuerbetrag (leer: der gerechnete gilt) */
+  mwst: string;
+  steuer: string;
   text: string;
 }
 
 function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Konten }) {
   const qc = useQueryClient();
   const kst = useKostenstellen(u);
+  const mwstCodes = useMwstCodes(u);
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   const navigate = useNavigate();
   const [datum, setDatum] = useState(datumAnzeigen(x.datum));
@@ -135,21 +158,26 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
   const mitKostenstelle = unternehmen.data?.find((y) => y.id === u)?.kostenstellen_aktiv === true || zeilen.some((z) => z.kst.trim() !== "");
   const [fehler, setFehler] = useState("");
   const [geaendert, setGeaendert] = useState(false);
+  const erfasst = useMemo(() => x.zeilen.filter((z) => z.mwstBezugZeile == null), [x]);
+  const mitMwst = mwstCodes.liste.length > 0 || erfasst.some((z) => z.mwstCode);
 
   useEffect(() => {
     setZeilen(
-      x.zeilen.map((z) => ({
+      // Die Steuerzeilen ergänzt Rebell beim Speichern neu: bearbeitet werden die erfassten Zeilen mit dem erfassten Betrag
+      erfasst.map((z) => ({
         konto: z.kontoNummer ?? "",
         kst: z.kostenstelleId ? (kst.nachId.get(z.kostenstelleId)?.nummer ?? "") : "",
-        soll: z.seite === "S" ? z.betrag : "",
-        haben: z.seite === "H" ? z.betrag : "",
+        soll: z.seite === "S" ? (z.erfassterBetrag ?? z.betrag) : "",
+        haben: z.seite === "H" ? (z.erfassterBetrag ?? z.betrag) : "",
+        mwst: z.mwstCode ?? "",
+        steuer: z.mwstBetrag && z.mwstGerechnet && z.mwstBetrag !== z.mwstGerechnet ? z.mwstBetrag : "",
         text: z.text ?? "",
       })),
     );
     setDatum(datumAnzeigen(x.datum));
     setText(x.text);
     setGeaendert(false);
-  }, [x, kst.nachId]);
+  }, [x, erfasst, kst.nachId]);
 
   const neuLaden = () =>
     Promise.all([
@@ -192,10 +220,16 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
         const seite: Seite = s ? "S" : "H";
         const ks = z.kst.trim() ? kst.nachNummer.get(z.kst.trim()) : undefined;
         if (z.kst.trim() && !ks) throw new Error(`Zeile ${i + 1}: Kostenstelle ${z.kst} gibt es nicht`);
+        const c = z.mwst.trim() ? mwstCodes.nachCode.get(z.mwst.trim().toUpperCase()) : undefined;
+        if (z.mwst.trim() && !c) throw new Error(`Zeile ${i + 1}: MWST-Code ${z.mwst} gibt es nicht`);
+        const st = z.steuer.trim() ? betragLesen(z.steuer) : null;
+        if (z.steuer.trim() && !st) throw new Error(`Zeile ${i + 1}: Steuer ungültig (z. B. 8.10)`);
+        if (st && !c) throw new Error(`Zeile ${i + 1}: Steuer ohne MWST-Code`);
         // Partner der Zeile bleibt erhalten (Erfassung über API oder Claude)
-        const vorher = x.zeilen[i];
+        const vorher = erfasst[i];
         return {
           kontoId: k.id, seite, betrag: (s ?? h)!, text: z.text.trim() || null, kostenstelleId: ks?.id ?? null,
+          mwstCodeId: c?.id ?? null, ...(st ? { mwstBetrag: st } : {}),
           geschaeftspartnerId: vorher && vorher.kontoId === k.id ? (vorher.geschaeftspartnerId ?? null) : null,
         };
       });
@@ -212,8 +246,26 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
     }
   }
 
-  const sollSumme = summe(zeilen.map((z) => betragLesen(z.soll)).filter((b): b is string => !!b));
-  const habenSumme = summe(zeilen.map((z) => betragLesen(z.haben)).filter((b): b is string => !!b));
+  // «So wird gebucht»: Rebell rechnet die Steuer aus den Codes; die Summen gelten samt den Steuerzeilen
+  const gelesen = useMemo(() => {
+    try {
+      return eingabeLesen();
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zeilen, datum, text, konten, kst, mwstCodes]);
+  const mitCode = gelesen?.zeilen.some((z) => z.mwstCodeId) === true;
+  const vorschau = useQuery({
+    queryKey: ["steuer-vorschau", u, gelesen?.datum, gelesen?.zeilen],
+    queryFn: () => api.steuerVorschau(u, { datum: gelesen!.datum, zeilen: gelesen!.zeilen }),
+    enabled: mitCode,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+  const gerechnet = mitCode && vorschau.data && !vorschau.isError ? vorschau.data : null;
+  const sollSumme = gerechnet?.summeSoll ?? summe(zeilen.map((z) => betragLesen(z.soll)).filter((b): b is string => !!b));
+  const habenSumme = gerechnet?.summeHaben ?? summe(zeilen.map((z) => betragLesen(z.haben)).filter((b): b is string => !!b));
 
   return (
     <form onSubmit={absenden} aria-label="Entwurf bearbeiten">
@@ -231,6 +283,8 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
             <th>Konto</th>
             <th className="zahl">Soll</th>
             <th className="zahl">Haben</th>
+            {mitMwst && <th>MWST-Code</th>}
+            {mitMwst && <th className="zahl">Steuer</th>}
             {mitKostenstelle && <th>Kostenstelle</th>}
             <th>Text</th>
             <th />
@@ -249,6 +303,20 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
               <td>
                 <input aria-label={`Haben Zeile ${i + 1}`} className="zahl" value={z.haben} onChange={(e) => aendere(i, "haben", e.target.value)} size={10} />
               </td>
+              {mitMwst && (
+                <td>
+                  <input aria-label={`MWST-Code Zeile ${i + 1}`} value={z.mwst} onChange={(e) => aendere(i, "mwst", e.target.value.toUpperCase())} list="mwst-codes" size={7} />
+                </td>
+              )}
+              {mitMwst && (
+                <td>
+                  <input
+                    aria-label={`Steuer Zeile ${i + 1}`} className="zahl" size={8} disabled={!z.mwst.trim()}
+                    value={z.steuer !== "" ? z.steuer : (gerechnet?.zeilen[i]?.mwstGerechnet ? betragAnzeigen(gerechnet.zeilen[i]!.mwstGerechnet!) : "")}
+                    onChange={(e) => aendere(i, "steuer", e.target.value)}
+                  />
+                </td>
+              )}
               {mitKostenstelle && (
                 <td>
                   <input aria-label={`Kostenstelle Zeile ${i + 1}`} value={z.kst} onChange={(e) => aendere(i, "kst", e.target.value)} list="kostenstellen" size={6} />
@@ -268,18 +336,30 @@ function EntwurfBearbeiten({ u, x, konten }: { u: string; x: Buchung; konten: Ko
         <tfoot>
           <tr>
             <td>
-              <button type="button" className="zweit" onClick={() => setZeilen((zs) => [...zs, { konto: "", kst: "", soll: "", haben: "", text: "" }])}>
+              <button type="button" className="zweit" onClick={() => setZeilen((zs) => [...zs, { konto: "", kst: "", soll: "", haben: "", mwst: "", steuer: "", text: "" }])}>
                 Zeile hinzufügen
               </button>
             </td>
             <td className="zahl">{betragAnzeigen(sollSumme)}</td>
             <td className="zahl">{betragAnzeigen(habenSumme)}</td>
-            <td colSpan={3}>{sollSumme === habenSumme ? "ausgeglichen" : <span className="fehler">Soll und Haben sind nicht gleich</span>}</td>
+            <td colSpan={5}>{sollSumme === habenSumme ? "ausgeglichen" : <span className="fehler">Soll und Haben sind nicht gleich</span>}</td>
           </tr>
         </tfoot>
       </table></div>
       <KontoListe konten={konten.liste} />
       <KostenstellenListe liste={kst.liste} />
+      <MwstCodeListe liste={mwstCodes.liste} tag={gelesen?.datum ?? x.datum} />
+      {gerechnet && (
+        <>
+          <h2>So wird gebucht</h2>
+          <Zeilentabelle zeilen={gerechnet.zeilen} konten={konten} titel="So wird gebucht" />
+        </>
+      )}
+      {mitCode && vorschau.isError && (
+        <p className="fehler" role="alert">
+          {vorschau.error.message}
+        </p>
+      )}
       <div className="aktionen">
         <button disabled={!geaendert || speichern.isPending}>Änderungen speichern</button>
         <button type="button" onClick={() => freigeben.mutate()} disabled={geaendert || freigeben.isPending} title={geaendert ? "Zuerst speichern" : undefined}>

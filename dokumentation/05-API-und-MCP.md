@@ -1,6 +1,6 @@
 # API und MCP-Werkzeuge
 
-Stand 12.12.2026 · Beschreibt den gebauten Stand auf `main`. Wird mit jedem Sprint nachgeführt, der an der API oder an den MCP-Werkzeugen etwas ändert. Die vollständige Beschreibung mit allen Feldern liefert die API selbst unter `/v1/openapi.json`.
+Stand 13.12.2026 · Beschreibt den gebauten Stand auf `main`. Wird mit jedem Sprint nachgeführt, der an der API oder an den MCP-Werkzeugen etwas ändert. Die vollständige Beschreibung mit allen Feldern liefert die API selbst unter `/v1/openapi.json`.
 
 REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als Werkzeuge an. Überall gelten dieselben Rechte.
 
@@ -31,7 +31,8 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 | Profil | `profil`, `profil/email`, `profil/email/bestaetigen` | Vorname, Name, E-Mail, Ansicht und Dichte lesen; Vorname und Name sowie Ansicht und Dichte ändern; neue E-Mail-Adresse verlangen (mit Passwort, nur in der Oberfläche) und über den Link bestätigen (ohne Anmeldung) |
 | Menu | `favoriten`, `favoriten/{punkt}` | Lesen, setzen, entfernen |
 | Konten | `…/konten`, `…/konten/{nummer}`, `…/konten/{nummer}/saldo`, `…/konten/sammelaktion`, `…/konten/vorlage`, `…/konten/ergaenzen`, `kontengruppen` | Kontenplan lesen (mit MWST, Status, Sammelkonto, Standard und den Kennzeichen `bebucht` und `systemkonto`); Konto anlegen (`POST`), ändern, sperren, aktivieren (`PATCH`) und löschen (`DELETE`), nur Inhaber; Sammelaktion (`POST …/konten/sammelaktion`): mehrere Konten in einem Aufruf sperren, aktivieren, löschen oder MWST und Kostenstelle ändern; Saldo; fehlende Konten des KMU-Kontenrahmens anzeigen und ergänzen; Kontengruppen je Art |
-| MWST | `…/mwst-codes`, `mwst-saetze` | Lesen |
+| MWST | `…/mwst-codes`, `…/mwst-codes/{code}`, `…/mwst-codes/sammelaktion`, `…/mwst-codes/ergaenzen`, `mwst-saetze` | Steuercodes lesen (mit Satz, Typ, Betragsart, Umsatzsteuerkonto, Vorsteuerkonto, Ziffer 1 und 2, Gültigkeit, `gesperrt`, `verwendet`); Code anlegen (`POST`), ändern, sperren, aktivieren (`PATCH`) und löschen (`DELETE`), nur Inhaber; Sammelaktion: mehrere Codes sperren, aktivieren oder löschen; fehlende Codes der Vorgabe ergänzen; ESTV-Sätze lesen |
+| Steuer-Vorschau | `…/buchungen/vorschau` | Rechnet für erfasste Zeilen die Steuer wie beim Erfassen und liefert alle Zeilen samt Steuerzeilen und die Summen; speichert nichts |
 | Kostenstellen | `…/kostenstellen`, `…/kostenstellen/{id}` | Lesen, anlegen, ändern, deaktivieren |
 | Zahlungsbedingungen | `…/zahlungsbedingungen`, `…/zahlungsbedingungen/{id}` | Lesen, anlegen, ändern, deaktivieren |
 | Geschäftspartner | `…/geschaeftspartner`, `…/geschaeftspartner/{id}`, `…/{id}/bankverbindungen` | Lesen, anlegen, ändern (mit Sammelkonto als Kunde und als Lieferant: `sammelkontoKunde`, `sammelkontoLieferant`, je eine Kontonummer); neue IBAN ab Datum (nur Menschen) |
@@ -54,7 +55,7 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 
 ## GraphQL (nur lesend)
 
-Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer, `kostenstellenAktiv`, `debitorenAktiv`, `kreditorenAktiv`), `profil` (mit `ansicht` und `dichte`), `konten` (mit `mwst`, `kostenstelle`, `mwstCodeId`, `bebucht`, `systemkonto`, `sammelkonto`, `sammelkontoStandard`), `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll), `kostenstellen`, `zahlungsbedingungen`, `geschaeftspartner` (mit `sammelkontoKunde`, `sammelkontoLieferant`), `saldenliste`, `bilanz`, `erfolgsrechnung`.
+Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer, `kostenstellenAktiv`, `debitorenAktiv`, `kreditorenAktiv`), `profil` (mit `ansicht` und `dichte`), `konten` (mit `mwst`, `kostenstelle`, `mwstCodeId`, `bebucht`, `systemkonto`, `sammelkonto`, `sammelkontoStandard`), `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll; je Zeile `mwstCode`, `mwstBetrag`, `mwstGerechnet`, `erfassterBetrag`, `mwstBezugZeile`), `mwstCodes` (Steuercodes mit Satz, Typ, Betragsart, beiden Konten, Ziffern, Gültigkeit, `verwendet`), `kostenstellen`, `zahlungsbedingungen`, `geschaeftspartner` (mit `sammelkontoKunde`, `sammelkontoLieferant`), `saldenliste`, `bilanz`, `erfolgsrechnung`.
 
 ## MCP-Werkzeuge
 
@@ -71,9 +72,14 @@ Endpunkt `/mcp` (Streamable HTTP), Anmeldung über OAuth 2.1 mit den Rechten `re
 | `konto_aendern` | Konto ändern, sperren oder aktivieren; Sammelkonto und Standard setzen (nur Inhaber) | Schreibt |
 | `konto_loeschen` | Unbebuchtes Konto löschen (nur Inhaber) | Schreibt |
 | `konten_sammelaktion` | Mehrere Konten in einem Aufruf sperren, aktivieren, löschen oder MWST und Kostenstelle ändern; Auswahl als Liste von Nummern oder als Bereich von/bis; mit `nurPruefen` ohne zu speichern (nur Inhaber) | Schreibt |
+| `mwst_codes_auflisten` | Steuercodes des Unternehmens mit allen Angaben; die `id` gehört beim Buchen ins Feld `mwstCodeId` | Liest |
+| `mwst_code_anlegen` | Steuercode mit festem Satz anlegen (nur Inhaber) | Schreibt |
+| `mwst_code_aendern` | Steuercode ändern, sperren oder aktivieren (nur Inhaber) | Schreibt |
+| `mwst_code_loeschen` | Unverwendeten Steuercode löschen (nur Inhaber) | Schreibt |
+| `mwst_codes_sammelaktion` | Mehrere Steuercodes sperren, aktivieren oder löschen; mit `nurPruefen` ohne zu speichern (nur Inhaber) | Schreibt |
 | `buchungen_auflisten` | Buchungen nach Status und Zeitraum | Liest |
 | `buchung_protokoll` | Änderungsprotokoll einer Buchung | Liest |
-| `buchung_erfassen` | Buchung als Entwurf oder direkt | Schreibt |
+| `buchung_erfassen` | Buchung als Entwurf oder direkt; mit `mwstCodeId` je Zeile rechnet Rebell die Steuer und ergänzt die Steuerzeilen, `mwstBetrag` überschreibt den gerechneten Betrag | Schreibt |
 | `buchung_stornieren` | Storno einer gebuchten Buchung | Schreibt |
 | `kostenstellen_auflisten` | Kostenstellen eines Unternehmens | Liest |
 | `kostenstelle_anlegen` | Kostenstelle anlegen | Schreibt |
@@ -101,6 +107,26 @@ Diese Regeln gelten für REST, MCP und die Oberfläche gleich. Auf der Seite «E
 - **Adresse:** Dieselben Prüfungen wie bei der Registrierung: Länder nach ISO 3166-1, PLZ in der Schweiz vier Ziffern.
 - **E-Mail-Adresse:** Die neue Adresse muss in Rebell einzigartig sein und wird erneut bestätigt (Vorgabe Reto, 12.12.2026). Der Auftrag verlangt das aktuelle Passwort und geht nur in der Oberfläche, nicht über MCP oder API-Schlüssel; höchstens fünf Versuche in zehn Minuten. Der Link geht an die neue Adresse, gilt 24 Stunden und nur einmal. Bis zur Bestätigung gilt die alte Adresse. Ist die Adresse schon vergeben, meldet die API `email_vergeben` (409, «Diese E-Mail-Adresse ist bei Rebell bereits vergeben»; Entscheid Reto, 12.12.2026); das erfährt nur, wer angemeldet ist und sein Passwort eingegeben hat. Nach dem Wechsel geht ein Hinweis an die bisherige Adresse.
 - **Ansicht und Dichte:** Jede Person wählt für sich die Ansicht (`system`, `hell`, `retro`) und die Dichte (`uebersichtlich`, `kompakt`). `system` heisst: Ein helles Gerät zeigt Hell, ein dunkles Gerät zeigt Retro. Die Wahl gehört zur Person und gilt auf jedem Gerät und für alle ihre Unternehmen. `PUT /v1/profil` und `profil_aendern` nehmen jedes Feld einzeln an; Vorname und Name gehören zusammen (nur beide oder keines), eine leere Eingabe und unbekannte Werte lehnt die API mit `ungueltige_eingabe` (400) ab. Ein API-Schlüssel hat kein Profil (`keine_berechtigung`).
+
+## Regeln zur Mehrwertsteuer
+
+Diese Regeln gelten für REST, MCP und die Oberfläche gleich (Entscheide Reto, 13.12.2026, Sprint 11). Die Datenbank erzwingt die Regeln zu den Codes (Migration `0021_mwst_stammdaten.sql`); die Steuer rechnet eine einzige Funktion (`steuerzeilenRechnen` in `packages/domain/src/steuer.ts`), die Erfassen, Entwurf ändern und Vorschau gemeinsam verwenden. Auf der Seite «Stammdaten › Mehrwertsteuer» stehen die Regeln nicht als Hinweistext, sondern hier und in der In-App-Hilfe.
+
+- **Wer ändern darf:** Codes anlegen, ändern, sperren, aktivieren und löschen darf nur der Inhaber des Unternehmens. API-Schlüssel sind nie Inhaber. Lesen darf, wer das Unternehmen lesen darf.
+- **Code:** 1 bis 10 Zeichen aus Grossbuchstaben, Ziffern und Bindestrich, im Unternehmen eindeutig (`mwst_code_vergeben`, 409). Satz 0 bis 100 mit höchstens zwei Nachkommastellen, fest am Code. Ändert ein Steuersatz, wird ein neuer Code angelegt und der alte mit «Gültig bis» begrenzt oder gesperrt.
+- **Typ und Konten:** `umsatzsteuer` verlangt das Umsatzsteuerkonto und kein Vorsteuerkonto; `vorsteuer` das Vorsteuerkonto und kein Umsatzsteuerkonto; `bezugsteuer` das Umsatzsteuerkonto, das Vorsteuerkonto ist freiwillig; `andere` genau eines der beiden. Die Konten werden als Kontonummern angegeben und müssen aktiv sein. Auch Codes mit 0 % tragen ein Konto.
+- **Ziffer 1 und Ziffer 2:** je drei Ziffern, freiwillig, ohne Prüfung gegen das Formular der ESTV. In der Regel steht in Ziffer 1 der Umsatz oder die Vorsteuer und in Ziffer 2 der Abzug oder die Steuerzeile; bei Bezugsteuer in Ziffer 1 die geschuldete Steuer (383) und in Ziffer 2 die Vorsteuer (405). Ausgewertet werden die Ziffern erst mit der MWST-Abrechnung.
+- **Betragsart** (gilt beim Buchen, nicht übersteuerbar): `inklusive`: der erfasste Betrag enthält die Steuer; die Zeile wird netto gebucht, die Steuer geht auf das Steuerkonto. `exklusive`: die Steuer kommt zum erfassten Betrag dazu. `steuerbetrag`: die Zeile lautet direkt auf das Steuerkonto des Codes, der ganze Betrag ist Steuer (sonst `mwst_konto_falsch`, 422). `ohne`: es wird keine Steuer gerechnet (Saldosteuersatz und die früheren Codes).
+- **Steuerzeilen:** Rebell ergänzt sie selbst, nach den erfassten Zeilen; deren Nummern bleiben gleich. Die Steuerzeile steht auf derselben Seite (Soll oder Haben) wie die Zeile mit dem Code; Skonto, Gutschriften und Korrekturen brauchen so keine Sonderregel. Sie trägt den Code und `mwstBezugZeile`. Wer über die API bucht, erfasst keine eigene Zeile für die Steuer.
+- **Bezugsteuer:** Die Steuer wird auf den Nettobetrag gerechnet (immer `exklusive`). Die geschuldete Steuer steht auf der Gegenseite der Zeile im Umsatzsteuerkonto, die Vorsteuer auf der Seite der Zeile im Vorsteuerkonto. Ohne Vorsteuerkonto erhöht sich stattdessen der Betrag der Zeile um die Steuer (nicht abziehbare Bezugsteuer als Aufwand).
+- **Rundung:** Je Buchung, Code und Seite werden die Beträge zuerst summiert, dann wird einmal auf den Rappen gerundet (Entscheid Reto, 6.12.2026). Bei mehreren Zeilen mit demselben Code trägt die letzte den Rundungsrest.
+- **Steuerbetrag überschreiben:** `mwstBetrag` auf der Zeile ersetzt den gerechneten Betrag (zum Beispiel bei einer Rappendifferenz zum Beleg). Die Antwort nennt je Zeile `mwstBetrag` (gebucht), `mwstGerechnet` und `erfassterBetrag`; die Abweichung ist die Differenz der ersten beiden.
+- **Gültigkeit und Sperre:** «Gültig von» und «Gültig bis» sind freiwillig; leer heisst unbefristet. Massgebend ist das Steuerdatum der Buchung (ohne eigene Angabe gleich dem Buchungsdatum). Ein gesperrter Code (`mwst_code_gesperrt`, 422) und ein Code ausserhalb seiner Gültigkeit (`mwst_code_nicht_gueltig`, 422) werden schon im Entwurf abgelehnt und beim Buchen nochmals von der Datenbank geprüft. Ein Storno ist ausgenommen und kehrt auch die Steuerzeilen um.
+- **Verwendet:** Ein Code gilt als verwendet, sobald eine Buchungszeile ihn nennt, auch im Entwurf oder storniert (Feld `verwendet`). Dann bleiben Code, Satz, Typ und Betragsart fest und der Code ist nicht löschbar (`mwst_code_verwendet`, 409). Bezeichnung, Konten, Ziffern, Gültigkeit und Sperre bleiben änderbar. Ein Code, der an einem Konto als Vorschlag hinterlegt ist, lässt sich ebenfalls nicht löschen.
+- **Sammelaktion:** `POST …/mwst-codes/sammelaktion` und `mwst_codes_sammelaktion` nehmen `aktion` (`sperren`, `aktivieren`, `loeschen`) und `codes` (höchstens 200). Jeder Code wird einzeln geprüft: Was geht, steht unter `erledigt`, der Rest mit Fehlercode unter `uebersprungen`. Mit `nurPruefen` wird nichts gespeichert.
+- **Vorgabe:** Ein Unternehmen mit effektiver Methode erhält 25 Codes (Vorgabe Reto, `MWST_CODES_EFFEKTIV` in `packages/db/src/vorlagen.ts`), gültig ab 1.1.2024. Ein Unternehmen mit Saldosteuersatz erhält S1 und S2 (Ziffern 323 und 333, gesperrt, bis ein Satz eingetragen ist), B81 und die 0-%-Codes. `POST …/mwst-codes/ergaenzen` legt fehlende Codes der Vorgabe wieder an; bestehende bleiben unverändert. Ein Code, dessen Konto im Kontenplan fehlt, wird ausgelassen.
+- **Überführung (Migration 0021):** Die 13 früheren Codes (UN, UR, …) sind ersetzt. Unbenutzte wurden gelöscht; benutzte bleiben gesperrt mit Betragsart `ohne` erhalten, ihre Buchungen sind unverändert. Vorschlagscodes an Konten zeigen auf den entsprechenden neuen Code (UN→V81, UR→V26, UB→V38, VN→MD81, VR→MD26, VB→MD38, IN→IB81, IR→IB26, BZ→B81, PA und EV→K81-B, EX→V0, AU→V0-N).
+- **Vorschau:** `POST …/buchungen/vorschau` rechnet wie das Erfassen, speichert aber nichts. Die Oberfläche zeigt damit «So wird gebucht» und bestimmt in der einzeiligen Erfassung den Betrag der Gegenzeile.
 
 ## Regeln zum Kontenplan
 

@@ -12,7 +12,7 @@ import { useDarstellung } from "./Darstellung.js";
  * (gilt für alle seine Unternehmen). Punkte ohne fertige Seite führen auf einen Platzhalter.
  */
 
-/** Seiten, die es noch nicht gibt (Sprint 10: «stammdaten-mwst» unter Stammdaten): Schlüssel in der Adresse, Bereich und Titel */
+/** Seiten, die es noch nicht gibt : Schlüssel in der Adresse, Bereich und Titel */
 export const PLATZHALTER = {
   "debitoren-buchung": ["Debitoren", "Buchung erfassen"],
   "debitoren-offene-posten": ["Debitoren", "Offene Posten"],
@@ -23,7 +23,6 @@ export const PLATZHALTER = {
   "mwst-abrechnung": ["Mehrwertsteuer", "MwSt. Abrechnung"],
   "mwst-vergangene": ["Mehrwertsteuer", "Vergangene MwSt. Abrechnungen"],
   "mwst-umsatzabstimmung": ["Mehrwertsteuer", "MwSt. Umsatzabstimmung"],
-  "stammdaten-mwst": ["Stammdaten", "Mehrwertsteuer"],
   jahresrechnung: ["Berichtswesen", "Jahresrechnung"],
   debitorenbelege: ["Dokumentenarchiv", "Debitorenbelege"],
   kreditorenbelege: ["Dokumentenarchiv", "Kreditorenbelege"],
@@ -67,7 +66,8 @@ function gruppen(u: string) {
       nurInhaber: true,
       punkte: [
         { id: "einstellungen-kontenplan", titel: "Kontenplan", ziel: linkOptions({ to: "/u/$u/kontenplan", params: { u } }) },
-        platz(u, "stammdaten-mwst"),
+        // Schlüssel aus Sprint 10 (damals Platzhalter) bleibt, damit gesetzte Favoriten gültig bleiben
+        { id: "stammdaten-mwst", titel: "Mehrwertsteuer", ziel: linkOptions({ to: "/u/$u/mehrwertsteuer", params: { u } }) },
       ],
     },
     {

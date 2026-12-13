@@ -4,7 +4,7 @@ kennung: buchung
 titel: Einzelne Buchung (Entwurf oder Beleg)
 adresse: /u/$u/buchungen/$b
 bausteine: [rahmen]
-stand: Sprint 4
+stand: Sprint 11
 ---
 
 # Einzelne Buchung
@@ -44,6 +44,24 @@ Der Betrag, wenn die Zeile im Soll steht. Jede Zeile hat genau einen Betrag: ent
 **Haben** (Feld)
 
 Der Betrag, wenn die Zeile im Haben steht. Jede Zeile hat genau einen Betrag: entweder im Soll oder im Haben.
+
+## buchung.zeile-mwst-code
+
+**MWST-Code** (Feld, bei Gebuchtem Spalte)
+
+Der Steuercode der Zeile, zum Beispiel «V81». Rebell rechnet daraus die Steuer und ergänzt die Steuerzeile beim Speichern selbst; du erfasst keine eigene Zeile für die Steuer. In einem Entwurf stehen darum nur die erfassten Zeilen mit dem erfassten Betrag. In einer gebuchten Buchung ist die ergänzte Zeile mit «Steuerzeile» gekennzeichnet.
+
+## buchung.zeile-steuer
+
+**Steuer** (Feld)
+
+Der gerechnete Steuerbetrag der Zeile. Du kannst ihn überschreiben, zum Beispiel bei einer Rappendifferenz zum Beleg. In der gebuchten Buchung steht dann bei der Zeile der gebuchte Betrag, der gerechnete Betrag und die Abweichung.
+
+## buchung.so-wird-gebucht
+
+**So wird gebucht** (Anzeige)
+
+Erscheint in einem Entwurf mit MWST-Code: alle Zeilen samt den Steuerzeilen, wie sie nach dem Speichern gebucht werden. Die Summen unter den Zeilen rechnen die Steuerzeilen mit ein.
 
 ## buchung.zeile-kostenstelle
 
