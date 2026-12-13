@@ -1,6 +1,6 @@
 # Sprint 12: Kostenstellenstammdaten
 
-Stand 13.12.2026 · Inhalt von Reto bestimmt (13.12.2026) · Abnahme durch Reto offen
+Stand 13.12.2026 · Inhalt von Reto bestimmt (13.12.2026) · von Reto abgenommen am 13.12.2026
 
 | | |
 | --- | --- |
@@ -29,7 +29,7 @@ Nicht in diesem Sprint: Auswertungen nach Kostenstelle; Gruppen, Hierarchien, Ve
 
 ## Festlegungen von Claude
 
-Nr. 1 bis 12 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt. Nr. 13 bis 19 kamen beim Bauen dazu; Reto sieht sie bei der Abnahme.
+Nr. 1 bis 12 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt. Nr. 13 bis 19 kamen beim Bauen dazu; sie wurden Reto zur Abnahme vorgelegt und sind mit der Abnahme vom 13.12.2026 bestätigt.
 
 1. «Bebucht» heisst wie beim Kontenplan: jede Buchungszeile zählt, auch Entwurf und storniert.
 2. Nummer wie bisher: 1 bis 20 Zeichen aus Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich; eindeutig je Unternehmen. Solange unbebucht, ist die Nummer änderbar.
@@ -68,21 +68,22 @@ Nr. 1 bis 12 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt. N
 | AK11 REST und MCP vollständig, GraphQL liest; Mandantentrennung | `api.test.ts`, `mcp.test.ts`, `kostenstellen.test.ts` |
 | AK12 Barrierefreiheit (axe) in Hell und Retro | `zz-kostenstellen.spec.ts` |
 
-Lokal grün am 13.12.2026: Fachlogik 54 Tests, Datenbank 166, API 119, Gateway 4, Oberfläche 34 (zusammen 377) und 86 Abläufe im Browser (davon 11 neu), die Abläufe je einmal mit hellem und mit dunklem Gerät. Bildschirmfotos der Umsetzung: Projektdateien `phase3/sprint-12/umsetzung/`; die Entwürfe zum Vorschlag liegen in `phase3/sprint-12/`.
+Lokal grün am 13.12.2026: Fachlogik 54 Tests, Datenbank 166, API 119, Gateway 4, Oberfläche 34 (zusammen 377) und 86 Abläufe im Browser (davon 11 neu), die Abläufe je einmal mit hellem und mit dunklem Gerät. GitHub Actions grün auf b03c3fb. Bildschirmfotos der Umsetzung: Projektdateien `phase3/sprint-12/umsetzung/`; die Entwürfe zum Vorschlag liegen in `phase3/sprint-12/`.
 
 ## Für das Ausrollen
 
 1. Migration `0022_kostenstellen_stammdaten.sql` läuft beim Ausrollen. Sie ergänzt zwei leere Spalten und Regeln; bestehende Kostenstellen und Buchungen bleiben unverändert.
 2. Keine neuen Werte in der SOPS-Datei, kein neuer Dienst.
+3. Am 13.12.2026 wurde b03c3fb mit `infra/scripts/deploy.sh test` ausgerollt: Migration 0022 angewendet, `api-test` und `web-test` neu erstellt, Beta unberührt, Gesundheit ok.
 
 ## Checkliste vor Abschluss
 
-Wird bei der Abnahme mit Reto abgehakt.
+Mit Retos Abnahme vom 13.12.2026 abgehakt («Mergen»). Auf der Testumgebung geprüft wurde der Stand b03c3fb.
 
-- [ ] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
-- [ ] `dokumentation/`: `03-Datenmodell.md` (Migrationen bis 0022, `kostenstelle`), `05-API-und-MCP.md` (Endpunkte, GraphQL, MCP-Werkzeuge, neuer Abschnitt «Regeln zu Kostenstellen», Sichtbarkeit im Menu)
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt 4b Kostenstellen, Menu, Claude-Tabelle), `docs/support/wissensbasis.md` (Fehlercodes, Abschnitt «Kostenstellen und Menu»), `docs/InApp/stammdaten-kostenstellen.md` (neu), `rahmen.md`, `einstellungen-unternehmen.md`, `erfassung.md`, `stammdaten-mwst.md`, `README.md`
-- [ ] `sprints/`: dieses Dokument
+- [x] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
+- [x] `dokumentation/`: `03-Datenmodell.md` (Migrationen bis 0022, `kostenstelle`), `05-API-und-MCP.md` (Endpunkte, GraphQL, MCP-Werkzeuge, neuer Abschnitt «Regeln zu Kostenstellen», Sichtbarkeit im Menu)
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt 4b Kostenstellen, Menu, Claude-Tabelle), `docs/support/wissensbasis.md` (Fehlercodes, Abschnitt «Kostenstellen und Menu»), `docs/InApp/stammdaten-kostenstellen.md` (neu), `rahmen.md`, `einstellungen-unternehmen.md`, `erfassung.md`, `stammdaten-mwst.md`, `README.md`
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
