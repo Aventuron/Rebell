@@ -243,6 +243,8 @@ test("K8: Banana-Export wählen, Rückfrage entscheiden, Geschäftsjahr eröffne
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await expect(page.getByRole("alert")).toContainText("kein Geschäftsjahr beginnt am 2025-01-01");
   await page.getByRole("button", { name: "Geschäftsjahr ab 2025-01-01 eröffnen" }).click();
+  // erst weiter, wenn das Geschäftsjahr eröffnet ist (die Meldung verschwindet); sonst kommt «Übernehmen» zu früh
+  await expect(page.getByRole("button", { name: "Geschäftsjahr ab 2025-01-01 eröffnen" })).toHaveCount(0);
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await expect(page.getByRole("status")).toContainText("Alle Konten stimmen mit Banana überein");
   const abstimmung = page.getByRole("table", { name: "Abstimmung" });
