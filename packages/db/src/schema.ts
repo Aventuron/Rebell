@@ -131,29 +131,21 @@ export interface Konto {
   erstellt_am: Zeitpunkt;
 }
 
-export type MwstArt =
-  | "umsatzsteuer"
-  | "vorsteuer_material_dl"
-  | "vorsteuer_investitionen"
-  | "bezugsteuer"
-  | "privatanteil"
-  | "eigenverbrauch"
-  | "steuerbefreit"
-  | "ausgenommen"
-  | "saldosteuer";
-
 export interface MwstCode {
   id: Generated<string>;
   mandant_id: string;
   unternehmen_id: string;
   kuerzel: string;
   bezeichnung: ColumnType<Record<string, string>, string, string>;
-  art: MwstArt;
-  satzart: "normal" | "reduziert" | "beherbergung" | null;
-  saldo_satz_nr: number | null;
-  ziffer: string | null;
-  konto_id: string | null;
-  inklusive: Standard<boolean>;
+  satz: Numeric;
+  typ: "umsatzsteuer" | "vorsteuer" | "bezugsteuer" | "andere";
+  betragsart: "inklusive" | "exklusive" | "steuerbetrag" | "ohne";
+  umsatzsteuer_konto_id: string | null;
+  vorsteuer_konto_id: string | null;
+  ziffer_1: string | null;
+  ziffer_2: string | null;
+  gueltig_von: ColumnType<string | null, string | null | undefined, string | null>;
+  gueltig_bis: ColumnType<string | null, string | null | undefined, string | null>;
   gesperrt: Standard<boolean>;
 }
 
@@ -213,6 +205,8 @@ export interface Buchungszeile {
   mwst_code_id: string | null;
   mwst_betrag: Numeric | null;
   mwst_bezug_zeile: number | null;
+  mwst_eingabe: Numeric | null;
+  mwst_gerechnet: Numeric | null;
   text: string | null;
   kostenstelle_id: string | null;
   geschaeftspartner_id: string | null;

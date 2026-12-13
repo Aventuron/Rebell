@@ -73,7 +73,7 @@ beforeAll(async () => {
     await geschaeftsjahrEroeffnen(trx, k, u2, "2026-01-01");
   });
   konto = Object.fromEntries(Object.values(await liste()).map((x) => [x.nummer, x.id]));
-  vst = (await als((trx) => trx.selectFrom("rebell.mwst_code").select("id").where("unternehmen_id", "=", u1).where("art", "=", "vorsteuer_material_dl").executeTakeFirstOrThrow())).id;
+  vst = (await als((trx) => trx.selectFrom("rebell.mwst_code").select("id").where("unternehmen_id", "=", u1).where("kuerzel", "=", "MD81").executeTakeFirstOrThrow())).id;
 }, 60_000);
 
 afterAll(async () => {
@@ -265,7 +265,7 @@ describe("AK7/AK8: Systemkonten und Löschen", () => {
   });
 
   it("Konto hinter einem gesperrten MWST-Code: sperrbar, aber nicht löschbar", async () => {
-    await als((trx) => trx.updateTable("rebell.mwst_code").set({ gesperrt: true }).where("unternehmen_id", "=", u1).where("konto_id", "=", konto["1171"]!).execute());
+    await als((trx) => trx.updateTable("rebell.mwst_code").set({ gesperrt: true }).where("unternehmen_id", "=", u1).where("vorsteuer_konto_id", "=", konto["1171"]!).execute());
     expect((await liste())["1171"]!.systemkonto).toBe(false);
     expect(await fehlerCode(als((trx, kx) => kontoLoeschen(trx, kx, u1, "1171")))).toBe("konto_systemkonto");
     expect((await als((trx, kx) => kontoAendern(trx, kx, u1, "1171", { gesperrt: true }))).gesperrt).toBe(true);

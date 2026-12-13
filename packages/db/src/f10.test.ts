@@ -55,7 +55,7 @@ beforeAll(async () => {
     await geschaeftsjahrEroeffnen(trx, k, u1, "2026-01-01");
     const u2 = (await trx.insertInto("rebell.unternehmen").values({ mandant_id: k.mandantId, name: "A Zwei AG", rechtsform: "ag" }).returning("id").executeTakeFirstOrThrow()).id;
     const konto = Object.fromEntries((await kontenListe(trx, k, u1)).map((x) => [x.nummer, x.id]));
-    const vst = (await trx.selectFrom("rebell.mwst_code").select("id").where("unternehmen_id", "=", u1).where("art", "=", "vorsteuer_material_dl").executeTakeFirstOrThrow()).id;
+    const vst = (await trx.selectFrom("rebell.mwst_code").select("id").where("unternehmen_id", "=", u1).where("kuerzel", "=", "MD81").executeTakeFirstOrThrow()).id;
     return { u2, konto, vst };
   }));
 }, 60_000);

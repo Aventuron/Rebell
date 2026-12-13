@@ -2,9 +2,10 @@ import { createHash } from "node:crypto";
 import pg from "pg";
 import { neueGliederVersiegeln, type Versiegler } from "./versiegelung.js";
 import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
-import { FachFehler, istFehlerCode, uidNormalisieren, pruefeAusgeglichen, pruefeBetraege, stornoZeilen, type ZeileEingabe } from "@rebell/domain";
+import { FachFehler, istFehlerCode, uidNormalisieren, pruefeAusgeglichen, pruefeBetraege, stornoZeilen, type SteuerZeile, type ZeileEingabe } from "@rebell/domain";
 import type { DB, Quelle } from "./schema.js";
-import { kontenFuer, RECHTSFORMEN, MWST_CODES_EFFEKTIV, MWST_CODES_SALDO, type KontenplanVorlage, type Rechtsform } from "./vorlagen.js";
+import { kontenFuer, RECHTSFORMEN, mwstVorgabe, type KontenplanVorlage, type Rechtsform } from "./vorlagen.js";
+import { mwstVorgabeEinfuegen, steuerAufloesen } from "./mwst.js";
 
 // Datum als Zeichenkette (keine Zeitzonen-Verschiebung), numeric und bigint als Zeichenkette (kein Gleitkomma)
 pg.types.setTypeParser(1082, (v) => v);
@@ -48,6 +49,7 @@ export function alsFachFehler(e: unknown): unknown {
   if (f.code === "23503" && (f.constraint === "buchungszeile_kostenstelle_fremd" || f.constraint === "buchungszeile_partner_fremd" || f.constraint?.startsWith("geschaeftspartner_rolle_") || f.constraint?.startsWith("bankverbindung_"))) {
     return new FachFehler("bezug_fremd", f.constraint);
   }
+  if (f.code === "23505" && f.constraint === "mwst_code_unternehmen_id_kuerzel_key") return new FachFehler("mwst_code_vergeben");
   if (f.code === "23505" && (f.constraint === "kostenstelle_nummer_eindeutig" || f.constraint === "zahlungsbedingung_kuerzel_eindeutig")) {
     return new FachFehler("doppelt", f.detail);
   }
@@ -56,9 +58,12 @@ export function alsFachFehler(e: unknown): unknown {
   return e;
 }
 
+/**
+ * Erfasste Zeile. Mit «mwstCodeId» ist «betrag» der erfasste Betrag (inklusive oder exklusive Steuer, je nach
+ * Betragsart des Codes); «mwstBetrag» überschreibt den gerechneten Steuerbetrag. Die Steuerzeilen ergänzt Rebell.
+ */
 export interface ZeileDaten extends ZeileEingabe {
   mwstBetrag?: string | null;
-  mwstBezugZeile?: number | null;
 }
 
 export interface BuchungEingabe {
@@ -98,7 +103,16 @@ export interface BuchungAusgabe {
     seite: "S" | "H";
     betrag: string;
     mwstCodeId: string | null;
+    /** Kürzel des MWST-Codes */
+    mwstCode: string | null;
+    /** gebuchter Steuerbetrag der Zeile (bei der Steuerzeile leer) */
     mwstBetrag: string | null;
+    /** aus Code und Satz gerechneter Steuerbetrag; weicht vom gebuchten ab, wenn er überschrieben wurde */
+    mwstGerechnet: string | null;
+    /** erfasster Betrag, bevor die Steuer heraus- oder dazugerechnet wurde; damit lässt sich ein Entwurf wieder speichern */
+    erfassterBetrag: string | null;
+    /** Steuerzeile (von Rebell ergänzt): Nummer der Zeile, zu der sie gehört */
+    mwstBezugZeile: number | null;
     text: string | null;
     kostenstelleId: string | null;
     geschaeftspartnerId: string | null;
@@ -316,33 +330,8 @@ export async function unternehmenAendern(trx: Trx, k: Kontext, unternehmenId: st
       .executeTakeFirst();
     if (benutzt) throw new FachFehler("stammdaten_unveraenderbar", "MWST-Methode: es gibt bereits Buchungen mit MWST");
     set.mwst_methode = e.mwstMethode;
-    if (e.mwstMethode !== "keine") {
-      const vorhanden = new Set(
-        (await trx.selectFrom("rebell.mwst_code").select("kuerzel").where("unternehmen_id", "=", unternehmenId).execute()).map((c) => c.kuerzel),
-      );
-      const konten = new Map(
-        (await trx.selectFrom("rebell.konto").select(["id", "nummer"]).where("unternehmen_id", "=", unternehmenId).execute()).map((x) => [x.nummer, x.id]),
-      );
-      const fehlend = (e.mwstMethode === "effektiv" ? MWST_CODES_EFFEKTIV : MWST_CODES_SALDO).filter((c) => !vorhanden.has(c.kuerzel));
-      if (fehlend.length) {
-        await trx
-          .insertInto("rebell.mwst_code")
-          .values(
-            fehlend.map((c) => ({
-              mandant_id: k.mandantId,
-              unternehmen_id: unternehmenId,
-              kuerzel: c.kuerzel,
-              bezeichnung: JSON.stringify({ de: c.bezeichnung }),
-              art: c.art,
-              satzart: c.satzart,
-              saldo_satz_nr: c.saldoSatzNr ?? null,
-              ziffer: c.ziffer,
-              konto_id: c.konto ? (konten.get(c.konto) ?? null) : null,
-            })),
-          )
-          .execute();
-      }
-    }
+    // fehlende Codes der Vorgabe zur neuen Methode ergänzen (Stammdaten › Mehrwertsteuer)
+    await mwstVorgabeEinfuegen(trx, k, unternehmenId, mwstVorgabe(e.mwstMethode));
   }
   if (Object.keys(set).length) await trx.updateTable("rebell.unternehmen").set(set).where("id", "=", unternehmenId).execute();
   return trx
@@ -380,24 +369,7 @@ export async function kontenplanEinrichten(
     .returning(["id", "nummer"])
     .execute();
   for (const a of angelegt) ids.set(a.nummer, a.id);
-  if (mwstMethode === "keine") return;
-  const codes = mwstMethode === "effektiv" ? MWST_CODES_EFFEKTIV : MWST_CODES_SALDO;
-  await trx
-    .insertInto("rebell.mwst_code")
-    .values(
-      codes.map((c) => ({
-        mandant_id: k.mandantId,
-        unternehmen_id: unternehmenId,
-        kuerzel: c.kuerzel,
-        bezeichnung: JSON.stringify({ de: c.bezeichnung }),
-        art: c.art,
-        satzart: c.satzart,
-        saldo_satz_nr: c.saldoSatzNr ?? null,
-        ziffer: c.ziffer,
-        konto_id: c.konto ? (ids.get(c.konto) ?? null) : null,
-      })),
-    )
-    .execute();
+  await mwstVorgabeEinfuegen(trx, k, unternehmenId, mwstVorgabe(mwstMethode));
 }
 
 /** Ergänzt Konten aus dem vollständigen Rahmen (z. B. nach Start mit der schlanken Auswahl). */
@@ -505,7 +477,7 @@ function pruefwert(e: BuchungEingabe): string {
   return createHash("sha256").update(JSON.stringify(inhalt)).digest("hex");
 }
 
-async function zeilenSchreiben(trx: Trx, k: Kontext, unternehmenId: string, buchungId: string, zeilen: ZeileDaten[]) {
+async function zeilenSchreiben(trx: Trx, k: Kontext, unternehmenId: string, buchungId: string, zeilen: SteuerZeile[]) {
   if (zeilen.length === 0) return;
   await trx
     .insertInto("rebell.buchungszeile")
@@ -521,6 +493,8 @@ async function zeilenSchreiben(trx: Trx, k: Kontext, unternehmenId: string, buch
         mwst_code_id: z.mwstCodeId ?? null,
         mwst_betrag: z.mwstBetrag ?? null,
         mwst_bezug_zeile: z.mwstBezugZeile ?? null,
+        mwst_eingabe: z.mwstEingabe ?? null,
+        mwst_gerechnet: z.mwstGerechnet ?? null,
         text: z.text ?? null,
         kostenstelle_id: z.kostenstelleId ?? null,
         geschaeftspartner_id: z.geschaeftspartnerId ?? null,
@@ -549,8 +523,10 @@ export async function buchungErfassen(trx: Trx, k: Kontext, e: BuchungEingabe): 
       return { buchung: await buchungLesen(trx, k, bisher.id), wiederholt: true };
     }
   }
-  if (e.buchen) pruefeAusgeglichen(e.zeilen);
-  else pruefeBetraege(e.zeilen);
+  // Sprint 11: Steuer aus den MWST-Codes rechnen und die Steuerzeilen ergänzen
+  const zeilen = await steuerAufloesen(trx, e.unternehmenId, e.zeilen, e.steuerdatum ?? e.datum);
+  if (e.buchen) pruefeAusgeglichen(zeilen);
+  else pruefeBetraege(zeilen);
   const b = await trx
     .insertInto("rebell.buchung")
     .values({
@@ -567,7 +543,7 @@ export async function buchungErfassen(trx: Trx, k: Kontext, e: BuchungEingabe): 
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  await zeilenSchreiben(trx, k, e.unternehmenId, b.id, e.zeilen);
+  await zeilenSchreiben(trx, k, e.unternehmenId, b.id, zeilen);
   if (e.buchen) await buchen(trx, k, b.id);
   return { buchung: await buchungLesen(trx, k, b.id), wiederholt: false };
 }
@@ -606,8 +582,10 @@ export async function entwurfAendern(
   if (e.text !== undefined) set.text = e.text;
   if (Object.keys(set).length) await trx.updateTable("rebell.buchung").set(set).where("id", "=", id).execute();
   if (e.zeilen) {
+    const zeilen = await steuerAufloesen(trx, b.unternehmen_id, e.zeilen, set.steuerdatum ?? b.steuerdatum);
+    pruefeBetraege(zeilen);
     await trx.deleteFrom("rebell.buchungszeile").where("buchung_id", "=", id).execute();
-    await zeilenSchreiben(trx, k, b.unternehmen_id, id, e.zeilen);
+    await zeilenSchreiben(trx, k, b.unternehmen_id, id, zeilen);
   }
   return buchungLesen(trx, k, id);
 }
@@ -683,6 +661,8 @@ export async function buchungStornieren(
       mwstCodeId: z.mwst_code_id,
       mwstBetrag: z.mwst_betrag,
       mwstBezugZeile: z.mwst_bezug_zeile,
+      mwstEingabe: z.mwst_eingabe,
+      mwstGerechnet: z.mwst_gerechnet,
       text: z.text,
       kostenstelleId: z.kostenstelle_id,
       geschaeftspartnerId: z.geschaeftspartner_id,
@@ -699,7 +679,8 @@ export async function buchungLesen(trx: Trx, k: Kontext, id: string): Promise<Bu
   const zeilen = await trx
     .selectFrom("rebell.buchungszeile as z")
     .innerJoin("rebell.konto as kt", "kt.id", "z.konto_id")
-    .select(["z.zeile", "z.konto_id", "kt.nummer", "z.seite", "z.betrag", "z.mwst_code_id", "z.mwst_betrag", "z.text", "z.kostenstelle_id", "z.geschaeftspartner_id"])
+    .leftJoin("rebell.mwst_code as mc", "mc.id", "z.mwst_code_id")
+    .select(["z.zeile", "z.konto_id", "kt.nummer", "z.seite", "z.betrag", "z.mwst_code_id", "mc.kuerzel as mwst_code", "z.mwst_betrag", "z.mwst_gerechnet", "z.mwst_eingabe", "z.mwst_bezug_zeile", "z.text", "z.kostenstelle_id", "z.geschaeftspartner_id"])
     .where("z.buchung_id", "=", id)
     .orderBy("z.zeile")
     .execute();
@@ -726,7 +707,11 @@ export async function buchungLesen(trx: Trx, k: Kontext, id: string): Promise<Bu
       seite: z.seite,
       betrag: z.betrag,
       mwstCodeId: z.mwst_code_id,
+      mwstCode: z.mwst_code,
       mwstBetrag: z.mwst_betrag,
+      mwstGerechnet: z.mwst_gerechnet,
+      erfassterBetrag: z.mwst_eingabe,
+      mwstBezugZeile: z.mwst_bezug_zeile,
       text: z.text,
       kostenstelleId: z.kostenstelle_id,
       geschaeftspartnerId: z.geschaeftspartner_id,
@@ -758,7 +743,8 @@ export async function buchungenListe(
   const zeilen = await trx
     .selectFrom("rebell.buchungszeile as z")
     .innerJoin("rebell.konto as kt", "kt.id", "z.konto_id")
-    .select(["z.buchung_id", "z.zeile", "z.konto_id", "kt.nummer", "z.seite", "z.betrag", "z.mwst_code_id", "z.mwst_betrag", "z.text", "z.kostenstelle_id", "z.geschaeftspartner_id"])
+    .leftJoin("rebell.mwst_code as mc", "mc.id", "z.mwst_code_id")
+    .select(["z.buchung_id", "z.zeile", "z.konto_id", "kt.nummer", "z.seite", "z.betrag", "z.mwst_code_id", "mc.kuerzel as mwst_code", "z.mwst_betrag", "z.mwst_gerechnet", "z.mwst_eingabe", "z.mwst_bezug_zeile", "z.text", "z.kostenstelle_id", "z.geschaeftspartner_id"])
     .where("z.buchung_id", "in", eintraege.map((e) => e.id))
     .orderBy("z.buchung_id")
     .orderBy("z.zeile")
@@ -768,7 +754,7 @@ export async function buchungenListe(
       ...e,
       zeilen: zeilen
         .filter((z) => z.buchung_id === e.id)
-        .map((z) => ({ zeile: z.zeile, kontoId: z.konto_id, kontoNummer: z.nummer, seite: z.seite, betrag: z.betrag, mwstCodeId: z.mwst_code_id, mwstBetrag: z.mwst_betrag, text: z.text, kostenstelleId: z.kostenstelle_id, geschaeftspartnerId: z.geschaeftspartner_id })),
+        .map((z) => ({ zeile: z.zeile, kontoId: z.konto_id, kontoNummer: z.nummer, seite: z.seite, betrag: z.betrag, mwstCodeId: z.mwst_code_id, mwstCode: z.mwst_code, mwstBetrag: z.mwst_betrag, mwstGerechnet: z.mwst_gerechnet, erfassterBetrag: z.mwst_eingabe, mwstBezugZeile: z.mwst_bezug_zeile, text: z.text, kostenstelleId: z.kostenstelle_id, geschaeftspartnerId: z.geschaeftspartner_id })),
     })),
     weiter,
   };
