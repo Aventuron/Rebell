@@ -57,6 +57,13 @@ export async function testDatenbank(): Promise<TestDb> {
       await admin.end();
       const s = new pg.Client({ connectionString: ADMIN_URL });
       await s.connect();
+      // Pools melden «beendet», bevor ihre Verbindungen wirklich zu sind. Träfe «with (force)» eine solche
+      // Verbindung eines fremden Pools (z. B. Anmeldung), bräche deren Fehler 57P01 den Testlauf ab: kurz warten.
+      for (let i = 0; i < 40; i++) {
+        const r = await s.query("select count(*)::int as n from pg_stat_activity where datname = $1", [name]);
+        if (r.rows[0].n === 0) break;
+        await new Promise((f) => setTimeout(f, 50));
+      }
       await s.query(`drop database if exists ${name} with (force)`);
       await s.end();
     },
