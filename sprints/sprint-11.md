@@ -1,6 +1,6 @@
 # Sprint 11: Mehrwertsteuer
 
-Stand 13.12.2026 · Inhalt von Reto bestimmt (13.12.2026) · gebaut, Abnahme durch Reto offen
+Stand 13.12.2026 · Inhalt von Reto bestimmt (13.12.2026) · von Reto abgenommen am 13.12.2026
 
 | | |
 | --- | --- |
@@ -72,7 +72,7 @@ Mit dem Vorschlag vorgelegt und mit Retos Startfreigabe («passt») angenommen:
 14. Journal und Buchungsansicht zeigen den MWST-Code; Steuerzeilen sind als solche gekennzeichnet.
 15. Die Tabelle der ESTV-Sätze nach Datum (`rebell.mwst_satz`) bleibt bestehen, wird beim Buchen aber nicht mehr verwendet.
 
-Beim Bauen dazugekommen oder abweichend vom Vorschlag; Reto bei der Abnahme vorzulegen:
+Beim Bauen dazugekommen oder abweichend vom Vorschlag; Reto bei der Abnahme vorgelegt und mit der Abnahme angenommen:
 
 16. **Buchhalter sehen die Seite nicht im Menu.** Der Vorschlag sagte «alle Benutzer sehen die Seite, nur Inhaber pflegen». Seit Sprint 10 sehen aber nur Inhaber die Menugruppe «Stammdaten» (Retos Entscheid dort). Die Seite liegt in dieser Gruppe und folgt ihr. Über REST, GraphQL und MCP lesen Buchhalter die Codes; beim Buchen wählen sie sie normal aus.
 17. Massgebend für Gültigkeit und Sperre ist das Steuerdatum der Buchung. Ohne eigene Angabe ist das Steuerdatum gleich dem Buchungsdatum (im Vorschlag stand «Buchungsdatum»).
@@ -107,20 +107,19 @@ Lokal grün am 13.12.2026: Fachlogik 54 Tests, Datenbank 148, API 115, Gateway 4
 
 1. Migration `0021_mwst_stammdaten.sql` läuft beim Ausrollen. Sie ersetzt in jedem Unternehmen die bisherigen Codes (Entscheid 4) und stellt die Vorschlagscodes der Konten um (Festlegung 10).
 2. Keine neuen Werte in der SOPS-Datei, kein neuer Dienst.
-3. Auf der Testumgebung noch nicht ausgerollt.
+3. Am 13.12.2026 wurde b13032e mit `infra/scripts/deploy.sh test` ausgerollt: Migration 0021 angewendet, `api-test` und `web-test` neu erstellt, Beta unberührt, Gesundheit ok. Beide Unternehmen der Testumgebung haben danach die 25 Codes, von den bisherigen 13 ist keiner mehr vorhanden.
 
 ## Checkliste vor Abschluss
 
-Wird bei der Abnahme mit Reto abgehakt.
+Mit Retos Abnahme vom 13.12.2026 abgehakt («passt», auf Rückfrage «Abnehmen und mergen»). Auf der Testumgebung geprüft wurde der Stand b13032e.
 
-- [ ] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
-- [ ] `dokumentation/`: `03-Datenmodell.md` (Migrationen bis 0021, `mwst_code`, `buchungszeile`), `05-API-und-MCP.md` (Endpunkte, MCP-Werkzeuge, Abschnitt «Regeln zur Mehrwertsteuer»)
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Buchen mit MWST, MWST-Codes), `docs/support/wissensbasis.md` (Fehlercodes, Fragen), `docs/InApp/stammdaten-mwst.md` (neu), `erfassung.md`, `journal.md`, `buchung.md`, `einstellungen-kontenplan.md`, `README.md`
-- [ ] `sprints/`: dieses Dokument
+- [x] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
+- [x] `dokumentation/`: `03-Datenmodell.md` (Migrationen bis 0021, `mwst_code`, `buchungszeile`), `05-API-und-MCP.md` (Endpunkte, MCP-Werkzeuge, Abschnitt «Regeln zur Mehrwertsteuer»)
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Buchen mit MWST, MWST-Codes), `docs/support/wissensbasis.md` (Fehlercodes, Fragen), `docs/InApp/stammdaten-mwst.md` (neu), `erfassung.md`, `journal.md`, `buchung.md`, `einstellungen-kontenplan.md`, `README.md`
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
-- Abnahme durch Reto; Festlegungen 16 bis 24 vorlegen.
 - V0-N heisst in der Vorgabe «Nicht steuerbare Leistungen (230)»; die Ziffer 230 des Formulars steht für von der Steuer ausgenommene Leistungen. Die Bezeichnung lässt sich auf der Seite anpassen.
 - MWST-Abrechnung nach Ziffern (eigener Sprint); sie wertet Ziffer 1 und Ziffer 2 aus.
 - Die In-App-Hilfe ist geschrieben, aber noch nicht in die Oberfläche eingebunden (wie bisher).
