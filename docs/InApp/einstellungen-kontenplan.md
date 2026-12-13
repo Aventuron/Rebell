@@ -3,9 +3,9 @@ art: seite
 kennung: einstellungen-kontenplan
 titel: Kontenplan
 adresse: /u/$u/kontenplan
-menu: Einstellungen › Kontenplan
+menu: Stammdaten › Kontenplan
 bausteine: [rahmen]
-stand: Sprint 9
+stand: Sprint 10
 ---
 
 # Kontenplan

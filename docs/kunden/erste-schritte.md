@@ -87,7 +87,7 @@ Einen Entwurf freigeben (buchen) kannst du heute über die API (`POST …/buchun
 
 ## 4. Kontenplan
 
-Beim Anlegen eines Unternehmens wählst du zwischen dem vollständigen KMU-Kontenrahmen und einer schlanken Auswahl. Danach passt du den Kontenplan selbst an: im Menu links unter «Einstellungen › Kontenplan». Den Bereich sieht nur der Inhaber des Unternehmens.
+Beim Anlegen eines Unternehmens wählst du zwischen dem vollständigen KMU-Kontenrahmen und einer schlanken Auswahl. Danach passt du den Kontenplan selbst an: im Menu links unter «Stammdaten › Kontenplan». Den Bereich sieht nur der Inhaber des Unternehmens.
 
 - **Tabelle:** Alle Konten mit Nummer, Bezeichnung, Art, Gruppe, MWST, Kostenstelle und Status. Du suchst nach Nummer, Bezeichnung oder Gruppe und filterst nach «Aktiv» oder «Gesperrt».
 - **Auswählen:** Vor jeder Zeile steht ein Kästchen. Du hakst einzelne Konten an, mit dem Kästchen im Tabellenkopf alle angezeigten, oder du gibst bei «Konto von» und «bis» einen Bereich an und klickst auf «Bereich auswählen». Die Schaltflächen «Ändern», «Sperren», «Aktivieren» und «Löschen» wirken auf alle angehakten Konten. Was bei einem Konto nicht geht, überspringt Rebell und nennt dir den Grund.

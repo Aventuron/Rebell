@@ -260,7 +260,8 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
     Mehrwertsteuer: ["MwSt. Abrechnung", "Vergangene MwSt. Abrechnungen", "MwSt. Umsatzabstimmung"],
     Berichtswesen: ["Bilanz", "Erfolgsrechnung", "Saldenliste", "Jahresrechnung"],
     Dokumentenarchiv: ["Hauptbuchbelege", "Debitorenbelege", "Kreditorenbelege", "Bankbelege"],
-    Einstellungen: ["Unternehmen", "Kontenplan", "Datenübernahme"],
+    Stammdaten: ["Kontenplan", "Mehrwertsteuer"],
+    Einstellungen: ["Unternehmen", "Datenübernahme"],
   };
   await expect(links.locator("summary")).toHaveText(["Favoriten", ...Object.keys(erwartet)]);
   for (const [gruppe, punkte] of Object.entries(erwartet)) await expect(links.locator(`ul[aria-label="${gruppe}"] a`)).toHaveText(punkte);
