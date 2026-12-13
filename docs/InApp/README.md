@@ -81,8 +81,8 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `saldenliste.md` | Saldenliste |
 | `hauptbuchbelege.md` | Belegarchiv |
 | `einstellungen-unternehmen.md` | Einstellungen des Unternehmens |
-| `einstellungen-kontenplan.md` | Kontenplan |
+| `einstellungen-kontenplan.md` | Kontenplan (im Menu seit Sprint 10 unter «Stammdaten»; die Kennung bleibt nach Regel 3) |
 | `datenuebernahme.md` | Datenübernahme aus Banana |
 | `super-admin.md` | Super-Admin (nur Betreiber) |
 
-Noch ohne Hilfe, weil erst Platzhalter: Home, Debitoren, Kreditoren, Bank & Kasse, Mehrwertsteuer, Jahresrechnung, Debitoren-, Kreditoren- und Bankbelege, Abo, Zahlungsmethoden.
+Noch ohne Hilfe, weil erst Platzhalter: Home, Debitoren, Kreditoren, Bank & Kasse, Mehrwertsteuer, Stammdaten › Mehrwertsteuer, Jahresrechnung, Debitoren-, Kreditoren- und Bankbelege, Abo, Zahlungsmethoden.

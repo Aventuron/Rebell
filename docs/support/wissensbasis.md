@@ -15,7 +15,7 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | keine_periode | 422 | Für das Datum gibt es kein Geschäftsjahr | Geschäftsjahr eröffnen oder Datum prüfen. |
 | buchung_unveraenderbar | 409 | Gebuchte Buchung soll geändert/gelöscht werden | Korrektur nur per Storno und neuer Buchung. |
 | buchung_nicht_stornierbar | 409 | Entwurf oder bereits storniert | Entwürfe ändern oder löschen; Storni nicht erneut stornieren. |
-| konto_gesperrt | 422 | Konto ist gesperrt: Buchung, neue Entwurfszeile oder Änderung am Konto | Anderes Konto verwenden, oder der Inhaber aktiviert das Konto unter «Einstellungen › Kontenplan». |
+| konto_gesperrt | 422 | Konto ist gesperrt: Buchung, neue Entwurfszeile oder Änderung am Konto | Anderes Konto verwenden, oder der Inhaber aktiviert das Konto unter «Stammdaten › Kontenplan». |
 | konto_fremd / mwst_code_fremd | 422 | Konto/Code gehört zu anderem Unternehmen | IDs des richtigen Unternehmens verwenden. |
 | konto_bebucht (früher konto_hat_bewegungen) | 409 | Bebuchtes Konto soll gelöscht werden, oder Nummer, Art oder das Kennzeichen Sammelkonto sollen ändern | Konto sperren statt löschen. Nummer und Art bleiben nach der ersten Buchung fest (auch ein Entwurf zählt). |
 | idempotenz_konflikt | 409 | Gleicher Idempotency-Key mit anderem Inhalt | Für jede neue Buchung einen neuen Schlüssel verwenden. |
@@ -134,7 +134,7 @@ Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registrie
 
 | Meldung oder Frage | Ursache | Lösung |
 | --- | --- | --- |
-| «Wo sehe und ändere ich den Kontenplan?» | – | Menu links «Einstellungen › Kontenplan». Den Bereich sieht nur der Inhaber des Unternehmens. |
+| «Wo sehe und ändere ich den Kontenplan?» | – | Menu links «Stammdaten › Kontenplan». Den Bereich sieht nur der Inhaber des Unternehmens. |
 | keine_berechtigung (403) beim Anlegen, Ändern, Sperren oder Löschen eines Kontos | Der Zugang ist nicht Inhaber (Buchhalter, Lesend oder API-Schlüssel) | Der Inhaber ändert den Kontenplan selbst. |
 | konto_nummer_vergeben (409) | Die Kontonummer gibt es im Unternehmen schon | Eine freie Nummer wählen. |
 | Beim Löschen wird ein Konto übersprungen («bebucht»), oder konto_bebucht (409) | Eine Buchung nennt das Konto, auch nur ein Entwurf oder eine stornierte Buchung | Konto sperren. Soll es doch gelöscht werden: Entwürfe mit dem Konto zuerst ändern oder löschen. Gebuchtes und Storniertes bleibt, dann ist Löschen nie möglich. |

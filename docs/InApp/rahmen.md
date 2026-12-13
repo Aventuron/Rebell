@@ -2,7 +2,7 @@
 art: baustein
 kennung: rahmen
 titel: Kopfzeile und Menus
-stand: Sprint 8
+stand: Sprint 10
 ---
 
 # Kopfzeile und Menus
@@ -49,7 +49,7 @@ Ein Klick auf den Stern neben einem Menupunkt nimmt ihn in die Favoriten auf. Ei
 
 **Hauptbuch, Debitoren, …** (Bereich)
 
-Das Menu ist nach Bereichen der Buchhaltung gegliedert. Ein Klick auf den Titel klappt einen Bereich auf oder zu. Offen ist immer der Bereich der Seite, auf der du gerade bist. Den Bereich «Einstellungen» sieht nur der Inhaber des Unternehmens. Die Bereiche «Debitoren» und «Kreditoren» erscheinen nur, wenn sie unter «Einstellungen › Unternehmen» aktiviert sind.
+Das Menu ist nach Bereichen der Buchhaltung gegliedert. Ein Klick auf den Titel klappt einen Bereich auf oder zu. Offen ist immer der Bereich der Seite, auf der du gerade bist. Die Bereiche «Stammdaten» (Kontenplan, Mehrwertsteuer) und «Einstellungen» (Unternehmen, Datenübernahme) sieht nur der Inhaber des Unternehmens. Die Bereiche «Debitoren» und «Kreditoren» erscheinen nur, wenn sie unter «Einstellungen › Unternehmen» aktiviert sind.
 
 ## rahmen.globale-einstellungen
 

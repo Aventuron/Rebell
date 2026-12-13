@@ -2,7 +2,7 @@
  * Sprint 9 «Kontoplan anpassen» im Browser, gegen die echte API.
  * Läuft nach sprint7.spec.ts und sprint8.spec.ts (gleiche Testdatenbank): Anna Neukundin ist Inhaberin der Neukundin
  * Treuhand; das Konto 6589 ist bebucht, 1100 und 2000 sind die Standard-Sammelkonten. Geprüft wird die Seite
- * Einstellungen › Kontenplan: Auswahl mit Checkbox und «Konto von/bis», die Sammelaktionen Ändern, Sperren,
+ * Stammdaten › Kontenplan: Auswahl mit Checkbox und «Konto von/bis», die Sammelaktionen Ändern, Sperren,
  * Aktivieren und Löschen mit ihren Meldungen, und Sammelkonto mit Standard im Fenster «Konto bearbeiten».
  */
 import AxeBuilder from "@axe-core/playwright";

@@ -1,7 +1,7 @@
 /**
  * Sprint 7 «Kontenplan» im Browser, gegen die echte API.
  * Baut auf f11.spec.ts und sprint5.spec.ts auf (läuft danach, gleiche Testdatenbank): Anna Neukundin ist Inhaberin der
- * Neukundin Treuhand, schlanker KMU-Kontenplan. Geprüft wird die Seite Einstellungen › Kontenplan: Tabelle, anlegen,
+ * Neukundin Treuhand, schlanker KMU-Kontenplan. Geprüft wird die Seite Stammdaten › Kontenplan: Tabelle, anlegen,
  * bearbeiten, sperren, aktivieren, löschen, ergänzen und was bei bebuchten und gesperrten Konten nicht geht.
  * Seit Sprint 9 öffnet ein Klick auf die Zeile das Konto; gesperrt, aktiviert und gelöscht wird über die Auswahl
  * (Checkbox je Zeile) und die Sammelaktionen. Die Sammelaktionen selbst prüft sprint9.spec.ts.
@@ -45,11 +45,11 @@ const dialog = () => seite.getByRole("dialog");
 const waehlen = (nummer: string) => seite.getByRole("checkbox", { name: `Konto ${nummer} auswählen` }).check();
 const aktion = (name: string) => seite.locator(".aktionen.oben").getByRole("button", { name, exact: true });
 
-test("AK1: Menu Einstellungen: Unternehmen, Kontenplan, Datenübernahme; mit Stern für die Favoriten", async () => {
+test("AK1: Menu Stammdaten (seit Sprint 10, vorher Einstellungen): Kontenplan, Mehrwertsteuer; mit Stern für die Favoriten", async () => {
   const nav = seite.getByRole("navigation", { name: "Unternehmens-Menu" });
-  const g = nav.locator("details").filter({ has: seite.locator("summary", { hasText: /^Einstellungen$/ }) });
+  const g = nav.locator("details").filter({ has: seite.locator("summary", { hasText: /^Stammdaten$/ }) });
   if (!(await g.evaluate((d) => (d as HTMLDetailsElement).open))) await g.locator("summary").click();
-  await expect(g.getByRole("link")).toHaveText(["Unternehmen", "Kontenplan", "Datenübernahme"]);
+  await expect(g.getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer"]);
   await g.getByRole("link", { name: "Kontenplan", exact: true }).click();
   await expect(seite.getByRole("heading", { level: 1, name: "Kontenplan" })).toBeVisible();
   await expect(g.getByRole("button", { name: /Kontenplan/ })).toBeVisible();
