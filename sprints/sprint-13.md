@@ -1,6 +1,6 @@
 # Sprint 13: Geschäftspartner
 
-Stand 19.12.2026 · Inhalt von Reto bestimmt (19.12.2026) · zur Abnahme vorgelegt, noch nicht abgenommen
+Stand 19.12.2026 · Inhalt von Reto bestimmt (19.12.2026) · von Reto abgenommen am 19.12.2026
 
 | | |
 | --- | --- |
@@ -36,7 +36,7 @@ Nicht in diesem Sprint: Seite «Zahlungsbedingungen»; Prüfung beim Buchen, das
 
 ## Festlegungen von Claude
 
-Nr. 1 bis 14 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt. Nr. 15 bis 27 kamen beim Bauen dazu und liegen Reto zur Abnahme vor.
+Nr. 1 bis 14 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt. Nr. 15 bis 27 kamen beim Bauen dazu; sie wurden Reto zur Abnahme vorgelegt und sind mit der Abnahme vom 19.12.2026 bestätigt.
 
 1. Die Nummern beginnen je Unternehmen bei 1001. Bestehende Partner erhielten Nummern in der Reihenfolge ihrer Erfassung.
 2. Kunden und Lieferanten teilen sich eine Nummernfolge; es gibt keine getrennten Nummernkreise.
@@ -92,22 +92,23 @@ Nr. 1 bis 14 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt. N
 | AK14 REST und MCP vollständig, GraphQL liest; Mandantentrennung; Änderungsprotokoll | `api.test.ts`, `mcp.test.ts`, `partner.test.ts` (db) |
 | AK15 Barrierefreiheit (axe) in Hell und Retro | `zzz-geschaeftspartner.spec.ts` |
 
-Lokal grün am 19.12.2026: Fachlogik 54 Tests, Datenbank 187, API 127, Gateway 4, Oberfläche 37 (zusammen 409) und 96 Abläufe im Browser (davon 10 neu), die Abläufe je einmal mit hellem und mit dunklem Gerät. Bildschirmfotos der Umsetzung: Projektdateien `phase3/sprint-13/umsetzung/`; die Entwürfe zum Vorschlag liegen in `phase3/sprint-13/`.
+Lokal grün am 19.12.2026: Fachlogik 54 Tests, Datenbank 187, API 127, Gateway 4, Oberfläche 37 (zusammen 409) und 96 Abläufe im Browser (davon 10 neu), die Abläufe je einmal mit hellem und mit dunklem Gerät. GitHub Actions grün auf 71e8ce9. Bildschirmfotos der Umsetzung: Projektdateien `phase3/sprint-13/umsetzung/`; die Entwürfe zum Vorschlag liegen in `phase3/sprint-13/`.
 
 ## Für das Ausrollen
 
 1. Migration `0023_geschaeftspartner_stammdaten.sql` läuft beim Ausrollen. Sie verändert bestehende Daten und lässt sich nicht zurücknehmen: zentrale Partner werden je Unternehmen aufgeteilt (Festlegung 21), jeder Partner erhält seine Nummer, «Strasse Nr.» wird wo eindeutig getrennt, doppelte UID wandern in die Bemerkung (Festlegung 22). Vor dem Ausrollen auf Beta die übliche Sicherung prüfen.
 2. Keine neuen Werte in der SOPS-Datei, kein neuer Dienst.
-3. Wer die API nutzt: `zentral` und `partnerId` beim Anlegen gibt es nicht mehr; unbekannte Felder lehnt die API ab.
+3. Am 19.12.2026 wurde 71e8ce9 mit `infra/scripts/deploy.sh test` ausgerollt: Migration 0023 angewendet, `api-test`, `web-test` und `pg-test` neu erstellt, Beta unberührt, Gesundheit ok.
+4. Wer die API nutzt: `zentral` und `partnerId` beim Anlegen gibt es nicht mehr; unbekannte Felder lehnt die API ab.
 
 ## Checkliste vor Abschluss
 
-Wird bei der Abnahme mit Reto abgehakt.
+Mit Retos Abnahme vom 19.12.2026 abgehakt («Passt»). Auf der Testumgebung geprüft wurde der Stand 71e8ce9.
 
-- [ ] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
-- [ ] `dokumentation/`: `03-Datenmodell.md` (Migrationen bis 0023; `mandant`, `geschaeftspartner`, `partner_nummer_zaehler`, `geschaeftspartner_rolle`, `kontaktperson`, `bankverbindung`), `05-API-und-MCP.md` (Endpunkte, GraphQL, MCP-Werkzeuge, neuer Abschnitt «Regeln zu Geschäftspartnern»)
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt 4c Geschäftspartner, Claude-Tabelle), `docs/support/wissensbasis.md` (Fehlercodes, Abschnitt «Geschäftspartner»), `docs/InApp/stammdaten-geschaeftspartner.md` (neu), `rahmen.md`, `README.md`
-- [ ] `sprints/`: dieses Dokument
+- [x] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
+- [x] `dokumentation/`: `03-Datenmodell.md` (Migrationen bis 0023; `mandant`, `geschaeftspartner`, `partner_nummer_zaehler`, `geschaeftspartner_rolle`, `kontaktperson`, `bankverbindung`), `05-API-und-MCP.md` (Endpunkte, GraphQL, MCP-Werkzeuge, neuer Abschnitt «Regeln zu Geschäftspartnern»)
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt 4c Geschäftspartner, Claude-Tabelle), `docs/support/wissensbasis.md` (Fehlercodes, Abschnitt «Geschäftspartner»), `docs/InApp/stammdaten-geschaeftspartner.md` (neu), `rahmen.md`, `README.md`
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
