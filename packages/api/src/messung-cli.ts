@@ -53,7 +53,7 @@ async function main() {
       const sollDatei = join(ordner, `${basename(datei, ".pdf")}.soll.json`);
       const soll = await readFile(sollDatei, "utf8").then((t) => JSON.parse(t) as RechnungSoll, () => null);
       if (!soll) console.warn(`übersprungen (kein Soll): ${datei}`);
-      else satz.push({ datei, pdf: await readFile(join(ordner, datei)), soll: { kopf: soll.kopf ?? {}, positionen: soll.positionen ?? [] } });
+      else satz.push({ datei, pdf: await readFile(join(ordner, datei)), soll: { kopf: soll.kopf ?? {}, ...(soll.positionen ? { positionen: soll.positionen } : {}) } });
     }
   }
   if (satz.length === 0) throw new Error("Keine Testrechnungen");

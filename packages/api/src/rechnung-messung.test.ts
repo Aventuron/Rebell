@@ -67,6 +67,10 @@ describe("AK28: Messung der Atomic-Agents", () => {
     expect(e.find((x) => x.feld === "iban")?.urteil).toBe("falsch");
   });
 
+  it("ohne Angabe zu den Positionen werden Abgrenzen und Positionsfelder nicht gemessen", () => {
+    expect(rechnungMessen("a.pdf", { kopf: { waehrung: "CHF" } }, [l("waehrung", "CHF"), l("position_wortlaut", "x", { position: 1 })]).map((x) => x.feld)).toEqual(["waehrung"]);
+  });
+
   it("Bericht: Trefferquote je Atomic-Agent, Verlässlichkeit je Confidence und die Abweichungen im Einzelnen", () => {
     const e = [
       ...rechnungMessen("a.pdf", { kopf: { rechnungsnummer: "1", waehrung: "CHF" }, positionen: [] }, [l("rechnungsnummer", "1", { confidence: "sehr_hoch" }), l("waehrung", "EUR", { confidence: "mittel" })]),

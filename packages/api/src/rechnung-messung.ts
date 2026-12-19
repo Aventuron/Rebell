@@ -12,8 +12,8 @@ export type SollWert = string | readonly string[] | null | { enthaelt: string };
 export interface RechnungSoll {
   /** Feld (Kennung wie in den Lesungen, z. B. `rechnungsnummer`) → Sollwert */
   kopf: Readonly<Record<string, SollWert>>;
-  /** je Rechnungsposition in der Reihenfolge der Rechnung: Feld (z. B. `pos_bezeichnung`) → Sollwert */
-  positionen: readonly Readonly<Record<string, SollWert>>[];
+  /** je Rechnungsposition in der Reihenfolge der Rechnung: Feld (z. B. `pos_bezeichnung`) → Sollwert; fehlt die Angabe, werden die Positionen nicht gemessen */
+  positionen?: readonly Readonly<Record<string, SollWert>>[];
 }
 
 /** Die Angaben einer Lesung, die die Messung braucht (wie sie REST unter `lesungen` liefert) */
@@ -92,16 +92,18 @@ export function rechnungMessen(datei: string, soll: RechnungSoll, lesungen: read
     aus.push({ datei, feld, position, agent: ls[0]?.agent ?? feld, confidence: schwaechste(ls), ...beurteilen(s, ls) });
   };
   for (const [feld, s] of Object.entries(soll.kopf)) eintrag(feld, null, s);
+  const positionen = soll.positionen;
+  if (!positionen) return aus;
   // Positionen abgrenzen: gemessen an der Zahl der Positionen
   const abgegrenzt = vomAgent.filter((x) => x.feld === "position_wortlaut");
   const gefunden = abgegrenzt.filter((x) => x.wert !== null && x.position !== null).length;
   const zahl = (n: number) => `${n} Position${n === 1 ? "" : "en"}`;
   aus.push({
     datei, feld: "position_wortlaut", position: null, agent: abgegrenzt[0]?.agent ?? "positionen_abgrenzen", confidence: schwaechste(abgegrenzt),
-    soll: zahl(soll.positionen.length), ist: abgegrenzt.length > 0 && abgegrenzt.every((x) => x.nichtGelesen) ? "" : zahl(gefunden),
-    urteil: abgegrenzt.length > 0 && abgegrenzt.every((x) => x.nichtGelesen) ? "nicht_gelesen" : gefunden === soll.positionen.length ? "richtig" : "falsch",
+    soll: zahl(positionen.length), ist: abgegrenzt.length > 0 && abgegrenzt.every((x) => x.nichtGelesen) ? "" : zahl(gefunden),
+    urteil: abgegrenzt.length > 0 && abgegrenzt.every((x) => x.nichtGelesen) ? "nicht_gelesen" : gefunden === positionen.length ? "richtig" : "falsch",
   });
-  soll.positionen.forEach((p, i) => {
+  positionen.forEach((p, i) => {
     for (const [feld, s] of Object.entries(p)) {
       const ls = vomAgent.filter((x) => x.feld === feld && x.position === i + 1);
       // die Position wurde gar nicht abgegrenzt: der Positions-Agent konnte sie nicht lesen
