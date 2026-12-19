@@ -395,6 +395,37 @@ export interface Pruefbericht {
 
 export type BerichtArt = "bilanz" | "erfolgsrechnung" | "saldenliste";
 
+/** Sprint 15: Kontoauszug eines Kontos; Saldo = Soll minus Haben */
+export interface KontoauszugZeile {
+  buchungId: string;
+  datum: string;
+  belegnummer: string | null;
+  text: string;
+  /** null: die Gegenseite der Buchung nennt mehrere Konten («diverse») */
+  gegenkonto: { nummer: string; bezeichnung: string } | null;
+  mwstCode: string | null;
+  kostenstelle: { nummer: string; bezeichnung: string } | null;
+  soll: string | null;
+  haben: string | null;
+  saldo: string;
+  storniert: boolean;
+  storno: boolean;
+}
+export interface Kontoauszug {
+  unternehmen: string;
+  konto: { nummer: string; bezeichnung: string; art: string; gesperrt: boolean };
+  von: string;
+  bis: string;
+  saldovortrag: boolean;
+  spalten: { mwst: boolean; kostenstelle: boolean };
+  anfangssaldo: string;
+  zeilen: KontoauszugZeile[];
+  summeSoll: string;
+  summeHaben: string;
+  umsatz: string;
+  endsaldo: string;
+}
+
 export class ApiFehler extends Error {
   constructor(
     readonly status: number,
@@ -541,6 +572,8 @@ export const api = {
   uebernehmen: (uid: string, b: { inhaltBase64: string; beginn: string; entscheide: Record<string, UebernahmeEntscheid> }) =>
     aufruf<UebernahmeErgebnis>("POST", `${u(uid)}/uebernahme`, b, true),
   geschaeftsjahrEroeffnen: (uid: string, beginn: string) => aufruf<{ id: string }>("POST", `${u(uid)}/geschaeftsjahre`, { beginn }, true),
+  kontoauszug: (uid: string, konto: string, bis: string, von?: string) => aufruf<Kontoauszug>("GET", `${u(uid)}/berichte/kontoauszug?${new URLSearchParams({ konto, bis, ...(von ? { von } : {}) })}`),
+  kontoauszugExport: (uid: string, f: Record<string, string>, format: "csv" | "pdf") => `${u(uid)}/berichte/kontoauszug?${new URLSearchParams({ ...f, format })}`,
   exportLink: (uid: string, art: BerichtArt, f: Record<string, string>, format: "csv" | "pdf", detail: boolean) =>
     berichtPfad(uid, art, { ...f, format, detail: String(detail) }),
 };

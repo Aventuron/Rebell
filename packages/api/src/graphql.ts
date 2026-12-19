@@ -113,7 +113,8 @@ const schema = /* GraphQL */ `
     saldenliste(unternehmenId: ID!, von: Datum, bis: Datum!): Saldenliste!
     bilanz(unternehmenId: ID!, stichtag: Datum!): Bilanz!
     erfolgsrechnung(unternehmenId: ID!, von: Datum!, bis: Datum!): Erfolgsrechnung!
-    kontoauszug(unternehmenId: ID!, konto: String!, von: Datum!, bis: Datum!): Kontoauszug!
+    "ohne von: ab Beginn des Geschäftsjahres, in dem bis liegt"
+    kontoauszug(unternehmenId: ID!, konto: String!, von: Datum, bis: Datum!): Kontoauszug!
   }
   enum PartnerRolle { kunde lieferant }
 `;
@@ -169,8 +170,8 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
         buchung: (_: unknown, a: { id: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => buchungLesen(trx, k, a.id)),
         saldenliste: (_: unknown, a: { unternehmenId: string; von?: string; bis: string }, { req }: Ctx) =>
           ausfuehren(req, (trx, k) => saldenliste(trx, k, a.unternehmenId, { bis: a.bis, ...(a.von ? { von: a.von } : {}) })),
-        kontoauszug: (_: unknown, a: { unternehmenId: string; konto: string; von: string; bis: string }, { req }: Ctx) =>
-          ausfuehren(req, (trx, k) => kontoauszug(trx, k, a.unternehmenId, { konto: a.konto, von: a.von, bis: a.bis })),
+        kontoauszug: (_: unknown, a: { unternehmenId: string; konto: string; von?: string; bis: string }, { req }: Ctx) =>
+          ausfuehren(req, (trx, k) => kontoauszug(trx, k, a.unternehmenId, { konto: a.konto, bis: a.bis, ...(a.von ? { von: a.von } : {}) })),
         bilanz: (_: unknown, a: { unternehmenId: string; stichtag: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => bilanz(trx, k, a.unternehmenId, a.stichtag)),
         erfolgsrechnung: (_: unknown, a: { unternehmenId: string; von: string; bis: string }, { req }: Ctx) =>
           ausfuehren(req, (trx, k) => erfolgsrechnung(trx, k, a.unternehmenId, a.von, a.bis)),

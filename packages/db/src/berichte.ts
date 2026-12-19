@@ -70,9 +70,12 @@ export async function erfolgsrechnung(trx: Trx, k: Kontext, unternehmenId: strin
  * Sprint 15: Kontoauszug eines Kontos. Alle Zeilen des Kontos aus gebuchten und stornierten Buchungen
  * (samt Stornobuchungen) im Zeitraum, nach Datum und Belegnummer. Entwürfe zählen nicht.
  * Anfangssaldo: Bilanzkonten alle Buchungen vor «von»; Erfolgskonten ab Beginn des Geschäftsjahres von «von».
+ * Ohne «von» beginnt der Auszug am Beginn des Geschäftsjahres, in dem «bis» liegt.
  */
-export async function kontoauszug(trx: Trx, k: Kontext, unternehmenId: string, f: { konto: string; von: string; bis: string }) {
+export async function kontoauszug(trx: Trx, k: Kontext, unternehmenId: string, e: { konto: string; von?: string; bis: string }) {
   darfLesen(k, unternehmenId);
+  // ohne «von»: ab Beginn des Geschäftsjahres, in dem «bis» liegt
+  const f = { ...e, von: e.von ?? (await gjBeginn(trx, unternehmenId, e.bis)) };
   if (f.von > f.bis) throw new FachFehler("ungueltige_eingabe", "«von» liegt nach «bis»");
   const u = await trx.selectFrom("rebell.unternehmen").select(["name", "mwst_methode", "kostenstellen_aktiv"]).where("id", "=", unternehmenId).executeTakeFirstOrThrow();
   const konto = await trx.selectFrom("rebell.konto").select(["id", "nummer", "bezeichnung", "art", "gesperrt"]).where("unternehmen_id", "=", unternehmenId).where("nummer", "=", f.konto).executeTakeFirst();

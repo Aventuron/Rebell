@@ -866,7 +866,7 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
         "Saldenliste, Bilanz (per Stichtag), Erfolgsrechnung (Zeitraum) oder Kontoauszug (ein Konto, Zeitraum) eines Unternehmens. Bilanz und Erfolgsrechnung sind gegliedert nach OR Art. 959a/959b mit Kontengruppen und Konten. " +
         "Nur gebuchte Buchungen, keine Entwürfe. Erfolgsrechnung: Ertrag positiv, Aufwand negativ. " +
         "Bilanz: stichtag nötig. Erfolgsrechnung: von und bis nötig. Saldenliste: bis nötig, von freiwillig. " +
-        "Kontoauszug: konto (Kontonummer), von und bis nötig; liefert alle Buchungszeilen des Kontos mit Anfangssaldo, laufendem Saldo (Soll minus Haben) und Endsaldo, " +
+        "Kontoauszug: konto (Kontonummer) und bis nötig, von freiwillig (sonst ab Beginn des Geschäftsjahres); liefert alle Buchungszeilen des Kontos mit Anfangssaldo, laufendem Saldo (Soll minus Haben) und Endsaldo, " +
         "stornierte Buchungen und Stornobuchungen gekennzeichnet; gegenkonto null bedeutet mehrere Gegenkonten.",
       inputSchema: {
         unternehmenId: z.string().uuid(),

@@ -58,6 +58,7 @@ const SEITEN: [string, string, string][] = [
   ["berichte/bilanz", "Bilanz", "bilanz"],
   ["berichte/erfolgsrechnung", "Erfolgsrechnung", "erfolgsrechnung"],
   ["berichte/saldenliste", "Saldenliste", "saldenliste"],
+  ["berichte/kontoauszug?konto=1020", "Kontoauszug", "kontoauszug"],
   ["archiv", "Belegarchiv", "hauptbuchbelege"],
   ["einstellungen", "Einstellungen", "einstellungen-unternehmen"],
   ["kontenplan", "Kontenplan", "kontenplan"],

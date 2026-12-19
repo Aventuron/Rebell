@@ -636,7 +636,9 @@ describe("F8 Berichte über REST, GraphQL und Export", () => {
     expect(unbekannt.json().code).toBe("nicht_gefunden");
     expect((await holen("kontoauszug", "konto=1000&von=2026-12-31&bis=2026-01-01")).statusCode).toBe(400);
     expect((await holen("kontoauszug", "von=2026-01-01&bis=2026-12-31")).statusCode).toBe(400);
-    expect((await holen("kontoauszug", "konto=1000&bis=2026-12-31")).statusCode).toBe(400);
+    expect((await holen("kontoauszug", "konto=1000&von=2026-01-01")).statusCode).toBe(400);
+    // ohne «von»: ab Beginn des Geschäftsjahres
+    expect((await holen("kontoauszug", "konto=1000&bis=2026-12-31")).json()).toMatchObject({ von: "2026-01-01", bis: "2026-12-31" });
     expect((await holen("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31&format=xls")).statusCode).toBe(400);
     expect((await app.inject({ method: "GET", url: pfad("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31") })).statusCode).toBe(401);
   });

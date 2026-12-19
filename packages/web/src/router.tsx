@@ -15,6 +15,7 @@ import { Uebernahme } from "./seiten/Uebernahme.js";
 import { EmailBestaetigen, Registrieren } from "./seiten/Registrieren.js";
 import { Admin } from "./seiten/Admin.js";
 import { BuchungErweitert } from "./seiten/BuchungErweitert.js";
+import { Kontoauszug, kontoauszugSuche } from "./seiten/Kontoauszug.js";
 import { BuchungErfassen, GlobalPlatzhalter, Home, Platzhalter } from "./seiten/Menu.js";
 import { EmailWechselBestaetigen, Profil } from "./seiten/Profil.js";
 import { PasswortNeu, PasswortVergessen } from "./seiten/Passwort.js";
@@ -29,6 +30,8 @@ const kontenplan = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/kont
 const mehrwertsteuer = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/mehrwertsteuer", component: Mehrwertsteuer });
 const geschaeftspartner = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/geschaeftspartner", component: Geschaeftspartner });
 const kostenstellen = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/kostenstellen", component: Kostenstellen });
+// Sprint 15: fester Pfad vor «$art»; Konto und Zeitraum stehen in der Adresse
+const kontoauszug = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/berichte/kontoauszug", component: Kontoauszug, validateSearch: kontoauszugSuche });
 const berichte = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/berichte/$art", component: Berichte });
 const archiv = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/archiv", component: Archiv });
 const uebernahme = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/uebernahme", component: Uebernahme });
@@ -48,7 +51,16 @@ const passwortVergessen = createRoute({ getParentRoute: () => wurzel, path: "/pa
 const passwortNeu = createRoute({ getParentRoute: () => wurzel, path: "/passwort-neu", component: PasswortNeu });
 const admin = createRoute({ getParentRoute: () => wurzel, path: "/admin", component: Admin });
 
-export const router = createRouter({ routeTree: wurzel.addChildren([start, home, buchungErfassen, buchungErweitert, platzhalter, global, journal, buchung, berichte, archiv, uebernahme, einstellungen, kontenplan, mehrwertsteuer, geschaeftspartner, kostenstellen, sicherheit, profil, emailWechsel, registrieren, emailBestaetigen, passwortVergessen, passwortNeu, admin]) });
+// Sprint 15: Angaben in der Adresse als einfacher Text (konto=1020 statt konto=%221020%22), nicht als JSON
+const sucheLesen = (text: string): Record<string, string> => Object.fromEntries(new URLSearchParams(text));
+const sucheSchreiben = (suche: Record<string, unknown>): string => {
+  const p = new URLSearchParams();
+  for (const [k, w] of Object.entries(suche)) if (w !== undefined && w !== null && w !== "") p.set(k, String(w));
+  const text = p.toString();
+  return text ? `?${text}` : "";
+};
+
+export const router = createRouter({ parseSearch: sucheLesen, stringifySearch: sucheSchreiben, routeTree: wurzel.addChildren([start, home, buchungErfassen, buchungErweitert, platzhalter, global, journal, buchung, kontoauszug, berichte, archiv, uebernahme, einstellungen, kontenplan, mehrwertsteuer, geschaeftspartner, kostenstellen, sicherheit, profil, emailWechsel, registrieren, emailBestaetigen, passwortVergessen, passwortNeu, admin]) });
 
 declare module "@tanstack/react-router" {
   interface Register {

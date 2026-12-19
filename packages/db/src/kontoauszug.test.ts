@@ -94,6 +94,8 @@ describe("Sprint 15 Kontoauszug aus der Datenbank", () => {
     expect(await auszug("3400", "2025-07-01", "2025-12-31")).toMatchObject({ anfangssaldo: "-50000.00", zeilen: [], endsaldo: "-50000.00" });
     // Bilanzkonto mitten im Jahr: alles davor
     expect(await auszug("1020", "2026-03-01", "2026-03-31")).toMatchObject({ saldovortrag: false, anfangssaldo: "38000.00", endsaldo: "30000.00" });
+    // ohne «von»: ab Beginn des Geschäftsjahres von «bis»
+    expect(await rebell.als(inhaber, "api", (trx, k) => kontoauszug(trx, k, u, { konto: "1020", bis: "2025-06-30" }))).toMatchObject({ von: "2025-01-01", saldovortrag: true, anfangssaldo: "0.00", endsaldo: "20000.00" });
     // erster Tag überhaupt: nichts davor
     expect(await auszug("1020", "2025-01-01", "2025-12-31")).toMatchObject({ saldovortrag: true, anfangssaldo: "0.00", endsaldo: "8000.00" });
   });

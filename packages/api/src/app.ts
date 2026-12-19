@@ -1481,7 +1481,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
   );
 
   // Sprint 15: Kontoauszug (Kontoblatt) eines Kontos mit Anfangssaldo, laufendem Saldo und Endsaldo
-  app.get<U & { Querystring: { konto: string; von: string; bis: string; format?: "json" | "csv" | "pdf" } }>(
+  app.get<U & { Querystring: { konto: string; von?: string; bis: string; format?: "json" | "csv" | "pdf" } }>(
     "/v1/unternehmen/:unternehmenId/berichte/kontoauszug",
     {
       schema: {
@@ -1490,11 +1490,11 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         description:
           "Nur gebuchte Buchungen; stornierte Buchungen und Stornobuchungen erscheinen beide (Felder storniert, storno), Entwürfe nicht. " +
           "Saldo = Soll minus Haben. Anfangssaldo: bei Bilanzkonten alle Buchungen vor «von», bei Erfolgskonten ab Beginn des Geschäftsjahres von «von». " +
-          "gegenkonto ist null, wenn die Gegenseite der Buchung mehrere Konten nennt («diverse»).",
+          "gegenkonto ist null, wenn die Gegenseite der Buchung mehrere Konten nennt («diverse»). Ohne «von» beginnt der Auszug am Beginn des Geschäftsjahres, in dem «bis» liegt.",
         params: UP,
         querystring: {
           type: "object",
-          required: ["konto", "von", "bis"],
+          required: ["konto", "bis"],
           properties: {
             konto: { type: "string", minLength: 1, maxLength: 20, description: "Kontonummer, z. B. 1020" },
             von: Datum,
@@ -1506,7 +1506,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       },
     },
     async (req, reply) => {
-      const a = await als(req, (trx, k) => kontoauszug(trx, k, req.params.unternehmenId, { konto: req.query.konto, von: req.query.von, bis: req.query.bis }));
+      const a = await als(req, (trx, k) => kontoauszug(trx, k, req.params.unternehmenId, { konto: req.query.konto, bis: req.query.bis, ...(req.query.von ? { von: req.query.von } : {}) }));
       const format = req.query.format;
       if (!format || format === "json") return a;
       const inhalt = format === "csv" ? kontoauszugCsv(a) : await kontoauszugPdf(a, new Date().toLocaleString("de-CH", { timeZone: "Europe/Zurich" }));

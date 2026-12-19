@@ -277,7 +277,7 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
     Kreditoren: ["Buchung erfassen", "Offene Posten"],
     "Bank & Kasse": ["Bankbelege erfassen"],
     Mehrwertsteuer: ["MwSt. Abrechnung", "Vergangene MwSt. Abrechnungen", "MwSt. Umsatzabstimmung"],
-    Berichtswesen: ["Bilanz", "Erfolgsrechnung", "Saldenliste", "Jahresrechnung"],
+    Berichtswesen: ["Bilanz", "Erfolgsrechnung", "Saldenliste", "Kontoauszug", "Jahresrechnung"],
     Dokumentenarchiv: ["Hauptbuchbelege", "Debitorenbelege", "Kreditorenbelege", "Bankbelege"],
     // Sprint 12: die Muster GmbH führt MWST, Debitoren, Kreditoren und Kostenstellen (server.mjs), darum ist alles sichtbar
     Stammdaten: ["Kontenplan", "Mehrwertsteuer", "Geschäftspartner", "Kostenstellen"],
