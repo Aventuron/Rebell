@@ -35,6 +35,8 @@ export interface Unternehmen {
   debitoren_aktiv: Standard<boolean>;
   kreditoren_aktiv: Standard<boolean>;
   kostenstellen_aktiv: Standard<boolean>;
+  /** Sprint 16: Rechnungen dürfen zum Auslesen an die Anthropic API gehen (nur der Inhaber schaltet ein) */
+  ki_auslesen_aktiv: Standard<boolean>;
   mwst_abrechnungsart: Standard<"vereinbart" | "vereinnahmt">;
   mwst_periodizitaet: Standard<"quartal" | "semester" | "jahr">;
   erstellt_am: Zeitpunkt;
@@ -405,7 +407,79 @@ export interface ArchivAnker {
   nachgetragen: Standard<boolean>;
 }
 
+/** Kontierungszeile der Maske «Lieferantenrechnung», solange die Rechnung nicht erfasst ist */
+export interface RechnungZeile {
+  /** Kontonummer des Gegenkontos */
+  konto: string | null;
+  text: string | null;
+  netto: string | null;
+  /** Kürzel des MWST-Codes */
+  mwstCode: string | null;
+  mwst: string | null;
+  brutto: string | null;
+  /** Nummer der Kostenstelle */
+  kostenstelle: string | null;
+}
+
+export interface Lieferantenrechnung {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  beleg_id: string | null;
+  status: Standard<"wird_gelesen" | "bereit" | "erfasst" | "verworfen" | "fehler">;
+  fehler: Standard<string | null>;
+  lauf: Standard<number>;
+  lieferant_id: Standard<string | null>;
+  typ: Standard<"rechnung" | "gutschrift">;
+  rechnungsnummer: Standard<string | null>;
+  rechnungsreferenz: Standard<string | null>;
+  rechnungsdatum: ColumnType<string | null, string | null | undefined, string | null>;
+  buchungsdatum: ColumnType<string | null, string | null | undefined, string | null>;
+  waehrung: Standard<string | null>;
+  netto: Standard<string | null>;
+  brutto: Standard<string | null>;
+  zahlungsbedingung_id: Standard<string | null>;
+  faellig_am: ColumnType<string | null, string | null | undefined, string | null>;
+  iban: Standard<string | null>;
+  zahlungsreferenz: Standard<string | null>;
+  kopftext: Standard<string | null>;
+  zeilen: ColumnType<RechnungZeile[], string | undefined, string>;
+  qr: ColumnType<unknown, string | null | undefined, string | null>;
+  buchung_id: Standard<string | null>;
+  hochgeladen_von: ColumnType<string, undefined, never>;
+  hochgeladen_von_name: ColumnType<string | null, undefined, never>;
+  hochgeladen_am: ColumnType<Date, undefined, never>;
+  lesen_seit: ColumnType<Date | null, undefined, never>;
+  erfasst_von: ColumnType<string | null, undefined, never>;
+  erfasst_am: ColumnType<Date | null, undefined, never>;
+}
+
+export interface RechnungLesung {
+  id: Generated<string>;
+  mandant_id: string;
+  unternehmen_id: string;
+  rechnung_id: string;
+  lauf: number;
+  feld: string;
+  position: number | null;
+  nr: Standard<number>;
+  wert: string | null;
+  wortlaut: string | null;
+  seite: number | null;
+  quelle: "agent" | "qr" | "gerechnet";
+  agent: string | null;
+  anweisungen_version: string | null;
+  confidence_agent: "tief" | "mittel" | "hoch" | "sehr_hoch" | null;
+  confidence: "tief" | "mittel" | "hoch" | "sehr_hoch" | null;
+  grund: string | null;
+  nicht_gelesen: Standard<boolean>;
+  modell_aufruf_id: string | null;
+  erstellt_am: ColumnType<Date, undefined, never>;
+}
+
 export interface DB {
+  "rebell.lieferantenrechnung": Lieferantenrechnung;
+  "rebell.rechnung_lesung": RechnungLesung;
   "rebell.mandant": Mandant;
   "rebell.unternehmen": Unternehmen;
   "rebell.benutzer": Benutzer;

@@ -49,6 +49,8 @@ export function alsFachFehler(e: unknown): unknown {
   if (f.code === "23503" && (f.constraint === "buchungszeile_kostenstelle_fremd" || f.constraint === "buchungszeile_partner_fremd" || f.constraint?.startsWith("geschaeftspartner_rolle_") || f.constraint?.startsWith("bankverbindung_"))) {
     return new FachFehler("bezug_fremd", f.constraint);
   }
+  if (f.code === "23505" && f.constraint === "lieferantenrechnung_nummer_eindeutig") return new FachFehler("rechnung_doppelt");
+  if (f.code === "23505" && f.constraint === "lieferantenrechnung_beleg_eindeutig") return new FachFehler("doppelt", "Dieses PDF steht schon in der Eingangsliste");
   if (f.code === "23505" && f.constraint === "mwst_code_unternehmen_id_kuerzel_key") return new FachFehler("mwst_code_vergeben");
   if (f.code === "23505" && (f.constraint === "kostenstelle_nummer_eindeutig" || f.constraint === "zahlungsbedingung_kuerzel_eindeutig")) {
     return new FachFehler("doppelt", f.detail);
@@ -274,9 +276,11 @@ export interface UnternehmenAenderung {
   debitorenAktiv?: boolean;
   /** true: Nebenbuch Kreditoren aktiv (Menugruppe sichtbar, Lieferanten erhalten ohne Angabe das Standard-Sammelkonto) */
   kreditorenAktiv?: boolean;
+  /** Sprint 16: true erlaubt, Lieferantenrechnungen zum Auslesen an die Anthropic API (USA) zu senden */
+  kiAuslesenAktiv?: boolean;
 }
 
-const UNTERNEHMEN_FELDER = ["id", "name", "rechtsform", "strasse", "strasse_nr", "plz", "ort", "land", "uid", "mwst_nummer", "mwst_methode", "kostenstellen_aktiv", "debitoren_aktiv", "kreditoren_aktiv", "waehrung", "eingerichtet"] as const;
+const UNTERNEHMEN_FELDER = ["id", "name", "rechtsform", "strasse", "strasse_nr", "plz", "ort", "land", "uid", "mwst_nummer", "mwst_methode", "kostenstellen_aktiv", "debitoren_aktiv", "kreditoren_aktiv", "ki_auslesen_aktiv", "waehrung", "eingerichtet"] as const;
 
 /**
  * Ändert Angaben des Unternehmens (nur Inhaber). Die MWST-Methode lässt sich nur wechseln, solange keine gebuchte
@@ -292,7 +296,7 @@ export async function unternehmenAendern(trx: Trx, k: Kontext, unternehmenId: st
   };
   const set: {
     name?: string; rechtsform?: Rechtsform; strasse?: string; strasse_nr?: string; plz?: string; ort?: string; land?: string;
-    uid?: string | null; mwst_nummer?: string | null; mwst_methode?: "keine" | "effektiv" | "saldo"; kostenstellen_aktiv?: boolean; debitoren_aktiv?: boolean; kreditoren_aktiv?: boolean;
+    uid?: string | null; mwst_nummer?: string | null; mwst_methode?: "keine" | "effektiv" | "saldo"; kostenstellen_aktiv?: boolean; debitoren_aktiv?: boolean; kreditoren_aktiv?: boolean; ki_auslesen_aktiv?: boolean;
   } = {};
   if (e.name !== undefined) set.name = pflicht(e.name, "Name", 200);
   if (e.strasse !== undefined) set.strasse = pflicht(e.strasse, "Strasse", 200);
@@ -308,6 +312,7 @@ export async function unternehmenAendern(trx: Trx, k: Kontext, unternehmenId: st
   if (e.kostenstellenAktiv !== undefined) set.kostenstellen_aktiv = e.kostenstellenAktiv === true;
   if (e.debitorenAktiv !== undefined) set.debitoren_aktiv = e.debitorenAktiv === true;
   if (e.kreditorenAktiv !== undefined) set.kreditoren_aktiv = e.kreditorenAktiv === true;
+  if (e.kiAuslesenAktiv !== undefined) set.ki_auslesen_aktiv = e.kiAuslesenAktiv === true;
   const alt = await trx.selectFrom("rebell.unternehmen").select(["mwst_methode", "rechtsform", "plz", "land"]).where("id", "=", unternehmenId).executeTakeFirstOrThrow();
   // wie bei der Registrierung: in der Schweiz hat die PLZ vier Ziffern (geprüft, sobald PLZ oder Land ändern)
   if ((set.plz !== undefined || set.land !== undefined) && (set.land ?? alt.land) === "CH") {

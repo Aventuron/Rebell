@@ -14,6 +14,7 @@ import { Rebell, Versiegler, schluesselHash } from "@rebell/db";
 import { testDatenbank, type TestDb } from "@rebell/db/test";
 import { bauen } from "./app.js";
 import { mcpAnbinden } from "./mcp.js";
+import { swissQrText, testRechnungPdf } from "./test-rechnung.js";
 
 let t: TestDb;
 let app: FastifyInstance;
@@ -178,6 +179,7 @@ describe("F5 MCP-Server", () => {
     expect(tools.map((x) => x.name).sort()).toEqual([
       "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_aendern", "geschaeftspartner_anlegen", "geschaeftspartner_sammelaktion", "geschaeftspartner_suchen",
       "konten_sammelaktion", "konto_abfragen", "konto_aendern", "konto_anlegen", "konto_loeschen", "kostenstelle_aendern", "kostenstelle_anlegen", "kostenstelle_loeschen", "kostenstellen_auflisten", "kostenstellen_sammelaktion",
+      "lieferantenrechnung_abrufen", "lieferantenrechnung_erfassen", "lieferantenrechnung_hochladen", "lieferantenrechnung_verwerfen", "lieferantenrechnungen_auflisten",
       "mwst_code_aendern", "mwst_code_anlegen", "mwst_code_loeschen", "mwst_codes_auflisten", "mwst_codes_sammelaktion", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
       "zahlungsbedingung_anlegen", "zahlungsbedingungen_auflisten",
     ]);
@@ -339,6 +341,31 @@ describe("F5 MCP-Server", () => {
     expect(p.glieder).toBeGreaterThan(0);
     const f = await verbinden(FREMD);
     expect((await f.callTool({ name: "belege_auflisten", arguments: { unternehmenId: u1 } })).isError).toBe(true);
+    await c.close();
+    await f.close();
+  });
+
+  it("Sprint 16: Lieferantenrechnung über MCP hochladen (QR-Code wird gelesen), auflisten, abrufen, Zwischenstand speichern, verwerfen", async () => {
+    const c = await verbinden(ENTWURF);
+    const pdf = (await testRechnungPdf({ zeilen: ["Muster & Söhne AG", "Rechnung 2026-17"], qr: swissQrText() })).toString("base64");
+    const h = await c.callTool({ name: "lieferantenrechnung_hochladen", arguments: { unternehmenId: u1, dateiname: "muster.pdf", inhaltBase64: pdf, idempotenzSchluessel: "mcp-s16-0001" } });
+    expect(h.isError, inhalt(h)).toBeFalsy();
+    const id = JSON.parse(inhalt(h).split("\n\n").slice(1).join("\n\n")).id;
+    await app.rechnungLeser.leer();
+    const liste = JSON.parse(inhalt(await c.callTool({ name: "lieferantenrechnungen_auflisten", arguments: { unternehmenId: u1, status: "bereit" } })));
+    expect(liste.map((x: { id: string }) => x.id)).toEqual([id]);
+    const d = JSON.parse(inhalt(await c.callTool({ name: "lieferantenrechnung_abrufen", arguments: { unternehmenId: u1, rechnungId: id } })));
+    expect(d).toMatchObject({ status: "bereit", brutto: "1949.75", iban: "CH4431999123000889012", zahlungsreferenz: "210000000003139471430009017", lieferant: null });
+    expect(d.abgleich).toMatchObject({ ergebnis: "keiner", iban: "neu" });
+    const s = await c.callTool({ name: "lieferantenrechnung_erfassen", arguments: { unternehmenId: u1, rechnungId: id, rechnungsnummer: "2026-17", nurSpeichern: true, idempotenzSchluessel: "mcp-s16-0002" } });
+    expect(inhalt(s)).toContain("Zwischenstand gespeichert");
+    const e = await c.callTool({ name: "lieferantenrechnung_erfassen", arguments: { unternehmenId: u1, rechnungId: id, idempotenzSchluessel: "mcp-s16-0003" } });
+    expect(e.isError).toBe(true);
+    expect(inhalt(e)).toMatch(/rechnung_unvollstaendig|nebenbuch_nicht_aktiv/);
+    const v = await c.callTool({ name: "lieferantenrechnung_verwerfen", arguments: { unternehmenId: u1, rechnungId: id, idempotenzSchluessel: "mcp-s16-0004" } });
+    expect(inhalt(v)).toContain("Rechnung verworfen");
+    const f = await verbinden(FREMD);
+    expect((await f.callTool({ name: "lieferantenrechnungen_auflisten", arguments: { unternehmenId: u1 } })).isError).toBe(true);
     await c.close();
     await f.close();
   });

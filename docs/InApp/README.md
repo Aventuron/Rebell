@@ -83,6 +83,8 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `erfolgsrechnung.md` | Erfolgsrechnung |
 | `saldenliste.md` | Saldenliste |
 | `kontoauszug.md` | Kontoauszug |
+| `kreditoren-buchung.md` | Kreditoren › Buchung erfassen: Eingangsliste der Lieferantenrechnungen |
+| `kreditoren-rechnung.md` | Rechnung prüfen (Maske einer Lieferantenrechnung mit PDF) |
 | `hauptbuchbelege.md` | Belegarchiv |
 | `einstellungen-unternehmen.md` | Einstellungen des Unternehmens |
 | `einstellungen-kontenplan.md` | Kontenplan (im Menu seit Sprint 10 unter «Stammdaten»; die Kennung bleibt nach Regel 3) |
@@ -92,4 +94,4 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `datenuebernahme.md` | Datenübernahme aus Banana |
 | `super-admin.md` | Super-Admin (nur Betreiber) |
 
-Noch ohne Hilfe, weil erst Platzhalter: Home, Debitoren, Kreditoren, Bank & Kasse, Mehrwertsteuer (Abrechnung), Jahresrechnung, Debitoren-, Kreditoren- und Bankbelege, Abo, Zahlungsmethoden.
+Noch ohne Hilfe, weil erst Platzhalter: Home, Debitoren, Kreditoren › Offene Posten, Bank & Kasse, Mehrwertsteuer (Abrechnung), Jahresrechnung, Debitoren-, Kreditoren- und Bankbelege, Abo, Zahlungsmethoden.

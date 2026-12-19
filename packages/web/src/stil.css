@@ -73,6 +73,10 @@
   --summe-tinte: #ffe45c;
   --abschnitt: #f4f6fb;
   --befehle-anzeige: none;
+  /* Sprint 16: das Blatt der Rechnung ist in beiden Ansichten weiss wie das PDF; die Fundstelle liegt als Leuchtstift darüber */
+  --blatt: #fff;
+  --fundstelle: rgba(255, 228, 92, 0.45);
+  --fundstelle-rand: #b4530a;
 }
 
 [data-ansicht="retro"] {
@@ -167,6 +171,7 @@ code { font-family: var(--schrift-zahlen); font-size: 0.85em; }
 .fehler { color: var(--fehler-tinte); min-height: 1.2em; }
 .ok { color: var(--gut-tinte); }
 .hinweis { color: var(--gedaempft); }
+p.warnung { color: var(--warnung-tinte); background: var(--warnung-zart); border-left: 4px solid var(--warnung); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Eingaben und Knöpfe */
@@ -410,3 +415,57 @@ form.erweitert td small.abweichung { color: var(--tinte); }
 /* Sprint 15: Kontoauszug */
 .kontowahl { display: inline-flex; gap: 0.4rem; align-items: center; }
 table.kontoauszug tr.abschnitt td, table.kontoauszug tfoot td { white-space: nowrap; }
+
+/* Sprint 16: Kreditoren › Buchung erfassen (Eingangsliste, Rechnung prüfen) */
+.gestell main > .s16 { max-width: 110rem; }
+.s16 .zwei { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.s16 .eins { max-width: 60rem; }
+@media (max-width: 70rem) { .s16 .zwei { grid-template-columns: minmax(0, 1fr); } }
+.s16 h1 .status { margin-left: 0.5rem; }
+.s16 h2 { font-size: 1.05rem; margin: 1.1rem 0 0.5rem; }
+.s16 .feldraster { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 0.9rem; }
+.s16 .feldraster.einspaltig { grid-template-columns: 1fr; margin-top: 0.6rem; }
+.s16 .feld { display: grid; gap: 0.2rem; min-width: 0; }
+.s16 .feld > span { display: flex; gap: 0.4rem; align-items: center; font-size: 0.88rem; color: var(--gedaempft); }
+.s16 .feld input, .s16 .feld select { width: 100%; min-width: 0; }
+.s16 .feld.gewaehlt input, .s16 .feld.gewaehlt select { outline: 2px solid var(--fokus); outline-offset: 1px; }
+.s16 .cl { font-size: 0.72rem; padding: 0.02rem 0.45rem; border-radius: 999px; white-space: nowrap; margin-left: auto; background: var(--aus); color: var(--aus-tinte); }
+.s16 td .cl { margin-left: 0.25rem; }
+.s16 .cl.sehr_hoch { background: var(--gut); color: var(--gut-tinte); box-shadow: inset 0 0 0 1px currentColor; }
+.s16 .cl.hoch { background: var(--aktiv); color: var(--aktiv-tinte); }
+.s16 .cl.mittel { background: var(--warnung); color: var(--warnung-tinte); }
+.s16 .cl.tief, .s16 .cl.t { background: transparent; color: var(--fehler-tinte); border: 1px solid currentColor; }
+.s16 .qr { font-size: 0.72rem; border: 1px solid var(--linie); border-radius: 4px; padding: 0 0.3rem; }
+.s16 table.kontierung td input { width: 100%; min-width: 4.4rem; box-sizing: border-box; padding-left: 0.4rem; padding-right: 0.4rem; }
+.s16 table.kontierung td input.zahl { min-width: 5.6rem; }
+.s16 table.kontierung td:nth-child(1) { width: 6.5rem; }
+.s16 table.kontierung td:nth-child(2) { width: 40%; }
+.s16 table.rechnungen td:nth-child(4), .s16 table.rechnungen td:nth-child(5) { white-space: nowrap; }
+.s16 table.kontierung td, .s16 table.kontierung th { padding-left: 0.35rem; padding-right: 0.35rem; }
+.s16 tfoot button { white-space: nowrap; }
+.s16 .pruefung.warnung { color: var(--warnung-tinte); background: var(--warnung-zart); }
+.s16 .pruefung p { margin: 0.3rem 0; }
+.s16 .abgleich ul { margin: 0.4rem 0; padding-left: 1.2rem; }
+.s16 .abgleich li { margin: 0.25rem 0; }
+.s16 .vergleich td, .s16 .vergleich th { padding: 0.35rem 0.5rem; }
+.s16 .ibanpruefung { margin: 0.8rem 0 0; }
+.s16 .ibanpruefung label { display: flex; gap: 0.6rem; align-items: flex-start; }
+.s16 .ablage { border: 2px dashed var(--linie); border-radius: var(--rund-gross); padding: 1.4rem; text-align: center; background: var(--flaeche); margin: 1rem 0; }
+.s16 .ablage.zieht { border-color: var(--fokus); }
+.s16 .ablage .hinweis { margin: 0.5rem 0 0; }
+.s16 .status.fehlerhaft { background: transparent; color: var(--fehler-tinte); border: 1px solid currentColor; }
+.s16 .status.liest::before { content: "◌ "; }
+.s16 .hinweis.inhalt { margin: 0.5rem 0 0; cursor: pointer; }
+.s16 details.positions, .s16 details.positionen { margin: 1rem 0; }
+.s16 details.positionen summary { cursor: pointer; font-weight: 600; margin-bottom: 0.5rem; }
+.s16 details.positionen tbody tr, .s16 table.lesungen tbody tr { cursor: pointer; }
+.s16 details.positionen tr.gewaehlt td { background: var(--aktiv); }
+.s16 .pdfspalte { position: sticky; top: 0; }
+.s16 .pdfkopf { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 0.5rem; }
+.s16 .pdfkopf strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22rem; }
+.s16 .pdfkopf button { min-height: 2rem; padding: 0.1rem 0.7rem; }
+.s16 .blattrahmen { overflow: auto; max-height: calc(100vh - 13rem); border: var(--rahmen); background: var(--schwebe); box-shadow: var(--schatten); }
+.s16 .blatt { position: relative; background: var(--blatt); margin: 0 auto; }
+.s16 .blatt canvas { display: block; }
+.s16 .fundstelle { position: absolute; background: var(--fundstelle); outline: 2px solid var(--fundstelle-rand); border-radius: 2px; pointer-events: none; }
+button.verweis { background: none; border: 0; padding: 0; min-height: 0; color: var(--verweis, var(--aktiv-tinte)); text-decoration: underline; font-weight: inherit; cursor: pointer; }

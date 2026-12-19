@@ -1,6 +1,6 @@
 # Technologie-Stack
 
-Stand 12.12.2026 · Beschreibt den gebauten Stand auf `main`. Wird mit jedem Sprint nachgeführt, der am Stack etwas ändert.
+Stand 19.12.2026 · Beschreibt den gebauten Stand auf `main`. Wird mit jedem Sprint nachgeführt, der am Stack etwas ändert.
 
 Grundsätze: eine Sprache (TypeScript), eine Datenbank (PostgreSQL), alles in Containern, nur Lizenzen, die ein proprietäres SaaS erlauben (kein AGPL, GPL, SSPL im Produkt).
 
@@ -33,7 +33,10 @@ Die genauen Versionen stehen in den `package.json`-Dateien, im `Dockerfile` und 
 | --- | --- | --- |
 | Anmeldung | Better Auth 1.7: Passwort (mindestens 12 Zeichen), Zwei-Faktor mit TOTP, Sitzungen, «Passwort vergessen», OAuth 2.1 für MCP. Konten nur für eingeladene oder genehmigte Benutzer. Rollen und API-Schlüssel pro Mandant liegen in der eigenen Datenbank unter Row-Level Security. | MIT |
 | MCP-Server | Offizielles MCP TypeScript SDK, Streamable HTTP, im selben Dienst wie die API | MIT |
-| Modell-Gateway | Eigenes Paket mit Anthropic SDK, einzige Stelle für KI-Aufrufe; protokolliert Modell, Tokens und Kosten, hält ein Monatslimit ein | MIT |
+| Modell-Gateway | Eigenes Paket mit Anthropic SDK, einzige Stelle für KI-Aufrufe; protokolliert Modell, Tokens und Kosten, hält ein Monatslimit ein. Seit Sprint 16 im Einsatz: Der Dienst `api` ruft es auf, um Lieferantenrechnungen zu lesen (PDF als Eingabe, feste Antwortform als JSON-Schema, Zwischenspeicher für das PDF). | MIT |
+| Lieferantenrechnungen lesen | Atomic-Agents: je Feld ein eigener Modellaufruf mit Claude Haiku 5.5 (34 je Rechnung), gleichzeitig, im Dienst `api` ohne eigene Warteschlange. Nur wenn das Unternehmen «Rechnungen durch KI auslesen» eingeschaltet hat. | – |
+| PDF lesen und anzeigen | pdfjs-dist: im Server zum Prüfen (Seitenzahl, Passwort) und Rendern der Seiten, in der Oberfläche zur Anzeige der Rechnung mit Markierung der Fundstelle (erst geladen, wenn eine Rechnung geöffnet wird) | Apache 2.0 |
+| QR-Code der QR-Rechnung | zxing-wasm liest den Swiss-QR-Code aus der gerenderten Seite; @napi-rs/canvas rendert die Seite im Server. Das WebAssembly-Modul liegt im Paket, nichts wird nachgeladen. Der QR-Code wird im eigenen Server gelesen, ohne KI. | MIT |
 | E-Mail | nodemailer über SMTP (Brevo): Registrierung, Passwort vergessen, Wechsel der E-Mail-Adresse, Alarme | MIT-0 |
 | PDF erzeugen | pdfkit (Berichte) | MIT |
 | Berichte exportieren | CSV und PDF | – |

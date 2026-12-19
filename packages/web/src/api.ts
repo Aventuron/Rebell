@@ -26,6 +26,10 @@ export interface Unternehmen {
   kostenstellen_aktiv?: boolean;
   debitoren_aktiv?: boolean;
   kreditoren_aktiv?: boolean;
+  /** Sprint 16: Rechnungen dürfen zum Auslesen an die Anthropic API gehen */
+  ki_auslesen_aktiv?: boolean;
+  /** false: auf dem Server ist kein Modell angebunden (Betrieb), Rebell liest nur den QR-Code */
+  ki_modell_angebunden?: boolean;
   waehrung: string;
   strasse?: string | null;
   strasse_nr?: string | null;
@@ -426,6 +430,101 @@ export interface Kontoauszug {
   endsaldo: string;
 }
 
+/** Lieferantenrechnungen (Sprint 16: Kreditoren › Buchung erfassen) */
+export type RechnungStatus = "wird_gelesen" | "bereit" | "erfasst" | "verworfen" | "fehler";
+export interface RechnungZeile {
+  konto: string | null;
+  text: string | null;
+  netto: string | null;
+  mwstCode: string | null;
+  mwst: string | null;
+  brutto: string | null;
+  kostenstelle: string | null;
+}
+export interface RechnungMaske {
+  lieferantId?: string | null;
+  typ?: "rechnung" | "gutschrift";
+  rechnungsnummer?: string | null;
+  rechnungsreferenz?: string | null;
+  rechnungsdatum?: string | null;
+  buchungsdatum?: string | null;
+  zahlungsbedingungId?: string | null;
+  iban?: string | null;
+  zahlungsreferenz?: string | null;
+  kopftext?: string | null;
+  zeilen?: RechnungZeile[];
+}
+export interface Rechnung {
+  id: string;
+  status: RechnungStatus;
+  fehler: string | null;
+  beleg: { id: string; dateiname: string } | null;
+  lieferant: { id: string; nummer: number; anzeigename: string } | null;
+  typ: "rechnung" | "gutschrift";
+  rechnungsnummer: string | null;
+  rechnungsreferenz: string | null;
+  rechnungsdatum: string | null;
+  buchungsdatum: string | null;
+  waehrung: string | null;
+  netto: string | null;
+  brutto: string | null;
+  zahlungsbedingungId: string | null;
+  faelligAm: string | null;
+  iban: string | null;
+  zahlungsreferenz: string | null;
+  kopftext: string | null;
+  zeilen: RechnungZeile[];
+  buchungId: string | null;
+  hochgeladenVon: string | null;
+  hochgeladenAm: string;
+  erfasstAm: string | null;
+  bereitsVorhanden?: boolean;
+}
+export interface RechnungLesung {
+  feld: string;
+  position: number | null;
+  nr: number;
+  wert: string | null;
+  wortlaut: string | null;
+  seite: number | null;
+  quelle: "agent" | "qr" | "gerechnet";
+  agent: string | null;
+  confidenceAgent: "tief" | "mittel" | "hoch" | null;
+  confidence: "tief" | "mittel" | "hoch" | "sehr_hoch" | null;
+  grund: string | null;
+  nichtGelesen: boolean;
+}
+export interface RechnungAbgleich {
+  ergebnis: "eindeutig" | "vermutet" | "mehrere" | "keiner";
+  ueber: "uid" | "iban" | "name_plz" | null;
+  lieferantId: string | null;
+  kandidatenListe: { id: string; nummer: number; anzeigename: string; ort: string | null }[];
+  abweichungen: { feld: string; alt: string | null; neu: string }[];
+  iban: "bekannt" | "neu" | "fremd" | "keine";
+  ibanFremdLieferant: string | null;
+}
+export interface RechnungWarnung {
+  art: string;
+  grund?: string;
+  wortlaut?: string | null;
+  feld?: string;
+  agent?: string;
+  qr?: string;
+  waehrung?: string;
+  gelesen?: string;
+  zeilen?: string;
+  rechnung?: string;
+  rechnungId?: string;
+  felder?: string[];
+}
+export interface RechnungDetail extends Rechnung {
+  lesungen: RechnungLesung[];
+  abgleich: RechnungAbgleich | null;
+  warnungen: RechnungWarnung[];
+  zeilenJeSatz: RechnungZeile[];
+  zeilenJePosition: RechnungZeile[];
+}
+
 export class ApiFehler extends Error {
   constructor(
     readonly status: number,
@@ -494,7 +593,7 @@ export const api = {
   favoritSetzen: (punkt: string, an: boolean) => aufruf<string[]>(an ? "PUT" : "DELETE", `/v1/favoriten/${encodeURIComponent(punkt)}`),
   unternehmenAendern: (
     uid: string,
-    b: { name?: string; rechtsform?: string; strasse?: string; strasseNr?: string; plz?: string; ort?: string; land?: string; uid?: string | null; mwstNummer?: string | null; kostenstellenAktiv?: boolean; debitorenAktiv?: boolean; kreditorenAktiv?: boolean; mwstMethode?: string },
+    b: { name?: string; rechtsform?: string; strasse?: string; strasseNr?: string; plz?: string; ort?: string; land?: string; uid?: string | null; mwstNummer?: string | null; kostenstellenAktiv?: boolean; debitorenAktiv?: boolean; kreditorenAktiv?: boolean; kiAuslesenAktiv?: boolean; mwstMethode?: string },
   ) => aufruf<Unternehmen>("PATCH", u(uid), b, true),
   // Profil der angemeldeten Person (Sprint 5)
   profil: () => aufruf<Profil>("GET", "/v1/profil"),
@@ -565,6 +664,16 @@ export const api = {
   belegLoesen: (uid: string, id: string, buchungId: string) =>
     aufruf<void>("DELETE", `${u(uid)}/belege/${encodeURIComponent(id)}/buchungen/${encodeURIComponent(buchungId)}`),
   belegInhaltLink: (uid: string, id: string) => `${u(uid)}/belege/${encodeURIComponent(id)}/inhalt`,
+  // Sprint 16: Lieferantenrechnungen
+  rechnungen: (uid: string) => aufruf<Rechnung[]>("GET", `${u(uid)}/lieferantenrechnungen`),
+  rechnung: (uid: string, id: string) => aufruf<RechnungDetail>("GET", `${u(uid)}/lieferantenrechnungen/${encodeURIComponent(id)}`),
+  rechnungHochladen: (uid: string, datei: File) => aufruf<Rechnung>("POST", `${u(uid)}/lieferantenrechnungen?dateiname=${encodeURIComponent(datei.name)}`, datei, true),
+  rechnungOhnePdf: (uid: string) => aufruf<Rechnung>("POST", `${u(uid)}/lieferantenrechnungen`, {}, true),
+  rechnungAendern: (uid: string, id: string, b: RechnungMaske) => aufruf<Rechnung>("PATCH", `${u(uid)}/lieferantenrechnungen/${encodeURIComponent(id)}`, b, true),
+  rechnungErfassen: (uid: string, id: string, b: RechnungMaske) => aufruf<Rechnung>("POST", `${u(uid)}/lieferantenrechnungen/${encodeURIComponent(id)}/erfassen`, b, true),
+  rechnungNochmalsLesen: (uid: string, id: string) => aufruf<Rechnung>("POST", `${u(uid)}/lieferantenrechnungen/${encodeURIComponent(id)}/nochmals-lesen`, undefined, true),
+  rechnungVerwerfen: (uid: string, id: string) => aufruf<Rechnung>("POST", `${u(uid)}/lieferantenrechnungen/${encodeURIComponent(id)}/verwerfen`, undefined, true),
+  rechnungStammdaten: (uid: string, id: string, felder: string[]) => aufruf<RechnungDetail>("POST", `${u(uid)}/lieferantenrechnungen/${encodeURIComponent(id)}/stammdaten`, { felder }, true),
   archivPruefen: () => aufruf<Pruefbericht>("GET", "/v1/archiv/pruefung?inhalte=true"),
   // K8 Datenübernahme aus Banana (Export als Excel oder Text, Base64)
   uebernahmeVorschau: (uid: string, inhaltBase64: string, entscheide: Record<string, UebernahmeEntscheid>) =>

@@ -1,6 +1,6 @@
 # Infrastruktur
 
-Stand 12.12.2026 · Beschreibt die Server und Dienste, die heute für Rebell eingerichtet sind: eigene auf Hetzner und externe. Wird mit jedem Sprint nachgeführt, der an der Infrastruktur etwas ändert.
+Stand 19.12.2026 · Beschreibt die Server und Dienste, die heute für Rebell eingerichtet sind: eigene auf Hetzner und externe. Wird mit jedem Sprint nachgeführt, der an der Infrastruktur etwas ändert.
 
 Hier stehen keine Geheimnisse. Schlüssel und Passwörter liegen ausschliesslich verschlüsselt in `infra/secrets/hetzner.env.sops` (siehe «Geheimnisse und Zugänge»). Die Einzelheiten zum Aufbau und zur Einrichtung stehen in `infra/README.md`, die Konfiguration selbst in `infra/`.
 
@@ -126,7 +126,9 @@ Caddy bezieht und erneuert die HTTPS-Zertifikate für beide Adressen selbständi
 
 ### Anthropic API (KI-Modelle)
 
-Bei Anthropic besteht der Workspace «Rebell» mit einem Ausgabenlimit; der Schlüssel dazu liegt verschlüsselt bei den übrigen Geheimnissen. Im Code spricht einzig das Paket `gateway` mit der Anthropic API. Es protokolliert Modell, Tokens und Kosten und hält ein Monatslimit ein. Noch ruft kein laufender Dienst das Gateway auf, und der Schlüssel wird an keinen Container weitergegeben: Von der Testumgebung gehen heute keine Daten an Anthropic.
+Bei Anthropic besteht der Workspace «Rebell» mit einem Ausgabenlimit; der Schlüssel dazu liegt verschlüsselt bei den übrigen Geheimnissen. Im Code spricht einzig das Paket `gateway` mit der Anthropic API. Es protokolliert Modell, Tokens und Kosten und hält ein Monatslimit ein. Seit Sprint 16 ruft der Dienst `api` das Gateway auf, um Lieferantenrechnungen zu lesen. Der Container `api-test` erhält dafür zwei Werte aus der SOPS-Datei: `ANTHROPIC_API_KEY` und `KI_MONATSLIMIT_USD_TEST` (im Container `KI_MONATSLIMIT_USD`, Monatslimit in USD). Fehlt einer der beiden, startet der Dienst ohne Modell und liest von Rechnungen nur den QR-Code.
+
+An Anthropic (USA) gehen ausschliesslich Lieferantenrechnungen (das ganze PDF) von Unternehmen, deren Inhaber unter Einstellungen › Unternehmen «Rechnungen durch KI auslesen» eingeschaltet hat. Die Vorgabe ist aus. Jeder Aufruf steht im Protokoll `modell_aufruf` mit Agent, Modell, Tokens und Kosten. Der Weg nach aussen führt über das Netz `ausgang`.
 
 ### GitHub
 

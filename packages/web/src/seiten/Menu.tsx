@@ -81,7 +81,11 @@ function gruppen(u: string): Gruppe[] {
       ],
     },
     { titel: "Debitoren", wenn: "debitoren", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
-    { titel: "Kreditoren", wenn: "kreditoren", punkte: [platz(u, "kreditoren-buchung"), platz(u, "kreditoren-offene-posten")] },
+    { titel: "Kreditoren", wenn: "kreditoren", punkte: [
+        // Schlüssel aus Sprint 10 (damals Platzhalter) bleibt, damit gesetzte Favoriten gültig bleiben
+        { id: "kreditoren-buchung", titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/kreditoren/rechnungen", params: { u } }) },
+        platz(u, "kreditoren-offene-posten"),
+      ] },
     { titel: "Bank & Kasse", punkte: [platz(u, "bank-belege-erfassen")] },
     { titel: "Mehrwertsteuer", wenn: "mwst", punkte: [platz(u, "mwst-abrechnung"), platz(u, "mwst-vergangene"), platz(u, "mwst-umsatzabstimmung")] },
     {

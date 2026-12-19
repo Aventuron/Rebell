@@ -7,3 +7,5 @@ export * from "./stammdaten.js";
 export * from "./berichte.js";
 export * from "./uebernahme.js";
 export * from "./zahlungsbedingung.js";
+export * from "./qr-rechnung.js";
+export * from "./lieferantenrechnung.js";
