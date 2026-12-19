@@ -308,11 +308,13 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
 
   // ---------------- Unternehmen ----------------
   app.get("/v1/unternehmen", { schema: { tags: ["Zugang"], summary: "Unternehmen, für die der Zugang eine Rolle hat", response: fehler(401) } }, (req) =>
-    // «inhaber» steuert in der Oberfläche, wer die Einstellungen im Menu sieht; die Rechte selbst prüft jeder Aufruf
+    // «inhaber» steuert in der Oberfläche, wer die Einstellungen im Menu sieht, «schreiben», wer Aktionen sieht (Lesende nicht);
+    // die Rechte selbst prüft jeder Aufruf
     als(req, async (trx, k) =>
       (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "kostenstellen_aktiv", "debitoren_aktiv", "kreditoren_aktiv", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land", "eingerichtet"]).orderBy("name").execute()).map((x) => ({
         ...x,
         inhaber: k.inhaber.includes(x.id),
+        schreiben: k.schreiben.includes(x.id),
       })),
     ),
   );

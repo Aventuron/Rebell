@@ -19,6 +19,8 @@ export interface Unternehmen {
   eingerichtet?: boolean;
   /** true: der angemeldete Benutzer ist Inhaber dieses Unternehmens (sieht die Einstellungen im Menu) */
   inhaber?: boolean;
+  /** true: der angemeldete Benutzer darf in diesem Unternehmen ändern (Inhaber, Buchhalter); Lesende sehen keine Aktionen */
+  schreiben?: boolean;
   mwst_methode: string;
   /** true: die Kostenstellen-Regeln je Konto gelten beim Buchen */
   kostenstellen_aktiv?: boolean;
@@ -170,6 +172,83 @@ export interface Kostenstelle {
   gueltigBis: string | null;
   bebucht: boolean;
 }
+/** Geschäftspartner (Sprint 13): gehört genau einem Unternehmen; die Nummer vergibt Rebell */
+export type PartnerArt = "firma" | "privatperson";
+export type Anrede = "frau" | "herr";
+export interface Kontaktperson {
+  id: string;
+  anrede: Anrede | null;
+  vorname: string | null;
+  name: string;
+  funktion: string | null;
+  email: string | null;
+  telefon: string | null;
+}
+export type KontaktpersonEingabe = Partial<Omit<Kontaktperson, "id">>;
+export interface Partner {
+  id: string;
+  nummer: number;
+  art: PartnerArt;
+  name: string;
+  anzeigename: string;
+  anrede: Anrede | null;
+  vorname: string | null;
+  zusatz: string | null;
+  strasse: string | null;
+  hausnummer: string | null;
+  plz: string | null;
+  ort: string | null;
+  land: string;
+  email: string | null;
+  telefon: string | null;
+  website: string | null;
+  bemerkung: string | null;
+  uid: string | null;
+  mwstNummer: string | null;
+  sprache: string;
+  kunde: boolean;
+  lieferant: boolean;
+  zahlungsbedingungKundeId: string | null;
+  zahlungsbedingungLieferantId: string | null;
+  mahnsperre: boolean;
+  sammelkontoKunde: string | null;
+  sammelkontoLieferant: string | null;
+  aktiv: boolean;
+  iban: string | null;
+  bebucht: boolean;
+  kontaktpersonen?: Kontaktperson[];
+}
+export type PartnerEingabe = Partial<Omit<Partner, "id" | "nummer" | "anzeigename" | "iban" | "bebucht" | "kontaktpersonen">> & { dublettenBestaetigt?: boolean };
+export interface PartnerTreffer {
+  id: string;
+  nummer: number;
+  anzeigename: string;
+  ort: string | null;
+  kunde: boolean;
+  lieferant: boolean;
+  aktiv: boolean;
+}
+export interface Bankverbindung {
+  id: string;
+  iban: string;
+  gueltigAb: string;
+  erstelltAm: string;
+  erfasstVon: string | null;
+  stand: "gueltig" | "kuenftig" | "abgeloest";
+}
+export interface PartnerSammelaktionErgebnis {
+  aktion: "sperren" | "aktivieren" | "aendern";
+  nurPruefen: boolean;
+  erledigt: { nummer: number; anzeigename: string }[];
+  uebersprungen: { nummer: number; anzeigename: string | null; code: string; meldung: string }[];
+}
+export interface Zahlungsbedingung {
+  id: string;
+  kuerzel: string;
+  bezeichnung: string;
+  aktiv: boolean;
+}
+
 export type KostenstelleEingabe = Partial<Omit<Kostenstelle, "id" | "bebucht">>;
 export type KostenstellenSammelAktion = "aendern" | "sperren" | "aktivieren" | "loeschen";
 export interface KostenstellenSammelaktionErgebnis {
@@ -321,6 +400,8 @@ export class ApiFehler extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** partner_dublette: die Geschäftspartner mit gleichem Namen und Ort */
+    readonly treffer?: PartnerTreffer[],
   ) {
     super(message);
   }
@@ -337,7 +418,7 @@ async function aufruf<T>(methode: string, pfad: string, body?: unknown, idempote
   if (!r.ok) {
     const code = j?.code ?? "fehler";
     const text = [j?.title ?? j?.message ?? `Fehler ${r.status}`, j?.detail].filter(Boolean).join(": ");
-    throw new ApiFehler(r.status, code, text);
+    throw new ApiFehler(r.status, code, text, Array.isArray(j?.treffer) ? j.treffer : undefined);
   }
   return j as T;
 }
@@ -406,6 +487,17 @@ export const api = {
   kontoLoeschen: (uid: string, nummer: string) => aufruf<void>("DELETE", `${u(uid)}/konten/${encodeURIComponent(nummer)}`),
   kontenVorlage: (uid: string) => aufruf<VorlageKonto[]>("GET", `${u(uid)}/konten/vorlage`),
   kontenErgaenzen: (uid: string, nummern: string[]) => aufruf<{ ergaenzt: number }>("POST", `${u(uid)}/konten/ergaenzen`, { nummern }, true),
+  partner: (uid: string) => aufruf<Partner[]>("GET", `${u(uid)}/geschaeftspartner`),
+  partnerLesen: (uid: string, nummer: number) => aufruf<Partner>("GET", `${u(uid)}/geschaeftspartner/${nummer}`),
+  partnerAnlegen: (uid: string, b: PartnerEingabe) => aufruf<Partner>("POST", `${u(uid)}/geschaeftspartner`, b, true),
+  partnerAendern: (uid: string, nummer: number, b: PartnerEingabe) => aufruf<Partner>("PATCH", `${u(uid)}/geschaeftspartner/${nummer}`, b, true),
+  partnerSammelaktion: (uid: string, b: { aktion: "sperren" | "aktivieren"; nummern: number[] }) => aufruf<PartnerSammelaktionErgebnis>("POST", `${u(uid)}/geschaeftspartner/sammelaktion`, b, true),
+  kontaktpersonAnlegen: (uid: string, nummer: number, b: KontaktpersonEingabe) => aufruf<Kontaktperson>("POST", `${u(uid)}/geschaeftspartner/${nummer}/kontaktpersonen`, b, true),
+  kontaktpersonAendern: (uid: string, nummer: number, id: string, b: KontaktpersonEingabe) => aufruf<Kontaktperson>("PATCH", `${u(uid)}/geschaeftspartner/${nummer}/kontaktpersonen/${id}`, b, true),
+  kontaktpersonEntfernen: (uid: string, nummer: number, id: string) => aufruf<void>("DELETE", `${u(uid)}/geschaeftspartner/${nummer}/kontaktpersonen/${id}`, undefined, true),
+  bankverbindungen: (uid: string, nummer: number) => aufruf<Bankverbindung[]>("GET", `${u(uid)}/geschaeftspartner/${nummer}/bankverbindungen`),
+  bankverbindungAnlegen: (uid: string, nummer: number, b: { iban: string; gueltigAb?: string }) => aufruf<Bankverbindung[]>("POST", `${u(uid)}/geschaeftspartner/${nummer}/bankverbindungen`, b, true),
+  zahlungsbedingungen: (uid: string) => aufruf<Zahlungsbedingung[]>("GET", `${u(uid)}/zahlungsbedingungen`),
   kostenstellen: (uid: string) => aufruf<Kostenstelle[]>("GET", `${u(uid)}/kostenstellen`),
   kostenstelleAnlegen: (uid: string, b: KostenstelleEingabe) => aufruf<Kostenstelle>("POST", `${u(uid)}/kostenstellen`, b, true),
   kostenstelleAendern: (uid: string, nummer: string, b: KostenstelleEingabe) => aufruf<Kostenstelle>("PATCH", `${u(uid)}/kostenstellen/${encodeURIComponent(nummer)}`, b, true),

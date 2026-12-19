@@ -44,6 +44,8 @@ interface Punkt {
   id: string;
   titel: string;
   wenn?: Schalter;
+  /** nur für Inhaber des Unternehmens */
+  nurInhaber?: boolean;
   ziel: { to: string; params: Record<string, string> };
 }
 interface Gruppe {
@@ -91,12 +93,13 @@ function gruppen(u: string): Gruppe[] {
     },
     {
       titel: "Stammdaten",
-      nurInhaber: true,
+      // Sprint 13: Geschäftspartner pflegen auch Buchhalter (Lesende sehen die Liste); die übrigen Stammdaten nur Inhaber
       punkte: [
-        { id: "einstellungen-kontenplan", titel: "Kontenplan", ziel: linkOptions({ to: "/u/$u/kontenplan", params: { u } }) },
+        { id: "einstellungen-kontenplan", titel: "Kontenplan", nurInhaber: true, ziel: linkOptions({ to: "/u/$u/kontenplan", params: { u } }) },
         // Schlüssel aus Sprint 10 (damals Platzhalter) bleibt, damit gesetzte Favoriten gültig bleiben
-        { id: "stammdaten-mwst", titel: "Mehrwertsteuer", wenn: "mwst", ziel: linkOptions({ to: "/u/$u/mehrwertsteuer", params: { u } }) },
-        { id: "stammdaten-kostenstellen", titel: "Kostenstellen", wenn: "kostenstellen", ziel: linkOptions({ to: "/u/$u/kostenstellen", params: { u } }) },
+        { id: "stammdaten-mwst", titel: "Mehrwertsteuer", wenn: "mwst", nurInhaber: true, ziel: linkOptions({ to: "/u/$u/mehrwertsteuer", params: { u } }) },
+        { id: "stammdaten-geschaeftspartner", titel: "Geschäftspartner", ziel: linkOptions({ to: "/u/$u/geschaeftspartner", params: { u } }) },
+        { id: "stammdaten-kostenstellen", titel: "Kostenstellen", wenn: "kostenstellen", nurInhaber: true, ziel: linkOptions({ to: "/u/$u/kostenstellen", params: { u } }) },
       ],
     },
     {
@@ -147,7 +150,7 @@ export function UnternehmensMenu({ u, offen: menuOffen = false }: { u: string; o
   });
   const sichtbar = alle
     .filter((g) => (!g.nurInhaber || inhaber) && (!g.wenn || an[g.wenn]))
-    .map((g) => ({ ...g, punkte: g.punkte.filter((p) => !p.wenn || an[p.wenn]) }))
+    .map((g) => ({ ...g, punkte: g.punkte.filter((p) => (!p.wenn || an[p.wenn]) && (!p.nurInhaber || inhaber)) }))
     .filter((g) => g.punkte.length > 0);
   const gewaehlt = new Set(favoriten.data ?? []);
   const punkte = sichtbar.flatMap((g) => g.punkte.map((p) => ({ ...p, gruppe: g.titel })));
