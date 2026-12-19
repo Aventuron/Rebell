@@ -8,6 +8,7 @@ import { mcpAnbinden } from "./mcp.js";
 import { seitenAnbinden } from "./seiten.js";
 import { postAusUmgebung } from "./post.js";
 import { registrierungenAufraeumen } from "@rebell/db";
+import { Gateway } from "@rebell/gateway";
 
 function pflicht(name: string): string {
   const w = process.env[name];
@@ -32,7 +33,13 @@ const versiegler = versieglerAusUmgebung(speicher);
 if (speicher && !versiegler) console.warn("Kein Siegelschlüssel (ARCHIV_SIEGEL_SCHLUESSEL): Beleg-Endpunkte antworten mit 503 (versiegelung_fehler)");
 const rebell = new Rebell(new pg.Pool({ connectionString: url, max: 20 }), versiegler);
 const sperreTage = process.env.ARCHIV_SPERRE_TAGE ? Number(process.env.ARCHIV_SPERRE_TAGE) : undefined;
-const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), logger: true, ...(speicher ? { speicher } : {}), ...(sperreTage ? { archivSperreTage: sperreTage } : {}), ...(post ? { post } : {}) });
+// Sprint 16: Atomic-Agents lesen Lieferantenrechnungen über das Modell-Gateway. Ohne Schlüssel liest Rebell nur den QR-Code.
+const kiLimit = process.env.KI_MONATSLIMIT_USD;
+const modell = process.env.ANTHROPIC_API_KEY && kiLimit && Number(kiLimit) > 0 ? new Gateway({ pool: rebell.pool, monatslimitUsd: kiLimit }) : undefined;
+if (!modell) console.warn("Kein Modell-Gateway (ANTHROPIC_API_KEY, KI_MONATSLIMIT_USD): Lieferantenrechnungen werden nicht durch Agents gelesen, nur der QR-Code");
+// Leseläufe, die ein Neustart unterbrochen hat, als Fehler kennzeichnen («Nochmals lesen»)
+await rebell.pool.query("select rebell.rechnungen_lesen_abgebrochen()").catch((e) => console.error("rechnungen_lesen_abgebrochen", e));
+const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), logger: true, ...(modell ? { modell } : {}), ...(speicher ? { speicher } : {}), ...(sperreTage ? { archivSperreTage: sperreTage } : {}), ...(post ? { post } : {}) });
 await mcpAnbinden(app, { basisUrl, auth, pool });
 seitenAnbinden(app);
 // Datenschutz (F11): abgelehnte und nie bestätigte Registrierungen nach 30 Tagen löschen

@@ -324,7 +324,9 @@ export async function rechnungLesungenSpeichern(
             mandant_id: k.mandantId, unternehmen_id: unternehmenId, rechnung_id: id, lauf: e.lauf, feld: x.feld, position: x.position, nr: x.nr,
             wert: x.wert?.slice(0, 4000) ?? null, wortlaut: x.wortlaut?.slice(0, 4000) ?? null, seite: x.seite, quelle: x.quelle,
             agent: h?.agent ?? null, anweisungen_version: h?.anweisungenVersion ?? null,
-            confidence_agent: x.confidenceAgent, confidence: x.confidence, grund: x.grund?.slice(0, 1000) ?? null,
+            confidence_agent: x.confidenceAgent, confidence: x.confidence,
+            // ausgefallener Agent: der Grund des lesenden Dienstes bleibt stehen
+            grund: (h?.nichtGelesen ? (h.grund ?? x.grund) : x.grund)?.slice(0, 1000) ?? null,
             nicht_gelesen: h?.nichtGelesen ?? false, modell_aufruf_id: h?.modellAufrufId ?? null,
           };
         }),
@@ -422,7 +424,7 @@ export async function rechnungLesen(trx: Trx, k: Kontext, unternehmenId: string,
   const herkunft = new Map(agents.map((x) => [`${x.feld}|${x.position}|${x.nr}`, x]));
   const lesungen: LesungAusgabe[] = geprueft.map((x) => {
     const h = x.quelle === "agent" ? herkunft.get(`${x.feld}|${x.position}|${x.nr}`) : undefined;
-    return { ...x, agent: h?.agent ?? null, nichtGelesen: h?.nichtGelesen ?? false };
+    return { ...x, ...(h?.nichtGelesen ? { grund: h.grund ?? x.grund } : {}), agent: h?.agent ?? null, nichtGelesen: h?.nichtGelesen ?? false };
   });
 
   for (const w of abgleich.warnungen) warnungen.push({ art: w });

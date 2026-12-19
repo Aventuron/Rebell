@@ -363,4 +363,109 @@ export const Zahlungsbedingung = {
   },
 } as const;
 
-export const ALLE = [ZahlungsbedingungEingabe, ZahlungsbedingungAenderung, Zahlungsbedingung, Beleg, Pruefbericht, Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, KontaktpersonEingabe, Kontaktperson, Partner, Kostenstelle];
+// ---------------- Lieferantenrechnungen (Sprint 16) ----------------
+const nText = (max: number, description?: string) => ({ type: ["string", "null"], maxLength: max, ...(description ? { description } : {}) }) as const;
+const nBetrag = (description: string) => ({ type: ["string", "null"], pattern: "^-?\\d{1,13}(\\.\\d{1,2})?$", description }) as const;
+const RechnungZeile = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    konto: nText(20, "Gegenkonto (Kontonummer)"),
+    text: nText(200, "Positionstext"),
+    netto: nBetrag("Nettobetrag"),
+    mwstCode: nText(20, "MWST-Code (Stammdaten › Mehrwertsteuer)"),
+    mwst: nBetrag("MWST-Betrag; der Betrag der Rechnung gilt, auch wenn er um Rappen vom gerechneten abweicht"),
+    brutto: nBetrag("Bruttobetrag"),
+    kostenstelle: nText(20, "Nummer der Kostenstelle (wenn Kostenstellen aktiv sind)"),
+  },
+} as const;
+const RechnungMaske = {
+  lieferantId: { type: ["string", "null"], format: "uuid", description: "Geschäftspartner mit Rolle Lieferant (Kreditoren-ID)" },
+  typ: { type: "string", enum: ["rechnung", "gutschrift"] },
+  rechnungsnummer: nText(100),
+  rechnungsreferenz: nText(200),
+  rechnungsdatum: { type: ["string", "null"], format: "date" },
+  buchungsdatum: { type: ["string", "null"], format: "date" },
+  waehrung: nText(3, "ISO-Code; gebucht wird nur CHF"),
+  netto: nBetrag("Netto der Rechnung"),
+  brutto: nBetrag("Rechnungstotal; die Summe der Zeilen wird damit verglichen"),
+  zahlungsbedingungId: { type: ["string", "null"], format: "uuid" },
+  iban: nText(42, "IBAN, auf die gezahlt wird"),
+  zahlungsreferenz: nText(100, "IBAN-Referenz (QR-Referenz oder Creditor Reference)"),
+  kopftext: nText(200),
+  zeilen: { type: "array", maxItems: 200, items: RechnungZeile, description: "Kontierungszeilen" },
+} as const;
+
+export const LieferantenrechnungEingabe = {
+  $id: "LieferantenrechnungEingabe",
+  type: "object",
+  additionalProperties: false,
+  description: "Werte der Maske; nur die angegebenen Felder ändern sich. Die gelesenen Werte (Lesungen) bleiben unverändert gespeichert.",
+  properties: RechnungMaske,
+} as const;
+
+const RechnungFelder = {
+  id: Uuid,
+  unternehmenId: Uuid,
+  status: { type: "string", enum: ["wird_gelesen", "bereit", "erfasst", "verworfen", "fehler"], description: "wird_gelesen: Agents lesen; bereit: zur Prüfung; erfasst: Buchungsentwurf angelegt; fehler: Lesen gescheitert (Grund in fehler)" },
+  fehler: { type: ["string", "null"] },
+  beleg: { type: ["object", "null"], properties: { id: Uuid, dateiname: { type: "string" } }, description: "PDF im Belegarchiv; null bei Erfassung von Hand" },
+  lieferant: { type: ["object", "null"], properties: { id: Uuid, nummer: { type: "integer" }, anzeigename: { type: "string" } } },
+  ...Object.fromEntries(Object.entries(RechnungMaske).filter(([k]) => k !== "lieferantId")),
+  faelligAm: { type: ["string", "null"], format: "date", description: "aus Rechnungsdatum und Zahlungsbedingung (oder «Zahlbar bis» der Rechnung)" },
+  buchungId: { type: ["string", "null"], format: "uuid", description: "Buchungsentwurf bzw. Buchung, sobald erfasst" },
+  hochgeladenVon: { type: ["string", "null"] },
+  hochgeladenAm: { type: "string", format: "date-time" },
+  erfasstAm: { type: ["string", "null"], format: "date-time" },
+  bereitsVorhanden: { type: "boolean", description: "true: dasselbe PDF steht schon in der Eingangsliste; es wurde nicht nochmals gelesen" },
+} as const;
+
+export const Lieferantenrechnung = { $id: "Lieferantenrechnung", type: "object", properties: RechnungFelder } as const;
+
+export const LieferantenrechnungDetail = {
+  $id: "LieferantenrechnungDetail",
+  type: "object",
+  properties: {
+    ...RechnungFelder,
+    lesungen: {
+      type: "array",
+      description: "Alle Werte des letzten Leselaufs: je Feld (und Position) der Wert, die Fundstelle und die Confidence",
+      items: {
+        type: "object",
+        properties: {
+          feld: { type: "string", description: "Kopf: lieferant_name, rechnungsnummer, bruttobetrag …; Position: pos_bezeichnung, pos_nettobetrag …" },
+          position: { type: ["integer", "null"], description: "Nummer der Rechnungsposition; null auf Kopfebene" },
+          nr: { type: "integer", description: "laufende Nummer bei mehreren Werten (IBAN, MWST-Sätze)" },
+          wert: { type: ["string", "null"], description: "null: steht nicht auf der Rechnung oder wurde nicht gelesen" },
+          wortlaut: { type: ["string", "null"], description: "Fundstelle: die Stelle, wie sie auf der Rechnung steht" },
+          seite: { type: ["integer", "null"], description: "Fundstelle: Seite im PDF" },
+          quelle: { type: "string", enum: ["agent", "qr", "gerechnet"], description: "agent: Atomic-Agent; qr: QR-Code, per Programm gelesen; gerechnet: von Rebell abgeleitet" },
+          agent: { type: ["string", "null"] },
+          confidenceAgent: { type: ["string", "null"], enum: ["tief", "mittel", "hoch", null], description: "Einschätzung des Agents" },
+          confidence: { type: ["string", "null"], enum: ["tief", "mittel", "hoch", "sehr_hoch", null], description: "nach den Prüfungen von Rebell; sehr_hoch nur mit Bestätigung (Prüfziffer, QR-Code, Summe, Stammdaten)" },
+          grund: { type: ["string", "null"], description: "Begründung der Confidence" },
+          nichtGelesen: { type: "boolean", description: "true: der Agent ist ausgefallen" },
+        },
+      },
+    },
+    abgleich: {
+      type: ["object", "null"],
+      additionalProperties: true,
+      description: "Abgleich mit den Lieferantenstammdaten",
+      properties: {
+        ergebnis: { type: "string", enum: ["eindeutig", "vermutet", "mehrere", "keiner"] },
+        ueber: { type: ["string", "null"], enum: ["uid", "iban", "name_plz", null] },
+        lieferantId: { type: ["string", "null"] },
+        kandidatenListe: { type: "array", items: { type: "object", properties: { id: Uuid, nummer: { type: "integer" }, anzeigename: { type: "string" }, ort: { type: ["string", "null"] } } } },
+        abweichungen: { type: "array", description: "Vorschlag «Stammdaten aktualisieren»", items: { type: "object", properties: { feld: { type: "string" }, alt: { type: ["string", "null"] }, neu: { type: "string" } } } },
+        iban: { type: "string", enum: ["bekannt", "neu", "fremd", "keine"], description: "neu: bei keinem Lieferanten hinterlegt (Betrugswarnung); fremd: gehört zu einem anderen Lieferanten" },
+        ibanFremdLieferant: { type: ["string", "null"] },
+      },
+    },
+    warnungen: { type: "array", items: { type: "object", additionalProperties: true, properties: { art: { type: "string" } } }, description: "Hinweise; sie verhindern das Erfassen nicht" },
+    zeilenJeSatz: { type: "array", items: RechnungZeile, description: "Vorschlag: eine Kontierungszeile je MWST-Satz" },
+    zeilenJePosition: { type: "array", items: RechnungZeile, description: "Vorschlag: eine Kontierungszeile je Rechnungsposition" },
+  },
+} as const;
+
+export const ALLE = [LieferantenrechnungEingabe, Lieferantenrechnung, LieferantenrechnungDetail, ZahlungsbedingungEingabe, ZahlungsbedingungAenderung, Zahlungsbedingung, Beleg, Pruefbericht, Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, KontaktpersonEingabe, Kontaktperson, Partner, Kostenstelle];

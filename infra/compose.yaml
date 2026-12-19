@@ -108,6 +108,9 @@ services:
       ARCHIV_S3_ZUGANG: ${S3_ACCESS_KEY}
       ARCHIV_S3_GEHEIMNIS: ${S3_SECRET_KEY}
       ARCHIV_SPERRE_TAGE: ${ARCHIV_SPERRE_TAGE_TEST:-}
+      # Sprint 16: Atomic-Agents lesen Lieferantenrechnungen (nur für Unternehmen mit eingeschaltetem Schalter); leer: nur QR-Code
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      KI_MONATSLIMIT_USD: ${KI_MONATSLIMIT_USD_TEST:-}
       ARCHIV_SIEGEL_SCHLUESSEL: ${ARCHIV_SIEGEL_SCHLUESSEL_TEST:-}
       # F11 Registrierung: E-Mail-Versand ueber dasselbe SMTP-Konto wie die Alarme; ohne Werte ist die Registrierung aus
       SMTP_HOST: ${SMTP_HOST:-}

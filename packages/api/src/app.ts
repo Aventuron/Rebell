@@ -105,6 +105,16 @@ import {
   favoritSetzen,
   BELEG_HOECHSTENS,
   RECHTSFORMEN,
+  rechnungAendern,
+  rechnungAnlegen,
+  rechnungErfassen,
+  rechnungLesen,
+  rechnungLesenStarten,
+  rechnungStammdatenUebernehmen,
+  rechnungVerwerfen,
+  rechnungenListe,
+  type RechnungEingabe,
+  type RechnungStatus,
   type Rechtsform,
   type Absender,
   type Kontext,
@@ -115,6 +125,8 @@ import { ALLE, Datum, Uuid } from "./schemas.js";
 import type { Auth } from "./auth.js";
 import { graphqlAnbinden } from "./graphql.js";
 import type { Speicher } from "./speicher.js";
+import { RechnungLeser, type LeseModell } from "./rechnung-lesen.js";
+import { RECHNUNG_HOECHSTENS, rechnungPdfPruefen } from "./rechnung-pdf.js";
 import type { Post } from "./post.js";
 import { LAENDER } from "./laender.js";
 import { registrierungAnbinden } from "./registrierung.js";
@@ -134,6 +146,8 @@ export interface AppOptionen {
   archivSperreTage?: number;
   /** E-Mail-Versand; mit Angabe (und Better Auth) sind Registrierung und Super-Admin-Endpunkte verfügbar (F11) */
   post?: Post;
+  /** Modell-Gateway für die Atomic-Agents (Sprint 16); ohne Angabe liest Rebell aus Rechnungen nur den QR-Code */
+  modell?: LeseModell;
   /** Öffentliche Aufrufe der Registrierung pro Absenderadresse in 10 Minuten */
   registrierungGrenze?: number;
 }
@@ -141,6 +155,10 @@ export interface AppOptionen {
 declare module "fastify" {
   interface FastifyRequest {
     absender?: Absender;
+  }
+  interface FastifyInstance {
+    /** Liest Lieferantenrechnungen im Hintergrund (Sprint 16) */
+    rechnungLeser: RechnungLeser;
   }
 }
 
@@ -313,7 +331,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     // «inhaber» steuert in der Oberfläche, wer die Einstellungen im Menu sieht, «schreiben», wer Aktionen sieht (Lesende nicht);
     // die Rechte selbst prüft jeder Aufruf
     als(req, async (trx, k) =>
-      (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "kostenstellen_aktiv", "debitoren_aktiv", "kreditoren_aktiv", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land", "eingerichtet"]).orderBy("name").execute()).map((x) => ({
+      (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "kostenstellen_aktiv", "debitoren_aktiv", "kreditoren_aktiv", "ki_auslesen_aktiv", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land", "eingerichtet"]).orderBy("name").execute()).map((x) => ({
         ...x,
         inhaber: k.inhaber.includes(x.id),
         schreiben: k.schreiben.includes(x.id),
@@ -393,6 +411,12 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
             kostenstellenAktiv: { type: "boolean", description: "true: die Einstellung Kostenstelle je Konto (pflicht, nicht_erlaubt) gilt beim Buchen; false: sie ruht" },
             debitorenAktiv: { type: "boolean", description: "true: Nebenbuch Debitoren aktiv; Kunden erhalten ohne Angabe das Standard-Sammelkonto Debitoren" },
             kreditorenAktiv: { type: "boolean", description: "true: Nebenbuch Kreditoren aktiv; Lieferanten erhalten ohne Angabe das Standard-Sammelkonto Kreditoren" },
+            kiAuslesenAktiv: {
+              type: "boolean",
+              description:
+                "true: hochgeladene Lieferantenrechnungen werden zum Auslesen an die Anthropic API (USA) übermittelt (Atomic-Agents). " +
+                "false (Vorgabe): keine Übermittlung; Rebell liest nur den QR-Code per Programm, der Rest wird von Hand erfasst",
+            },
           },
         },
         response: fehler(400, 401, 403, 409, 422),
@@ -1568,6 +1592,24 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     return b;
   };
 
+  /** Archiviert den Inhalt als Beleg; derselbe Inhalt (oder derselbe Idempotency-Key) ergibt den bestehenden Beleg */
+  const belegAblegen = async (trx: Trx, k: Kontext, unternehmenId: string, inhalt: Buffer, p: ReturnType<typeof belegPruefen>, dateiname: string | undefined, schluessel: string) => {
+    const vorhanden = await belegVorhanden(trx, k, unternehmenId, { sha256: p.sha256, idempotenzSchluessel: schluessel });
+    if (vorhanden) return { beleg: vorhanden, neu: false };
+    const sk = speicherSchluessel(k.mandantId, unternehmenId, p.sha256);
+    const gesperrtBis = await sperrfrist(trx, unternehmenId, heuteCH(), opt.archivSperreTage);
+    await speicher().ablegen(sk, inhalt, p.medientyp, gesperrtBis);
+    const b = await belegEintragen(trx, k, {
+      unternehmenId,
+      dateiname: dateiname ?? `beleg-${p.sha256.slice(0, 12)}${p.medientyp === "application/pdf" ? ".pdf" : p.medientyp === "image/png" ? ".png" : ".jpg"}`,
+      ...p,
+      speicherSchluessel: sk,
+      gesperrtBis,
+      idempotenzSchluessel: schluessel,
+    });
+    return { beleg: b, neu: true };
+  };
+
   app.post<U & { Querystring: { dateiname?: string }; Body: Buffer }>(
     "/v1/unternehmen/:unternehmenId/belege",
     {
@@ -1590,22 +1632,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       if (!Buffer.isBuffer(req.body)) throw new FachFehler("beleg_ungueltig", "Inhalt als Rumpf mit Content-Type application/pdf, image/jpeg oder image/png");
       const inhalt = req.body;
       const p = belegPruefen(inhalt);
-      const { beleg, neu } = await als(req, async (trx, k) => {
-        const vorhanden = await belegVorhanden(trx, k, req.params.unternehmenId, { sha256: p.sha256, idempotenzSchluessel: schluessel });
-        if (vorhanden) return { beleg: vorhanden, neu: false };
-        const sk = speicherSchluessel(k.mandantId, req.params.unternehmenId, p.sha256);
-        const gesperrtBis = await sperrfrist(trx, req.params.unternehmenId, heuteCH(), opt.archivSperreTage);
-        await speicher().ablegen(sk, inhalt, p.medientyp, gesperrtBis);
-        const b = await belegEintragen(trx, k, {
-          unternehmenId: req.params.unternehmenId,
-          dateiname: req.query.dateiname ?? `beleg-${p.sha256.slice(0, 12)}${p.medientyp === "application/pdf" ? ".pdf" : p.medientyp === "image/png" ? ".png" : ".jpg"}`,
-          ...p,
-          speicherSchluessel: sk,
-          gesperrtBis,
-          idempotenzSchluessel: schluessel,
-        });
-        return { beleg: b, neu: true };
-      });
+      const { beleg, neu } = await als(req, (trx, k) => belegAblegen(trx, k, req.params.unternehmenId, inhalt, p, req.query.dateiname, schluessel));
       return reply.status(neu ? 201 : 200).send({ ...beleg, bereitsVorhanden: !neu });
     },
   );
@@ -1688,6 +1715,182 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       },
     });
   }
+
+  // ---------------- Lieferantenrechnungen (Sprint 16: Kreditoren › Buchung erfassen) ----------------
+  const leser = new RechnungLeser({ rebell: opt.rebell, speicher, ...(opt.modell ? { modell: opt.modell } : {}), log: (e, t) => app.log.error(e, t) });
+  app.decorate("rechnungLeser", leser);
+  const URP = { type: "object", required: ["unternehmenId", "rechnungId"], properties: { unternehmenId: Uuid, rechnungId: Uuid } };
+  type UR = { Params: { unternehmenId: string; rechnungId: string } };
+  const RECHNUNG = "Lieferantenrechnungen";
+
+  app.post<U & { Querystring: { dateiname?: string }; Body: Buffer | { belegId?: string } | undefined }>(
+    "/v1/unternehmen/:unternehmenId/lieferantenrechnungen",
+    {
+      bodyLimit: RECHNUNG_HOECHSTENS + 1024,
+      schema: {
+        tags: [RECHNUNG],
+        summary: "Lieferantenrechnung hochladen (ein PDF je Rechnung, höchstens 10 MB und 20 Seiten) oder leere Maske für die Erfassung von Hand anlegen",
+        description:
+          "Mit Content-Type application/pdf: Das PDF wird im Belegarchiv abgelegt und kommt mit Status «wird_gelesen» in die Eingangsliste. Rebell liest den QR-Code per Programm; " +
+          "ist beim Unternehmen «Rechnungen durch KI auslesen» eingeschaltet, lesen zusätzlich die Atomic-Agents (je Feld einer) im Hintergrund. Danach ist die Rechnung «bereit». " +
+          "Mit Content-Type application/json: {\"belegId\": \"…\"} nimmt ein bereits archiviertes PDF in die Eingangsliste, {} legt eine leere Maske an (Status «bereit»). " +
+          "Dasselbe PDF ergibt keinen zweiten Eintrag (200, bereitsVorhanden).",
+        params: UP,
+        headers: idemKopf,
+        querystring: { type: "object", properties: { dateiname: { type: "string", maxLength: 255 } } },
+        consumes: ["application/pdf", "application/json"],
+        response: { 200: { $ref: "Lieferantenrechnung#" }, 201: { $ref: "Lieferantenrechnung#" }, ...fehler(400, 401, 403, 404, 413, 422, 503) },
+      },
+    },
+    async (req, reply) => {
+      const schluessel = idempotenz(req);
+      const u = req.params.unternehmenId;
+      const inhalt = Buffer.isBuffer(req.body) ? req.body : undefined;
+      if (inhalt) await rechnungPdfPruefen(inhalt);
+      const belegId = !inhalt && req.body && typeof req.body === "object" ? (req.body as { belegId?: string }).belegId : undefined;
+      if (belegId !== undefined && !/^[0-9a-f-]{36}$/i.test(String(belegId))) throw new FachFehler("ungueltige_eingabe", "belegId");
+      const { rechnung, vorhanden } = await als(req, async (trx, k) => {
+        let beleg: string | null = null;
+        if (inhalt) beleg = (await belegAblegen(trx, k, u, inhalt, belegPruefen(inhalt), req.query.dateiname, schluessel)).beleg.id;
+        else if (belegId) {
+          const b = belegImUnternehmen(await belegLesen(trx, k, belegId, "angaben"), u);
+          if (b.medientyp !== "application/pdf") throw new FachFehler("beleg_kein_pdf", "Der Beleg ist kein PDF");
+          beleg = b.id;
+        }
+        return rechnungAnlegen(trx, k, u, { belegId: beleg, lesen: true });
+      });
+      if (!vorhanden && rechnung.status === "wird_gelesen")
+        leser.einreihen({ absender: req.absender!, weg: weg(req), unternehmenId: u, rechnungId: rechnung.id, lauf: 1, ...(inhalt ? { inhalt } : {}) });
+      return reply.status(vorhanden ? 200 : 201).send({ ...rechnung, bereitsVorhanden: vorhanden });
+    },
+  );
+
+  app.get<U & { Querystring: { status?: RechnungStatus; mitVerworfenen?: boolean } }>(
+    "/v1/unternehmen/:unternehmenId/lieferantenrechnungen",
+    {
+      schema: {
+        tags: [RECHNUNG],
+        summary: "Eingangsliste der Lieferantenrechnungen (neueste zuerst), ohne verworfene",
+        params: UP,
+        querystring: {
+          type: "object",
+          properties: { status: { type: "string", enum: ["wird_gelesen", "bereit", "erfasst", "verworfen", "fehler"] }, mitVerworfenen: { type: "boolean", default: false } },
+        },
+        response: { 200: { type: "array", items: { $ref: "Lieferantenrechnung#" } }, ...fehler(401, 403) },
+      },
+    },
+    (req) => als(req, (trx, k) => rechnungenListe(trx, k, req.params.unternehmenId, { ...(req.query.status ? { status: req.query.status } : {}), ...(req.query.mitVerworfenen ? { mitVerworfenen: true } : {}) })),
+  );
+
+  app.get<UR>(
+    "/v1/unternehmen/:unternehmenId/lieferantenrechnungen/:rechnungId",
+    {
+      schema: {
+        tags: [RECHNUNG],
+        summary: "Lieferantenrechnung mit Maske, allen gelesenen Werten (Fundstelle, Confidence), Abgleich mit den Lieferantenstammdaten, Warnungen und Kontierungsvorschlägen",
+        params: URP,
+        response: { 200: { $ref: "LieferantenrechnungDetail#" }, ...fehler(401, 403, 404) },
+      },
+    },
+    (req) => als(req, (trx, k) => rechnungLesen(trx, k, req.params.unternehmenId, req.params.rechnungId)),
+  );
+
+  app.patch<UR & { Body: RechnungEingabe }>(
+    "/v1/unternehmen/:unternehmenId/lieferantenrechnungen/:rechnungId",
+    {
+      schema: {
+        tags: [RECHNUNG],
+        summary: "Werte der Maske speichern (Zwischenstand); die gelesenen Werte bleiben unverändert",
+        params: URP,
+        headers: idemKopf,
+        body: { $ref: "LieferantenrechnungEingabe#" },
+        response: { 200: { $ref: "Lieferantenrechnung#" }, ...fehler(400, 401, 403, 404, 409, 422) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => rechnungAendern(trx, k, req.params.unternehmenId, req.params.rechnungId, req.body));
+    },
+  );
+
+  app.post<UR & { Body: RechnungEingabe | undefined }>(
+    "/v1/unternehmen/:unternehmenId/lieferantenrechnungen/:rechnungId/erfassen",
+    {
+      schema: {
+        tags: [RECHNUNG],
+        summary: "Rechnung erfassen: speichert die Maske und legt den Buchungsentwurf an (Aufwand und Vorsteuer an Kreditoren, mit dem Lieferanten)",
+        description:
+          "Gebucht wird wie jeder Entwurf mit «Freigeben». Pflicht: Lieferant, Rechnungsnummer, Rechnungsdatum, Buchungsdatum, mindestens eine Kontierungszeile; nur CHF. " +
+          "Dieselbe Rechnungsnummer beim gleichen Lieferanten wird abgelehnt (409 rechnung_doppelt). Abweichungen bei UID, MWST-ID oder Zahlungsbedingung sind Warnungen und verhindern das Erfassen nicht.",
+        params: URP,
+        headers: idemKopf,
+        body: { $ref: "LieferantenrechnungEingabe#" },
+        response: { 200: { $ref: "Lieferantenrechnung#" }, ...fehler(400, 401, 403, 404, 409, 422) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => rechnungErfassen(trx, k, req.params.unternehmenId, req.params.rechnungId, req.body ?? {}));
+    },
+  );
+
+  app.post<UR>(
+    "/v1/unternehmen/:unternehmenId/lieferantenrechnungen/:rechnungId/nochmals-lesen",
+    {
+      schema: {
+        tags: [RECHNUNG],
+        summary: "Rechnung nochmals lesen (neuer Leselauf; die bisherigen Lesungen bleiben gespeichert, die Maske wird neu vorabgefüllt)",
+        params: URP,
+        headers: idemKopf,
+        response: { 200: { $ref: "Lieferantenrechnung#" }, ...fehler(400, 401, 403, 404, 409, 422) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      const { rechnung, lauf } = await als(req, (trx, k) => rechnungLesenStarten(trx, k, req.params.unternehmenId, req.params.rechnungId));
+      leser.einreihen({ absender: req.absender!, weg: weg(req), unternehmenId: req.params.unternehmenId, rechnungId: rechnung.id, lauf });
+      return rechnung;
+    },
+  );
+
+  app.post<UR>(
+    "/v1/unternehmen/:unternehmenId/lieferantenrechnungen/:rechnungId/verwerfen",
+    {
+      schema: {
+        tags: [RECHNUNG],
+        summary: "Rechnung aus der Eingangsliste nehmen (das PDF bleibt im Belegarchiv); eine erfasste Rechnung lässt sich nicht verwerfen",
+        params: URP,
+        headers: idemKopf,
+        response: { 200: { $ref: "Lieferantenrechnung#" }, ...fehler(400, 401, 403, 404, 409) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => rechnungVerwerfen(trx, k, req.params.unternehmenId, req.params.rechnungId));
+    },
+  );
+
+  app.post<UR & { Body: { felder: string[] } }>(
+    "/v1/unternehmen/:unternehmenId/lieferantenrechnungen/:rechnungId/stammdaten",
+    {
+      schema: {
+        tags: [RECHNUNG],
+        summary: "Stammdaten des Lieferanten aus der Rechnung aktualisieren: nur die genannten Felder, nur Personen (kein API-Schlüssel)",
+        description: "Felder aus abgleich.abweichungen der Rechnung. Die IBAN gehört nicht dazu: eine neue Bankverbindung legt eine Person beim Geschäftspartner an.",
+        params: URP,
+        headers: idemKopf,
+        body: { type: "object", additionalProperties: false, required: ["felder"], properties: { felder: { type: "array", minItems: 1, maxItems: 20, items: { type: "string", maxLength: 40 } } } },
+        response: { 200: { $ref: "LieferantenrechnungDetail#" }, ...fehler(400, 401, 403, 404, 409, 422) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, async (trx, k) => {
+        await rechnungStammdatenUebernehmen(trx, k, req.params.unternehmenId, req.params.rechnungId, req.body.felder);
+        return rechnungLesen(trx, k, req.params.unternehmenId, req.params.rechnungId);
+      });
+    },
+  );
 
   app.get<{ Querystring: { inhalte?: boolean } }>(
     "/v1/archiv/pruefung",
