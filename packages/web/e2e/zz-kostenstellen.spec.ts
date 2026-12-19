@@ -87,7 +87,7 @@ test.afterAll(async () => {
 });
 
 test("AK8/AK9: ohne «Kostenstellen aktivieren» fehlt der Menupunkt; die Adresse zeigt nur, wo aktiviert wird", async () => {
-  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer"]);
+  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer", "Geschäftspartner"]);
   await seite.goto(`/u/${u}/kostenstellen`);
   await expect(seite.getByRole("heading", { level: 1, name: "Kostenstellen" })).toBeVisible();
   await expect(seite.getByRole("main")).toContainText("Dieses Unternehmen führt keine Kostenstellen.");
@@ -103,7 +103,7 @@ test("AK8: «Kostenstellen aktivieren» zeigt den Menupunkt sofort; ohne Kostens
   await expect(seite.locator("p.ok[role=status]")).toHaveText("Gespeichert.");
   const hinweis = seite.locator("[data-hinweis=kostenstelle-fehlt]");
   await expect(hinweis).toContainText("Es gibt noch keine Kostenstelle.");
-  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer", "Kostenstellen"]);
+  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer", "Geschäftspartner", "Kostenstellen"]);
   await hinweis.getByRole("link", { name: "Stammdaten › Kostenstellen" }).click();
   await expect(seite).toHaveURL(new RegExp(`/u/${u}/kostenstellen$`));
   await expect(seite.getByRole("heading", { level: 1, name: "Kostenstellen" })).toBeVisible();
@@ -133,11 +133,11 @@ test("AK8/AK9: ohne MWST-Pflicht fehlen die Gruppe «Mehrwertsteuer» und Stammd
   await seite.goto(`/u/${u}/mehrwertsteuer`);
   await expect(seite.getByRole("main")).toContainText("Dieses Unternehmen ist nicht MWST-pflichtig.");
   await expect(seite.locator("table.mwstcodes")).toHaveCount(0);
-  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Kostenstellen"]);
+  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Geschäftspartner", "Kostenstellen"]);
   await expect(gruppe("Mehrwertsteuer")).toHaveCount(0);
   await seite.unroute("**/v1/unternehmen");
   await seite.goto(`/u/${u}/kostenstellen`);
-  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer", "Kostenstellen"]);
+  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer", "Geschäftspartner", "Kostenstellen"]);
   await expect(gruppe("Mehrwertsteuer")).toHaveCount(1);
 });
 

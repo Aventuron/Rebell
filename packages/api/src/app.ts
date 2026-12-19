@@ -70,7 +70,16 @@ import {
   zahlungsbedingungAnlegen,
   zahlungsbedingungenListe,
   zahlungsbedingungLesen,
+  PARTNER_SAMMELAKTION_MAX,
+  kontaktpersonAendern,
+  kontaktpersonAnlegen,
+  kontaktpersonEntfernen,
+  kontaktpersonen,
   partnerAendern,
+  partnerSammelaktion,
+  type KontaktpersonEingabe,
+  type PartnerEingabe,
+  type PartnerSammelaktionEingabe,
   partnerAnlegen,
   partnerLesen,
   partnerListe,
@@ -138,12 +147,12 @@ export const INTERN = randomBytes(24).toString("hex");
 
 const IDEMPOTENZ = /^[A-Za-z0-9_.:-]{8,200}$/;
 
-function problem(reply: FastifyReply, code: keyof typeof FEHLER, detail?: string) {
+function problem(reply: FastifyReply, code: keyof typeof FEHLER, detail?: string, daten?: unknown) {
   const f = FEHLER[code];
   return reply
     .status(f.status)
     .type("application/problem+json")
-    .send({ type: `https://rebell.ch/probleme/${code}`, title: f.titel, status: f.status, code, ...(detail ? { detail } : {}) });
+    .send({ type: `https://rebell.ch/probleme/${code}`, title: f.titel, status: f.status, code, ...(detail ? { detail } : {}), ...(code === "partner_dublette" && daten ? { treffer: daten } : {}) });
 }
 
 export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
@@ -173,7 +182,7 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
   // Fehler einheitlich als Problem Details
   app.setErrorHandler((err, _req, reply) => {
     const f = alsFachFehler(err);
-    if (f instanceof FachFehler) return problem(reply, f.code, f.detail);
+    if (f instanceof FachFehler) return problem(reply, f.code, f.detail, f.daten);
     const e = err as { validation?: unknown; statusCode?: number; message: string };
     if (e.validation) return problem(reply, "ungueltige_eingabe", e.message);
     if (e.statusCode === 415 || e.statusCode === 400) return problem(reply, "ungueltige_eingabe", e.message);
@@ -299,11 +308,13 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
 
   // ---------------- Unternehmen ----------------
   app.get("/v1/unternehmen", { schema: { tags: ["Zugang"], summary: "Unternehmen, für die der Zugang eine Rolle hat", response: fehler(401) } }, (req) =>
-    // «inhaber» steuert in der Oberfläche, wer die Einstellungen im Menu sieht; die Rechte selbst prüft jeder Aufruf
+    // «inhaber» steuert in der Oberfläche, wer die Einstellungen im Menu sieht, «schreiben», wer Aktionen sieht (Lesende nicht);
+    // die Rechte selbst prüft jeder Aufruf
     als(req, async (trx, k) =>
       (await trx.selectFrom("rebell.unternehmen").select(["id", "name", "rechtsform", "uid", "mwst_nummer", "mwst_methode", "kostenstellen_aktiv", "debitoren_aktiv", "kreditoren_aktiv", "waehrung", "strasse", "strasse_nr", "plz", "ort", "land", "eingerichtet"]).orderBy("name").execute()).map((x) => ({
         ...x,
         inhaber: k.inhaber.includes(x.id),
+        schreiben: k.schreiben.includes(x.id),
       })),
     ),
   );
@@ -876,13 +887,30 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     },
   );
 
-  // ---------------- Geschäftspartner (F7) ----------------
+  // ---------------- Geschäftspartner (F7; Sprint 13: Stammdaten › Geschäftspartner) ----------------
+  // «id» ist die Kennung (UUID) oder die Partnernummer
+  const PartnerP = { type: "object", required: ["unternehmenId", "id"], properties: { unternehmenId: Uuid, id: { type: "string", pattern: "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|\\d{1,9})$", description: "Kennung (UUID) oder Partnernummer" } } };
+  const KontaktP = { type: "object", required: ["unternehmenId", "id", "kontaktId"], properties: { ...PartnerP.properties, kontaktId: Uuid } };
+  type PP = { Params: { unternehmenId: string; id: string } };
+  const partnerNummer = { type: "integer", minimum: 1, maximum: 999999999 } as const;
+  const bankverbindungListe = {
+    type: "array",
+    items: {
+      type: "object",
+      properties: {
+        id: Uuid, iban: { type: "string" }, gueltigAb: { type: "string", format: "date" }, erstelltAm: { type: "string", format: "date-time" },
+        erfasstVon: { type: "string", nullable: true, description: "Name der Person, die die IBAN erfasst hat" },
+        stand: { type: "string", enum: ["gueltig", "kuenftig", "abgeloest"] },
+      },
+    },
+  };
   app.get<U & { Querystring: { suche?: string; rolle?: "kunde" | "lieferant"; nurAktive?: boolean } }>(
     "/v1/unternehmen/:unternehmenId/geschaeftspartner",
     {
       schema: {
         tags: ["Stammdaten"],
-        summary: "Geschäftspartner (Kunden und Lieferanten) dieses Unternehmens",
+        summary: "Geschäftspartner (Kunden und Lieferanten) dieses Unternehmens, nach Partnernummer",
+        description: "«suche» findet Nummer, Name, Vorname, Ort, UID und E-Mail.",
         params: UP,
         querystring: {
           type: "object",
@@ -893,17 +921,66 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     },
     (req) => als(req, (trx, k) => partnerListe(trx, k, req.params.unternehmenId, req.query)),
   );
-  app.get<{ Params: { unternehmenId: string; id: string } }>(
+  app.post<U & { Body: PartnerSammelaktionEingabe }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/sammelaktion",
+    {
+      schema: {
+        tags: ["Stammdaten"],
+        summary: "Mehrere Geschäftspartner sperren, aktivieren oder ändern (nur angemeldete Personen)",
+        description:
+          "Wirkt auf die Partner in «nummern» oder auf den Bereich «von» bis «bis» (beide Grenzen eingeschlossen). Jeder Partner wird einzeln geprüft: Was erlaubt ist, wird ausgeführt " +
+          "und steht unter «erledigt»; jeder andere bleibt, wie er ist, und steht mit Fehlercode unter «uebersprungen» (z. B. partner_gesperrt, nicht_gefunden; unveraendert, wenn er " +
+          "schon im gewünschten Zustand ist). «aendern» setzt Zahlungsbedingung, Sammelkonto, Mahnsperre oder Sprache; Angaben als Kunde gelten nur für Kunden, Angaben als Lieferant " +
+          "nur für Lieferanten. Mit «nurPruefen» wird nichts gespeichert. Löschen gibt es nicht. API-Schlüssel dürfen keine Sammelaktion ausführen.",
+        params: UP,
+        headers: idemKopf,
+        body: {
+          type: "object", additionalProperties: false, required: ["aktion"],
+          properties: {
+            aktion: { type: "string", enum: ["aendern", "sperren", "aktivieren"] },
+            nummern: { type: "array", minItems: 1, maxItems: PARTNER_SAMMELAKTION_MAX, items: partnerNummer },
+            von: { ...partnerNummer, description: "Anfang des Bereichs (statt nummern), zusammen mit bis" },
+            bis: { ...partnerNummer, description: "Ende des Bereichs, eingeschlossen" },
+            zahlungsbedingungKundeId: { ...Uuid, nullable: true, description: "nur bei aendern; null entfernt" },
+            zahlungsbedingungLieferantId: { ...Uuid, nullable: true, description: "nur bei aendern; null entfernt" },
+            sammelkontoKunde: { type: "string", pattern: "^\\d{3,6}$", description: "nur bei aendern: Kontonummer" },
+            sammelkontoLieferant: { type: "string", pattern: "^\\d{3,6}$", description: "nur bei aendern: Kontonummer" },
+            mahnsperre: { type: "boolean", description: "nur bei aendern" },
+            sprache: { type: "string", enum: ["de", "fr", "it", "en"], description: "nur bei aendern" },
+            nurPruefen: { type: "boolean", description: "true: nichts speichern, nur zeigen, was geschehen würde" },
+          },
+        },
+        response: {
+          200: {
+            type: "object",
+            properties: {
+              aktion: { type: "string" },
+              nurPruefen: { type: "boolean" },
+              erledigt: { type: "array", items: { type: "object", properties: { nummer: { type: "integer" }, anzeigename: { type: "string" } } } },
+              uebersprungen: { type: "array", items: { type: "object", properties: { nummer: { type: "integer" }, anzeigename: { type: "string", nullable: true }, code: { type: "string" }, meldung: { type: "string" } } } },
+            },
+          },
+          ...fehler(400, 401, 403),
+        },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => partnerSammelaktion(trx, k, req.params.unternehmenId, req.body));
+    },
+  );
+  app.get<PP>(
     "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id",
-    { schema: { tags: ["Stammdaten"], summary: "Geschäftspartner lesen", params: KsP, response: { 200: { $ref: "Geschaeftspartner#" }, ...fehler(401, 403, 404) } } },
+    { schema: { tags: ["Stammdaten"], summary: "Geschäftspartner lesen (mit Kontaktpersonen); «id» ist die Kennung oder die Partnernummer", params: PartnerP, response: { 200: { $ref: "Geschaeftspartner#" }, ...fehler(401, 403, 404) } } },
     (req) => als(req, (trx, k) => partnerLesen(trx, k, req.params.unternehmenId, req.params.id)),
   );
-  app.post<U & { Body: Record<string, never> }>(
+  app.post<U & { Body: PartnerEingabe & { iban?: string } }>(
     "/v1/unternehmen/:unternehmenId/geschaeftspartner",
     {
       schema: {
         tags: ["Stammdaten"],
-        summary: "Geschäftspartner anlegen (zentral oder dezentral nach der Führung des Mandanten) oder zentralen Partner verwenden",
+        summary: "Geschäftspartner anlegen; die Partnernummer vergibt Rebell",
+        description: "Gibt es schon einen Partner mit gleichem Namen und Ort, antwortet Rebell mit 409 partner_dublette und den Treffern; mit «dublettenBestaetigt» wird trotzdem gespeichert. Ein angelegter Partner lässt sich nicht löschen, nur sperren.",
         params: UP,
         headers: idemKopf,
         body: { $ref: "PartnerEingabe#" },
@@ -915,16 +992,17 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       return reply.status(201).send(await als(req, (trx, k) => partnerAnlegen(trx, k, req.params.unternehmenId, req.body)));
     },
   );
-  app.patch<{ Params: { unternehmenId: string; id: string }; Body: Record<string, never> }>(
+  app.patch<PP & { Body: PartnerEingabe }>(
     "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id",
     {
       schema: {
         tags: ["Stammdaten"],
-        summary: "Geschäftspartner ändern (Stammdaten, Rolle, aktiv)",
-        params: KsP,
+        summary: "Geschäftspartner ändern, sperren (aktiv: false) oder aktivieren (aktiv: true)",
+        description: "Ein gesperrter Partner lässt sich nur aktivieren (partner_gesperrt). Sperren und aktivieren dürfen nur angemeldete Personen, nicht API-Schlüssel.",
+        params: PartnerP,
         headers: idemKopf,
         body: { $ref: "PartnerAenderung#" },
-        response: { 200: { $ref: "Geschaeftspartner#" }, ...fehler(400, 401, 403, 404, 422) },
+        response: { 200: { $ref: "Geschaeftspartner#" }, ...fehler(400, 401, 403, 404, 409, 422) },
       },
     },
     async (req) => {
@@ -932,27 +1010,70 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
       return als(req, (trx, k) => partnerAendern(trx, k, req.params.unternehmenId, req.params.id, req.body));
     },
   );
-  app.get<{ Params: { unternehmenId: string; id: string } }>(
+  app.get<PP>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/kontaktpersonen",
+    { schema: { tags: ["Stammdaten"], summary: "Kontaktpersonen des Geschäftspartners", params: PartnerP, response: { 200: { type: "array", items: { $ref: "Kontaktperson#" } }, ...fehler(401, 403, 404) } } },
+    (req) => als(req, (trx, k) => kontaktpersonen(trx, k, req.params.unternehmenId, req.params.id)),
+  );
+  app.post<PP & { Body: KontaktpersonEingabe }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/kontaktpersonen",
+    {
+      schema: {
+        tags: ["Stammdaten"], summary: "Kontaktperson hinzufügen", params: PartnerP, headers: idemKopf,
+        body: { $ref: "KontaktpersonEingabe#" },
+        response: { 201: { $ref: "Kontaktperson#" }, ...fehler(400, 401, 403, 404, 409) },
+      },
+    },
+    async (req, reply) => {
+      idempotenz(req);
+      return reply.status(201).send(await als(req, (trx, k) => kontaktpersonAnlegen(trx, k, req.params.unternehmenId, req.params.id, req.body)));
+    },
+  );
+  app.patch<{ Params: { unternehmenId: string; id: string; kontaktId: string }; Body: KontaktpersonEingabe }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/kontaktpersonen/:kontaktId",
+    {
+      schema: {
+        tags: ["Stammdaten"], summary: "Kontaktperson ändern", params: KontaktP, headers: idemKopf,
+        body: { $ref: "KontaktpersonEingabe#" },
+        response: { 200: { $ref: "Kontaktperson#" }, ...fehler(400, 401, 403, 404, 409) },
+      },
+    },
+    async (req) => {
+      idempotenz(req);
+      return als(req, (trx, k) => kontaktpersonAendern(trx, k, req.params.unternehmenId, req.params.id, req.params.kontaktId, req.body));
+    },
+  );
+  app.delete<{ Params: { unternehmenId: string; id: string; kontaktId: string } }>(
+    "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/kontaktpersonen/:kontaktId",
+    { schema: { tags: ["Stammdaten"], summary: "Kontaktperson entfernen", params: KontaktP, headers: idemKopf, response: { 204: { type: "null" }, ...fehler(400, 401, 403, 404, 409) } } },
+    async (req, reply) => {
+      idempotenz(req);
+      await als(req, (trx, k) => kontaktpersonEntfernen(trx, k, req.params.unternehmenId, req.params.id, req.params.kontaktId));
+      return reply.status(204).send();
+    },
+  );
+  app.get<PP>(
     "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/bankverbindungen",
-    { schema: { tags: ["Stammdaten"], summary: "Bankverbindungen mit «gültig ab» (nie überschrieben)", params: KsP, response: fehler(401, 403, 404) } },
+    { schema: { tags: ["Stammdaten"], summary: "Bankverbindungen mit «gültig ab», wer sie erfasst hat und Stand (nie überschrieben)", params: PartnerP, response: { 200: bankverbindungListe, ...fehler(401, 403, 404) } } },
     (req) => als(req, (trx, k) => bankverbindungen(trx, k, req.params.unternehmenId, req.params.id)),
   );
-  app.post<{ Params: { unternehmenId: string; id: string }; Body: { iban: string; gueltigAb?: string } }>(
+  app.post<PP & { Body: { iban: string; gueltigAb?: string } }>(
     "/v1/unternehmen/:unternehmenId/geschaeftspartner/:id/bankverbindungen",
     {
       schema: {
         tags: ["Stammdaten"],
         summary: "Neue IBAN ab Datum (nur Menschen; Agenten und API-Schlüssel nicht)",
-        params: KsP,
+        params: PartnerP,
         headers: idemKopf,
         body: { type: "object", additionalProperties: false, required: ["iban"], properties: { iban: { type: "string", maxLength: 42 }, gueltigAb: Datum } },
-        response: fehler(400, 401, 403, 404, 422),
+        response: { 201: bankverbindungListe, ...fehler(400, 401, 403, 404, 409, 422) },
       },
     },
     async (req, reply) => {
       idempotenz(req);
-      await als(req, (trx, k) => bankverbindungHinzufuegen(trx, k, req.params.unternehmenId, req.params.id, req.body));
-      return reply.status(201).send(await als(req, (trx, k) => bankverbindungen(trx, k, req.params.unternehmenId, req.params.id)));
+      const partner = await als(req, (trx, k) => partnerLesen(trx, k, req.params.unternehmenId, req.params.id));
+      await als(req, (trx, k) => bankverbindungHinzufuegen(trx, k, req.params.unternehmenId, partner.id, req.body));
+      return reply.status(201).send(await als(req, (trx, k) => bankverbindungen(trx, k, req.params.unternehmenId, partner.id)));
     },
   );
 

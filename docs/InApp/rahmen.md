@@ -2,7 +2,7 @@
 art: baustein
 kennung: rahmen
 titel: Kopfzeile und Menus
-stand: Sprint 12
+stand: Sprint 13
 ---
 
 # Kopfzeile und Menus
@@ -49,7 +49,7 @@ Ein Klick auf den Stern neben einem Menupunkt nimmt ihn in die Favoriten auf. Ei
 
 **Hauptbuch, Debitoren, …** (Bereich)
 
-Das Menu ist nach Bereichen der Buchhaltung gegliedert. Ein Klick auf den Titel klappt einen Bereich auf oder zu. Offen ist immer der Bereich der Seite, auf der du gerade bist. Die Bereiche «Stammdaten» (Kontenplan, Mehrwertsteuer, Kostenstellen) und «Einstellungen» (Unternehmen, Datenübernahme) sieht nur der Inhaber des Unternehmens. Rebell zeigt nur, was dein Unternehmen führt: Die Bereiche «Debitoren» und «Kreditoren» und ihre Belege erscheinen nur, wenn sie unter «Einstellungen › Unternehmen» aktiviert sind. Der Bereich «Mehrwertsteuer» und «Stammdaten › Mehrwertsteuer» erscheinen nur, wenn das Unternehmen MWST-pflichtig ist (MWST-Methode «Effektiv» oder «Saldosteuersatz»). «Stammdaten › Kostenstellen» erscheint nur, wenn «Kostenstellen aktivieren» angehakt ist.
+Das Menu ist nach Bereichen der Buchhaltung gegliedert. Ein Klick auf den Titel klappt einen Bereich auf oder zu. Offen ist immer der Bereich der Seite, auf der du gerade bist. Den Bereich «Einstellungen» (Unternehmen, Datenübernahme) und unter «Stammdaten» die Punkte Kontenplan, Mehrwertsteuer und Kostenstellen sieht nur der Inhaber des Unternehmens. «Stammdaten › Geschäftspartner» sehen alle, die das Unternehmen sehen dürfen. Rebell zeigt nur, was dein Unternehmen führt: Die Bereiche «Debitoren» und «Kreditoren» und ihre Belege erscheinen nur, wenn sie unter «Einstellungen › Unternehmen» aktiviert sind. Der Bereich «Mehrwertsteuer» und «Stammdaten › Mehrwertsteuer» erscheinen nur, wenn das Unternehmen MWST-pflichtig ist (MWST-Methode «Effektiv» oder «Saldosteuersatz»). «Stammdaten › Kostenstellen» erscheint nur, wenn «Kostenstellen aktivieren» angehakt ist.
 
 ## rahmen.globale-einstellungen
 

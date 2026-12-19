@@ -34,6 +34,10 @@ export const FEHLER = {
   kostenstelle_nicht_gueltig: { status: 422, titel: "Die Kostenstelle ist an diesem Datum nicht gültig (Gültig von, Gültig bis)" },
   kostenstelle_bebucht: { status: 409, titel: "Die Kostenstelle ist bebucht: die Nummer bleibt fest, Löschen ist nicht möglich" },
   kostenstelle_gesperrt: { status: 409, titel: "Die Kostenstelle ist gesperrt: zuerst aktivieren" },
+  partner_gesperrt: { status: 409, titel: "Der Geschäftspartner ist gesperrt: weder ändern noch neu bebuchen, nur wieder aktivieren" },
+  partner_bebucht: { status: 409, titel: "Der Geschäftspartner ist bebucht: die Rolle Kunde oder Lieferant lässt sich nicht mehr wegnehmen" },
+  partner_dublette: { status: 409, titel: "Mit gleichem Namen und Ort gibt es schon einen Geschäftspartner; mit dublettenBestaetigt trotzdem speichern" },
+  uid_vergeben: { status: 409, titel: "Diese UID trägt im Unternehmen bereits ein anderer Geschäftspartner" },
   bezug_fremd: { status: 422, titel: "Kostenstelle oder Geschäftspartner gehört nicht zu diesem Unternehmen" },
   uid_ungueltig: { status: 422, titel: "UID ungültig (Format CHE-123.456.789, Prüfziffer)" },
   iban_ungueltig: { status: 422, titel: "IBAN ungültig (Prüfziffer nach ISO 13616)" },
@@ -83,6 +87,8 @@ export class FachFehler extends Error {
   constructor(
     readonly code: FehlerCode,
     readonly detail?: string,
+    /** Zusätzliche Angaben zum Fehler, z. B. die Treffer bei «partner_dublette» */
+    readonly daten?: unknown,
   ) {
     super(detail ? `${code}: ${detail}` : code);
     this.name = "FachFehler";

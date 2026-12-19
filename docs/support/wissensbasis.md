@@ -51,6 +51,10 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | kostenstelle_nicht_gueltig | 422 | Das Buchungsdatum liegt vor «Gültig von» oder nach «Gültig bis» der Kostenstelle | Andere Kostenstelle wählen, das Datum prüfen, oder der Inhaber passt die Gültigkeit unter «Stammdaten › Kostenstellen» an. Ein Storno ist ausgenommen. |
 | kostenstelle_bebucht | 409 | Die Kostenstelle kommt in einer Buchung vor (auch Entwurf oder storniert); ihre Nummer soll geändert oder sie soll gelöscht werden | Nummer bleibt fest. Statt löschen: sperren oder mit «Gültig bis» beenden. |
 | kostenstelle_gesperrt | 409 | Eine gesperrte Kostenstelle soll geändert oder gelöscht werden | Zuerst aktivieren, dann ändern oder löschen. |
+| partner_gesperrt | 409 | Ein gesperrter Geschäftspartner soll geändert oder in einer neuen Buchung verwendet werden | Unter «Stammdaten › Geschäftspartner» aktivieren (nur angemeldete Personen), dann ändern oder buchen. Storno geht immer. |
+| partner_bebucht | 409 | Einem Partner, der in einer Buchung vorkommt (auch Entwurf oder storniert), soll die Rolle Kunde oder Lieferant weggenommen werden | Rolle bleibt. Wird der Partner nicht mehr gebraucht: sperren. |
+| partner_dublette | 409 | Ein anderer Partner des Unternehmens hat denselben Namen und Ort; die Antwort nennt die Treffer (`treffer`) | Treffer prüfen. Ist es wirklich ein anderer Partner: in der Oberfläche «Trotzdem anlegen», über API und MCP `dublettenBestaetigt: true`. |
+| uid_vergeben | 409 | Diese UID trägt im Unternehmen schon ein anderer Partner (auch ein gesperrter) | Bestehenden Partner verwenden oder die UID prüfen. |
 | bezug_fremd | 422 | Kostenstelle oder Partner gehört zu einem anderen Unternehmen | Kostenstelle bzw. Partner des richtigen Unternehmens wählen. |
 | uid_ungueltig | 422 | UID falsch geschrieben oder Prüfziffer falsch | Format CHE-123.456.789; im UID-Register (uid.admin.ch) nachschlagen. |
 | iban_ungueltig | 422 | IBAN falsch (Prüfziffer, Länge) | IBAN von der Rechnung oder dem Einzahlungsschein abschreiben; CH-IBAN hat 21 Zeichen. |
@@ -178,6 +182,23 @@ Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registrie
 | Ein Entwurf lässt sich nicht freigeben: konto_gesperrt | Das Konto wurde gesperrt, nachdem der Entwurf entstand | Konto aktivieren oder im Entwurf ein anderes Konto wählen. |
 | Ein Konto fehlt beim Erfassen in den Vorschlägen | Das Konto ist gesperrt | Der Inhaber aktiviert es im Kontenplan. |
 | Die gewünschte Gruppe fehlt in der Auswahl | Die Auswahl zeigt nur die Gruppen des KMU-Kontenrahmens, die zur Art passen | Zuerst die richtige Art wählen. Eigene Gruppen gibt es nicht. |
+
+## Geschäftspartner (Sprint 13)
+
+| Meldung oder Frage | Ursache | Lösung |
+| --- | --- | --- |
+| «Wo pflege ich Kunden und Lieferanten?» | – | Menu links «Stammdaten › Geschäftspartner». Pflegen dürfen Inhaber und Buchhalter; Lesende sehen die Liste ohne Schaltflächen. |
+| «Wo ist der Knopf Ändern?» | Entscheid Reto: bearbeitet wird durch Klick auf die Zeile | Auf den Partner klicken. Mehrere Partner auf einmal ändern (Zahlungsbedingung, Sammelkonto, Mahnsperre, Sprache) geht nur über Claude oder die API (`geschaeftspartner_sammelaktion`). |
+| «Ich möchte die Partnernummer selbst vergeben oder ändern» | Die Nummer vergibt Rebell, fortlaufend und lückenlos ab 1001 | Geht nicht, auch nicht über API oder Support. |
+| «Ich kann einen Partner nicht löschen» | Löschen gibt es nicht, damit die Nummernfolge lückenlos bleibt | Sperren. Ein Begehren, Personendaten zu löschen (DSG), an Reto weitergeben: dafür gibt es noch keine Funktion. |
+| «Der Partner fehlt in meinem zweiten Unternehmen» | Seit Sprint 13 gehört jeder Partner genau einem Unternehmen; zentrale Partner gibt es nicht mehr | Im zweiten Unternehmen neu anlegen. Partner, die vor der Umstellung in mehreren Unternehmen geführt wurden, hat Rebell je Unternehmen kopiert. |
+| «Rebell meldet, den Partner gebe es vielleicht schon» | Gleicher Name und Ort wie ein bestehender Partner (auch gesperrte, Gross- und Kleinschreibung egal) | Treffer prüfen; «Trotzdem anlegen» speichert. |
+| «Claude kann den Partner nicht sperren» oder keine_berechtigung beim Sperren über die API | Sperren, Aktivieren und Sammelaktionen sind angemeldeten Personen vorbehalten | In Rebell unter «Stammdaten › Geschäftspartner» sperren. |
+| nur_mensch beim Erfassen einer IBAN | Eine IBAN erfasst nur ein Mensch in der Oberfläche | Partner öffnen, «Bankverbindung erfassen». |
+| «Die IBAN ist falsch, ich kann sie nicht korrigieren» | Bankverbindungen werden nie überschrieben | Richtige IBAN neu erfassen mit «Gültig ab»; die neueste gültige zählt, die alte steht als «abgelöst». |
+| «Im Fenster fehlt das Sammelkonto» | Das Sammelkonto erscheint nur, wenn Debitoren bzw. Kreditoren unter «Einstellungen › Unternehmen» aktiviert sind | Schalter prüfen. |
+| «In der Auswahl fehlt meine Zahlungsbedingung» | Die Auswahl zeigt nur aktive Zahlungsbedingungen; eine Seite zum Pflegen gibt es noch nicht | Über Claude anlegen («Lege die Zahlungsbedingung 30 Tage netto an»). |
+| PLZ wird abgelehnt | In der Schweiz und in Liechtenstein vier Ziffern | PLZ korrigieren oder das richtige Land wählen. |
 
 ## Kostenstellen und Menu (Sprint 12)
 

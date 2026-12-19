@@ -176,7 +176,7 @@ describe("F5 MCP-Server", () => {
     const c = await verbinden(ENTWURF);
     const { tools } = await c.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
-      "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_anlegen", "geschaeftspartner_suchen",
+      "archiv_pruefen", "beleg_hochladen", "beleg_verknuepfen", "belege_auflisten", "bericht_abrufen", "buchung_erfassen", "buchung_protokoll", "buchung_stornieren", "buchungen_auflisten", "geschaeftspartner_aendern", "geschaeftspartner_anlegen", "geschaeftspartner_sammelaktion", "geschaeftspartner_suchen",
       "konten_sammelaktion", "konto_abfragen", "konto_aendern", "konto_anlegen", "konto_loeschen", "kostenstelle_aendern", "kostenstelle_anlegen", "kostenstelle_loeschen", "kostenstellen_auflisten", "kostenstellen_sammelaktion",
       "mwst_code_aendern", "mwst_code_anlegen", "mwst_code_loeschen", "mwst_codes_auflisten", "mwst_codes_sammelaktion", "profil_abrufen", "profil_aendern", "uebernahme_ausfuehren", "uebernahme_vorschau", "unternehmen_aendern", "unternehmen_auflisten",
       "zahlungsbedingung_anlegen", "zahlungsbedingungen_auflisten",
@@ -348,5 +348,51 @@ describe("F5 MCP-Server", () => {
     expect(a.isError).toBe(true);
     expect(inhalt(a)).toContain("keine_berechtigung");
     await c.close();
+  });
+
+  it("Sprint 13: Geschäftspartner über MCP: Nummer, neue Felder, Dubletten-Hinweis, ändern, Kontaktperson; sperren nur als Person", async () => {
+    const c = await verbinden(ENTWURF);
+    const daten = (r: unknown) => JSON.parse(inhalt(r).split("\n\n").slice(1).join("\n\n"));
+    const a = await c.callTool({
+      name: "geschaeftspartner_anlegen",
+      arguments: { unternehmenId: u1, art: "privatperson", anrede: "herr", vorname: "Peter", name: "Müller", strasse: "Rheingasse", hausnummer: "4", plz: "4058", ort: "Basel", email: "peter.mueller@beispiel.example", kunde: true, idempotenzSchluessel: "mcp-s13-0001" },
+    });
+    expect(a.isError, inhalt(a)).toBeFalsy();
+    const p = daten(a);
+    expect(p).toMatchObject({ art: "privatperson", anzeigename: "Müller Peter", hausnummer: "4", aktiv: true });
+    expect(inhalt(a)).toContain(`Geschäftspartner ${p.nummer} angelegt.`);
+    const doppelt = await c.callTool({ name: "geschaeftspartner_anlegen", arguments: { unternehmenId: u1, art: "privatperson", vorname: "peter", name: "MÜLLER", ort: "Basel", kunde: true, idempotenzSchluessel: "mcp-s13-0002" } });
+    expect(doppelt.isError).toBe(true);
+    expect(inhalt(doppelt)).toContain("partner_dublette");
+    expect(inhalt(doppelt)).toContain(`"nummer":${p.nummer}`);
+    const trotzdem = await c.callTool({ name: "geschaeftspartner_anlegen", arguments: { unternehmenId: u1, art: "privatperson", vorname: "Peter", name: "Müller", ort: "Basel", kunde: true, dublettenBestaetigt: true, idempotenzSchluessel: "mcp-s13-0003" } });
+    expect(daten(trotzdem).nummer).toBe(p.nummer + 1);
+
+    const g = await c.callTool({
+      name: "geschaeftspartner_aendern",
+      arguments: { unternehmenId: u1, partner: p.nummer, telefon: "+41 61 555 00 00", kontaktperson: { name: "Müller", vorname: "Ruth", funktion: "Ehefrau" }, idempotenzSchluessel: "mcp-s13-0004" },
+    });
+    expect(g.isError, inhalt(g)).toBeFalsy();
+    expect(daten(g)).toMatchObject({ telefon: "+41 61 555 00 00", kontaktpersonen: [{ name: "Müller", vorname: "Ruth", funktion: "Ehefrau" }] });
+    const kp = daten(g).kontaktpersonen[0].id;
+    const weg = await c.callTool({ name: "geschaeftspartner_aendern", arguments: { unternehmenId: u1, partner: p.id, kontaktperson: { id: kp, entfernen: true }, idempotenzSchluessel: "mcp-s13-0005" } });
+    expect(daten(weg).kontaktpersonen).toEqual([]);
+    const einer = await c.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1, partner: p.nummer } });
+    expect(daten(einer)).toMatchObject({ id: p.id, nummer: p.nummer, bankverbindungen: [] });
+    const liste = JSON.parse(inhalt(await c.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1, suche: String(p.nummer), nurAktive: true } })));
+    expect(liste.map((x: { nummer: number }) => x.nummer)).toEqual([p.nummer]);
+
+    // Sperren und Sammelaktion sind Personen vorbehalten: der API-Schlüssel wird abgewiesen
+    const sperren = await c.callTool({ name: "geschaeftspartner_aendern", arguments: { unternehmenId: u1, partner: p.nummer, aktiv: false, idempotenzSchluessel: "mcp-s13-0006" } });
+    expect(sperren.isError).toBe(true);
+    expect(inhalt(sperren)).toContain("keine_berechtigung");
+    const sammel = await c.callTool({ name: "geschaeftspartner_sammelaktion", arguments: { unternehmenId: u1, aktion: "sperren", von: p.nummer, bis: p.nummer + 1, idempotenzSchluessel: "mcp-s13-0007" } });
+    expect(sammel.isError).toBe(true);
+    expect(inhalt(sammel)).toContain("keine_berechtigung");
+    await c.close();
+    const f = await verbinden(FREMD);
+    const fremd = await f.callTool({ name: "geschaeftspartner_suchen", arguments: { unternehmenId: u1, partner: p.nummer } });
+    expect(fremd.isError).toBe(true);
+    await f.close();
   });
 });

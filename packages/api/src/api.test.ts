@@ -405,7 +405,7 @@ describe("F7 Geschäftspartner und Kostenstellen über REST und GraphQL", () => 
       payload: { name: "Muster Kunde AG", kunde: true, strasse: "Bahnhofstrasse 1", plz: "3000", ort: "Bern", uid: "CHE116281710", iban: "CH93 0076 2011 6238 5295 7" },
     });
     expect(r.statusCode, r.body).toBe(201);
-    expect(r.json()).toMatchObject({ name: "Muster Kunde AG", uid: "CHE-116.281.710", iban: "CH9300762011623852957", kunde: true, lieferant: false, zentral: false });
+    expect(r.json()).toMatchObject({ name: "Muster Kunde AG", uid: "CHE-116.281.710", iban: "CH9300762011623852957", kunde: true, lieferant: false, nummer: 1001, art: "firma", anzeigename: "Muster Kunde AG", bebucht: false });
     partnerId = r.json().id;
     const uid = await app.inject({ method: "POST", url: `/v1/unternehmen/${u1}/geschaeftspartner`, headers: mensch("partner-0002"), payload: { name: "X", kunde: true, uid: "CHE-116.281.711" } });
     expect(uid.statusCode).toBe(422);
@@ -869,7 +869,7 @@ describe("Sprint 9: Sammelkonten, Sammelaktion und Sammelkonto je Kunde und Lief
       { nummer: "1100", sammelkonto: "debitoren", sammelkontoStandard: true },
       { nummer: "1101", sammelkonto: "debitoren", sammelkontoStandard: false },
     ]);
-    expect(g.json().data.geschaeftspartner).toEqual([
+    expect([...g.json().data.geschaeftspartner].sort((a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name))).toEqual([
       { name: "Sprint Neun Ausland GmbH", sammelkontoKunde: "1100", sammelkontoLieferant: "2000" },
       { name: "Sprint Neun Früh AG", sammelkontoKunde: "1100", sammelkontoLieferant: "2000" },
       { name: "Sprint Neun Kunde AG", sammelkontoKunde: "1100", sammelkontoLieferant: null },
@@ -1182,5 +1182,140 @@ describe("Sprint 12: Kostenstellenstammdaten über REST und GraphQL", () => {
     expect(g.json().data.kostenstellen).toContainEqual({ nummer: "810", bezeichnung: "Projekt Messe Basel", aktiv: true, gueltigVon: "2026-04-01", gueltigBis: "2026-12-31", bebucht: true });
     const fremd = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_FREMD), payload: { query: q, variables: { u: u1 } } });
     expect(fremd.json().errors[0].extensions.code).toBe("keine_berechtigung");
+  });
+});
+
+describe("Sprint 13: Geschäftspartner über REST und GraphQL", () => {
+  const inhaber = (idem?: string) => ({ "x-test-benutzer": inhaberId, ...(idem ? { "idempotency-key": idem } : {}) });
+  const basis = () => `/v1/unternehmen/${u1}/geschaeftspartner`;
+  type P = { id: string; nummer: number; anzeigename: string; aktiv: boolean; kontaktpersonen?: { id: string; name: string }[] } & Record<string, unknown>;
+  const anlegen = (payload: object, headers: Record<string, string> = inhaber(neuerSchluessel())) => app.inject({ method: "POST", url: basis(), headers, payload });
+  const aendern = (kennung: string | number, payload: object, headers: Record<string, string> = inhaber(neuerSchluessel())) => app.inject({ method: "PATCH", url: `${basis()}/${kennung}`, headers, payload });
+  let firma: P;
+  let privat: P;
+
+  it("AK2/AK3/AK4: anlegen mit allen Angaben; die Nummer vergibt Rebell fortlaufend und nimmt keine an", async () => {
+    const r = await anlegen({
+      name: "Garage Keller GmbH", zusatz: "Abteilung Buchhaltung", strasse: "Industriestrasse", hausnummer: "12a", plz: "8400", ort: "Winterthur", email: "buchhaltung@garage-keller.example",
+      telefon: "+41 52 555 01 23", website: "www.garage-keller.example", bemerkung: "Rechnungen immer mit Bestellnummer.", uid: "CHE-109.322.551", kunde: true, lieferant: true,
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    firma = r.json();
+    expect(firma).toMatchObject({ art: "firma", anzeigename: "Garage Keller GmbH", hausnummer: "12a", plz: "8400", email: "buchhaltung@garage-keller.example", bemerkung: "Rechnungen immer mit Bestellnummer.", kunde: true, lieferant: true, aktiv: true, bebucht: false, kontaktpersonen: [] });
+    expect(firma.nummer).toBeGreaterThan(1000);
+    const p = await anlegen({ art: "privatperson", anrede: "frau", vorname: "Anna", name: "Meier", strasse: "Seestrasse", hausnummer: "8", plz: "8002", ort: "Zürich", kunde: true });
+    expect(p.statusCode, p.body).toBe(201);
+    privat = p.json();
+    expect(privat).toMatchObject({ nummer: firma.nummer + 1, art: "privatperson", anrede: "frau", vorname: "Anna", name: "Meier", anzeigename: "Meier Anna" });
+    // eine mitgegebene Nummer lehnt das Schema ab; ohne Idempotency-Key und ohne Name geht es nicht
+    expect((await anlegen({ name: "Wunschnummer AG", kunde: true, nummer: 5 })).statusCode).toBe(400);
+    expect((await aendern(firma.id, { nummer: 5 })).statusCode).toBe(400);
+    expect((await anlegen({ name: "Ohne Schlüssel AG", kunde: true }, inhaber())).statusCode).toBe(400);
+    expect((await anlegen({ kunde: true })).statusCode).toBe(400);
+    for (const falsch of [{ email: "keine-adresse" }, { plz: "80021" }, { vorname: "Peter" }, { land: "CHE" }]) {
+      const f = await anlegen({ name: `Falsch ${JSON.stringify(falsch)}`, kunde: true, ...falsch });
+      expect(f.statusCode, JSON.stringify(falsch)).toBe(400);
+    }
+  });
+
+  it("AK1: lesen über Kennung oder Nummer; Suche nach Nummer, Vorname, Ort und E-Mail; Filter Rolle und nurAktive", async () => {
+    expect((await app.inject({ method: "GET", url: `${basis()}/${firma.nummer}`, headers: inhaber() })).json().id).toBe(firma.id);
+    expect((await app.inject({ method: "GET", url: `${basis()}/${firma.id}`, headers: inhaber() })).json().nummer).toBe(firma.nummer);
+    expect((await app.inject({ method: "GET", url: `${basis()}/999999`, headers: inhaber() })).statusCode).toBe(404);
+    expect((await app.inject({ method: "GET", url: `${basis()}/abc`, headers: inhaber() })).statusCode).toBe(400);
+    const suche = async (q: string) => ((await app.inject({ method: "GET", url: `${basis()}?${q}`, headers: kopf(SCHLUESSEL_ENTWURF) })).json() as P[]).map((x) => x.nummer);
+    expect(await suche(`suche=${firma.nummer}`)).toContain(firma.nummer);
+    expect(await suche("suche=Anna")).toEqual([privat.nummer]);
+    expect(await suche("suche=garage-keller.example")).toEqual([firma.nummer]);
+    expect(await suche("suche=Winterthur&rolle=lieferant")).toEqual([firma.nummer]);
+    expect(await suche("suche=Meier&rolle=lieferant")).toEqual([]);
+    const alle = await suche("");
+    expect(alle).toEqual([...alle].sort((a, b) => a - b));
+  });
+
+  it("AK10: gleiche UID 409 uid_vergeben; gleicher Name und Ort 409 partner_dublette mit Treffern, mit Bestätigung 201", async () => {
+    const uid = await anlegen({ name: "Andere mit gleicher UID AG", kunde: true, uid: "CHE-109.322.551" });
+    expect(uid.statusCode).toBe(409);
+    expect(uid.json().code).toBe("uid_vergeben");
+    const d = await anlegen({ name: "garage  keller gmbh", ort: "WINTERTHUR", lieferant: true });
+    expect(d.statusCode).toBe(409);
+    expect(d.json()).toMatchObject({ code: "partner_dublette", treffer: [{ id: firma.id, nummer: firma.nummer, anzeigename: "Garage Keller GmbH", ort: "Winterthur", kunde: true, lieferant: true, aktiv: true }] });
+    const trotzdem = await anlegen({ name: "Garage Keller GmbH", ort: "Winterthur", lieferant: true, dublettenBestaetigt: true });
+    expect(trotzdem.statusCode, trotzdem.body).toBe(201);
+    expect(trotzdem.json().nummer).toBe(privat.nummer + 1);
+    const um = await aendern(privat.id, { art: "firma", name: "Garage Keller GmbH", ort: "Winterthur" });
+    expect(um.json().code).toBe("partner_dublette");
+  });
+
+  it("AK5/AK6: Kontaktpersonen und Bankverbindungen; IBAN nur durch Menschen", async () => {
+    const kp = await app.inject({ method: "POST", url: `${basis()}/${firma.nummer}/kontaktpersonen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { anrede: "herr", vorname: "Markus", name: "Keller", funktion: "Geschäftsführer", email: "m.keller@garage-keller.example" } });
+    expect(kp.statusCode, kp.body).toBe(201);
+    const id = kp.json().id;
+    const g = await app.inject({ method: "PATCH", url: `${basis()}/${firma.id}/kontaktpersonen/${id}`, headers: inhaber(neuerSchluessel()), payload: { telefon: "+41 52 555 01 20", funktion: null } });
+    expect(g.json()).toMatchObject({ name: "Keller", telefon: "+41 52 555 01 20", funktion: null });
+    expect((await app.inject({ method: "POST", url: `${basis()}/${firma.id}/kontaktpersonen`, headers: inhaber(neuerSchluessel()), payload: { name: "X", email: "falsch" } })).statusCode).toBe(400);
+    expect(((await app.inject({ method: "GET", url: `${basis()}/${firma.id}/kontaktpersonen`, headers: inhaber() })).json() as { name: string }[]).map((x) => x.name)).toEqual(["Keller"]);
+    expect((await app.inject({ method: "GET", url: `${basis()}/${firma.id}`, headers: inhaber() })).json().kontaktpersonen).toHaveLength(1);
+    const zwei = await app.inject({ method: "POST", url: `${basis()}/${firma.id}/kontaktpersonen`, headers: inhaber(neuerSchluessel()), payload: { name: "Vogt" } });
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/${firma.id}/kontaktpersonen/${zwei.json().id}`, headers: inhaber(neuerSchluessel()) })).statusCode).toBe(204);
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/${firma.id}/kontaktpersonen/${zwei.json().id}`, headers: inhaber(neuerSchluessel()) })).statusCode).toBe(404);
+
+    const iban = await app.inject({ method: "POST", url: `${basis()}/${firma.nummer}/bankverbindungen`, headers: inhaber(neuerSchluessel()), payload: { iban: "CH93 0076 2011 6238 5295 7", gueltigAb: "2026-09-01" } });
+    expect(iban.statusCode, iban.body).toBe(201);
+    expect(iban.json()).toMatchObject([{ iban: "CH9300762011623852957", gueltigAb: "2026-09-01", erfasstVon: "Anna Muster", stand: "gueltig" }]);
+    const agent = await app.inject({ method: "POST", url: `${basis()}/${firma.nummer}/bankverbindungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()), payload: { iban: "DE89370400440532013000" } });
+    expect(agent.statusCode).toBe(403);
+    expect(agent.json().code).toBe("nur_mensch");
+  });
+
+  it("AK8/AK11: sperren und aktivieren nur als Person; gesperrt 409; kein DELETE", async () => {
+    const schluessel = await aendern(privat.id, { aktiv: false }, kopf(SCHLUESSEL_DIREKT, neuerSchluessel()));
+    expect(schluessel.statusCode).toBe(403);
+    expect((await aendern(privat.id, { telefon: "+41 44 555 01 01" }, kopf(SCHLUESSEL_DIREKT, neuerSchluessel()))).json().telefon).toBe("+41 44 555 01 01");
+    expect((await aendern(privat.nummer, { aktiv: false })).json().aktiv).toBe(false);
+    const gesperrt = await aendern(privat.id, { ort: "Bern" });
+    expect(gesperrt.statusCode).toBe(409);
+    expect(gesperrt.json().code).toBe("partner_gesperrt");
+    const buchung = await app.inject({
+      method: "POST", url: `/v1/unternehmen/${u1}/buchungen`, headers: kopf(SCHLUESSEL_DIREKT, neuerSchluessel()),
+      payload: { datum: "2026-09-02", text: "Sprint 13", buchen: true, zeilen: [{ kontoId: konto["1100"], seite: "S", betrag: "50.00", geschaeftspartnerId: privat.id }, { kontoId: konto["1020"], seite: "H", betrag: "50.00" }] },
+    });
+    expect(buchung.statusCode).toBe(409);
+    expect(buchung.json().code).toBe("partner_gesperrt");
+    expect((await aendern(privat.id, { aktiv: true, ort: "Bern", plz: "3011" })).json()).toMatchObject({ aktiv: true, ort: "Bern" });
+    expect((await app.inject({ method: "DELETE", url: `${basis()}/${privat.id}`, headers: inhaber(neuerSchluessel()) })).statusCode).toBe(404);
+    // ein Zugang, der nur Entwürfe erstellen darf, legt Partner an (Rolle Buchhalter); ein fremder sieht nichts
+    expect((await anlegen({ name: "Vom Entwurfszugang AG", kunde: true }, kopf(SCHLUESSEL_ENTWURF, neuerSchluessel()))).statusCode).toBe(201);
+    expect((await app.inject({ method: "GET", url: `${basis()}/${firma.id}`, headers: kopf(SCHLUESSEL_FREMD) })).statusCode).toBe(403);
+    expect((await aendern(firma.id, { name: "Gekapert" }, kopf(SCHLUESSEL_FREMD, neuerSchluessel()))).statusCode).toBe(403);
+  });
+
+  it("AK9: Sammelaktion sperren, aktivieren, ändern; nur als Person; nurPruefen speichert nichts", async () => {
+    const sammel = (payload: object, headers: Record<string, string> = inhaber(neuerSchluessel())) => app.inject({ method: "POST", url: `${basis()}/sammelaktion`, headers, payload });
+    expect((await sammel({ aktion: "sperren", nummern: [firma.nummer] }, kopf(SCHLUESSEL_DIREKT, neuerSchluessel()))).statusCode).toBe(403);
+    expect((await sammel({ aktion: "loeschen", nummern: [firma.nummer] })).statusCode).toBe(400);
+    const probe = await sammel({ aktion: "sperren", von: firma.nummer, bis: privat.nummer, nurPruefen: true });
+    expect(probe.json()).toMatchObject({ nurPruefen: true, erledigt: [{ nummer: firma.nummer, anzeigename: "Garage Keller GmbH" }, { nummer: privat.nummer }], uebersprungen: [] });
+    const r = await sammel({ aktion: "sperren", nummern: [firma.nummer, privat.nummer, 999999] });
+    expect(r.json().erledigt.map((x: { nummer: number }) => x.nummer)).toEqual([firma.nummer, privat.nummer]);
+    expect(r.json().uebersprungen).toMatchObject([{ nummer: 999999, code: "nicht_gefunden" }]);
+    const a = await sammel({ aktion: "aendern", von: firma.nummer, bis: privat.nummer, sprache: "fr" });
+    expect(a.json().uebersprungen.map((x: { code: string }) => x.code)).toEqual(["partner_gesperrt", "partner_gesperrt"]);
+    expect((await sammel({ aktion: "aktivieren", von: firma.nummer, bis: privat.nummer })).json().erledigt).toHaveLength(2);
+    const b = await sammel({ aktion: "aendern", von: firma.nummer, bis: privat.nummer, sprache: "fr", mahnsperre: true });
+    expect(b.json().erledigt).toHaveLength(2);
+    expect((await app.inject({ method: "GET", url: `${basis()}/${privat.id}`, headers: inhaber() })).json()).toMatchObject({ sprache: "fr", mahnsperre: true, aktiv: true });
+  });
+
+  it("AK12/AK14: GraphQL liest die neuen Felder; «zentral» gibt es nicht mehr; fremder Zugang sieht nichts", async () => {
+    const q = `query($u: ID!) { geschaeftspartner(unternehmenId: $u, suche: "Garage Keller", rolle: kunde) { nummer art anzeigename hausnummer email bebucht aktiv kontaktpersonen { name telefon } } }`;
+    const g = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_ENTWURF), payload: { query: q, variables: { u: u1 } } });
+    expect(g.json().errors).toBeUndefined();
+    expect(g.json().data.geschaeftspartner).toEqual([{ nummer: firma.nummer, art: "firma", anzeigename: "Garage Keller GmbH", hausnummer: "12a", email: "buchhaltung@garage-keller.example", bebucht: false, aktiv: true, kontaktpersonen: [{ name: "Keller", telefon: "+41 52 555 01 20" }] }]);
+    const alt = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_ENTWURF), payload: { query: `query($u: ID!) { geschaeftspartner(unternehmenId: $u) { zentral } }`, variables: { u: u1 } } });
+    expect(alt.json().errors?.length).toBeGreaterThan(0);
+    const fremd = await app.inject({ method: "POST", url: "/v1/graphql", headers: kopf(SCHLUESSEL_FREMD), payload: { query: q, variables: { u: u1 } } });
+    expect(fremd.json().errors[0].extensions.code).toBe("keine_berechtigung");
+    expect((await anlegen({ name: "Zentral AG", kunde: true, partnerId: firma.id })).statusCode).toBe(400);
   });
 });

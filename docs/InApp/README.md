@@ -83,6 +83,7 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `einstellungen-unternehmen.md` | Einstellungen des Unternehmens |
 | `einstellungen-kontenplan.md` | Kontenplan (im Menu seit Sprint 10 unter «Stammdaten»; die Kennung bleibt nach Regel 3) |
 | `stammdaten-mwst.md` | Mehrwertsteuer: MWST-Codes (Stammdaten) |
+| `stammdaten-geschaeftspartner.md` | Geschäftspartner: Kunden und Lieferanten (Stammdaten) |
 | `stammdaten-kostenstellen.md` | Kostenstellen (Stammdaten) |
 | `datenuebernahme.md` | Datenübernahme aus Banana |
 | `super-admin.md` | Super-Admin (nur Betreiber) |
