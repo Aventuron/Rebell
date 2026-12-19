@@ -329,6 +329,22 @@ describe("Maske, Erfassen, Verwerfen", () => {
   });
 });
 
+describe("GraphQL (lesend)", () => {
+  it("Eingangsliste nach Status und einzelne Rechnung mit Lesungen; fremdes Unternehmen abgelehnt", async () => {
+    const gql = (query: string) => app.inject({ method: "POST", url: "/v1/graphql", headers: { authorization: `Bearer ${AGENT}` }, payload: { query } });
+    const l = (await gql(`{ lieferantenrechnungen(unternehmenId: "${u1}", status: erfasst) { id status rechnungsnummer brutto lieferant { anzeigename } zeilen { konto brutto } } }`)).json();
+    expect(l.errors).toBeUndefined();
+    expect(l.data.lieferantenrechnungen).toEqual([expect.objectContaining({ status: "erfasst", rechnungsnummer: "H-1", brutto: "108.10", lieferant: { anzeigename: "Muster AG" }, zeilen: [{ konto: "6500", brutto: "108.10" }] })]);
+    const bereit = (await gql(`{ lieferantenrechnungen(unternehmenId: "${u1}", status: bereit) { id rechnungsnummer } }`)).json().data.lieferantenrechnungen;
+    const id = bereit.find((x: { rechnungsnummer: string }) => x.rechnungsnummer === "R-2026-100").id;
+    const d = (await gql(`{ lieferantenrechnung(unternehmenId: "${u1}", id: "${id}") { status lesungen { feld wert confidence quelle seite wortlaut } abgleich warnungen zeilenJeSatz { netto mwst } } }`)).json();
+    expect(d.errors).toBeUndefined();
+    expect(d.data.lieferantenrechnung.lesungen).toContainEqual({ feld: "rechnungsnummer", wert: "R-2026-100", confidence: "hoch", quelle: "agent", seite: 1, wortlaut: "R-2026-100" });
+    expect(d.data.lieferantenrechnung.abgleich.ergebnis).toBe("eindeutig");
+    expect((await gql(`{ lieferantenrechnungen(unternehmenId: "${fremdU}") { id } }`)).json().errors[0].message).toBe("keine_berechtigung");
+  });
+});
+
 describe("Ausgabenlimit (als letzter Fall: das Protokoll der Modellaufrufe lässt sich nicht löschen)", () => {
   it("Monatslimit erreicht: kein Aufruf an das Modell, Status «fehler» mit Grund", async () => {
     await t.admin.query("insert into rebell.modell_aufruf (agent, zweck, modell, anweisungen_version, ergebnis, kosten_usd) values ('test', 'limit', 'claude-haiku-5-5', 't', 'ok', 5)");

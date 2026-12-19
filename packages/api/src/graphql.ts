@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import mercurius from "mercurius";
 import { FachFehler } from "@rebell/domain";
-import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, mwstCodesListe, kontoSaldo, kostenstellenListe, kontaktpersonen, partnerListe, zahlungsbedingungenListe, protokollBuchung, profilLesen, saldenliste, bilanz, erfolgsrechnung, kontoauszug, type Rebell } from "@rebell/db";
+import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, mwstCodesListe, kontoSaldo, kostenstellenListe, kontaktpersonen, partnerListe, zahlungsbedingungenListe, protokollBuchung, profilLesen, saldenliste, bilanz, erfolgsrechnung, kontoauszug, rechnungLesen, rechnungenListe, type RechnungStatus, type Rebell } from "@rebell/db";
 
 /**
  * GraphQL, nur lesend (F5): dieselben Rechte wie REST und MCP, weil jede Abfrage im Kontext
@@ -109,6 +109,10 @@ const schema = /* GraphQL */ `
     mwstCodes(unternehmenId: ID!): [MwstCode!]!
     kostenstellen(unternehmenId: ID!): [Kostenstelle!]!
     zahlungsbedingungen(unternehmenId: ID!): [Zahlungsbedingung!]!
+    "Eingangsliste der Lieferantenrechnungen (Kreditoren › Buchung erfassen), neueste zuerst"
+    lieferantenrechnungen(unternehmenId: ID!, status: RechnungStatus): [Lieferantenrechnung!]!
+    "Eine Lieferantenrechnung mit allen gelesenen Werten, Abgleich und Warnungen"
+    lieferantenrechnung(unternehmenId: ID!, id: ID!): Lieferantenrechnung!
     geschaeftspartner(unternehmenId: ID!, suche: String, rolle: PartnerRolle): [Geschaeftspartner!]!
     saldenliste(unternehmenId: ID!, von: Datum, bis: Datum!): Saldenliste!
     bilanz(unternehmenId: ID!, stichtag: Datum!): Bilanz!
@@ -117,6 +121,28 @@ const schema = /* GraphQL */ `
     kontoauszug(unternehmenId: ID!, konto: String!, von: Datum, bis: Datum!): Kontoauszug!
   }
   enum PartnerRolle { kunde lieferant }
+  enum RechnungStatus { wird_gelesen bereit erfasst verworfen fehler }
+  type RechnungBeleg { id: ID! dateiname: String! }
+  type RechnungLieferant { id: ID! nummer: Int! anzeigename: String! }
+  type RechnungZeile { konto: String text: String netto: Betrag mwstCode: String mwst: Betrag brutto: Betrag kostenstelle: String }
+  "Gelesener Wert: Atomic-Agent, QR-Code (per Programm) oder gerechnet; mit Fundstelle und Confidence"
+  type RechnungLesung {
+    feld: String! position: Int nr: Int! wert: String wortlaut: String seite: Int quelle: String! agent: String
+    confidenceAgent: String confidence: String grund: String nichtGelesen: Boolean!
+  }
+  type Lieferantenrechnung {
+    id: ID! unternehmenId: ID! status: RechnungStatus! fehler: String beleg: RechnungBeleg lieferant: RechnungLieferant typ: String!
+    rechnungsnummer: String rechnungsreferenz: String rechnungsdatum: Datum buchungsdatum: Datum waehrung: String netto: Betrag brutto: Betrag
+    zahlungsbedingungId: ID faelligAm: Datum iban: String zahlungsreferenz: String kopftext: String zeilen: [RechnungZeile!]!
+    buchungId: ID hochgeladenVon: String hochgeladenAm: String! erfasstAm: String
+    "nur bei der einzelnen Rechnung"
+    lesungen: [RechnungLesung!]
+    "Abgleich mit den Lieferantenstammdaten (nur bei der einzelnen Rechnung)"
+    abgleich: JSON
+    warnungen: JSON
+    zeilenJeSatz: [RechnungZeile!]
+    zeilenJePosition: [RechnungZeile!]
+  }
 `;
 
 const text = (b: unknown) => (typeof b === "object" && b !== null && "de" in b ? String((b as { de: unknown }).de) : String(b ?? ""));
@@ -156,6 +182,9 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
         mwstCodes: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => mwstCodesListe(trx, k, a.unternehmenId)),
         kostenstellen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => kostenstellenListe(trx, k, a.unternehmenId)),
         zahlungsbedingungen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => zahlungsbedingungenListe(trx, k, a.unternehmenId)),
+        lieferantenrechnungen: (_: unknown, a: { unternehmenId: string; status?: RechnungStatus }, { req }: Ctx) =>
+          ausfuehren(req, (trx, k) => rechnungenListe(trx, k, a.unternehmenId, a.status ? { status: a.status, mitVerworfenen: a.status === "verworfen" } : {})),
+        lieferantenrechnung: (_: unknown, a: { unternehmenId: string; id: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => rechnungLesen(trx, k, a.unternehmenId, a.id)),
         geschaeftspartner: (_: unknown, a: { unternehmenId: string; suche?: string; rolle?: "kunde" | "lieferant" }, { req }: Ctx) =>
           ausfuehren(req, async (trx, k) =>
             (await partnerListe(trx, k, a.unternehmenId, { ...(a.suche ? { suche: a.suche } : {}), ...(a.rolle ? { rolle: a.rolle } : {}) })).map((p) => ({ ...p, unternehmenId: a.unternehmenId })),
