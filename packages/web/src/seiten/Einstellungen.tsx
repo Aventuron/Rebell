@@ -47,6 +47,7 @@ export function Einstellungen() {
         kostenstellenAktiv: f.get("kostenstellen") === "on",
         debitorenAktiv: f.get("debitoren") === "on",
         kreditorenAktiv: f.get("kreditoren") === "on",
+        kiAuslesenAktiv: f.get("kiAuslesen") === "on",
       });
       await qc.invalidateQueries({ queryKey: ["unternehmen"] });
       setMeldung("Gespeichert.");
@@ -133,6 +134,13 @@ export function Einstellungen() {
         <label className="haken">
           <input type="checkbox" name="kreditoren" defaultChecked={x.kreditoren_aktiv === true} /> Kreditoren aktivieren
         </label>
+        <label className="haken">
+          <input type="checkbox" name="kiAuslesen" defaultChecked={x.ki_auslesen_aktiv === true} aria-describedby="ki-auslesen-hinweis" /> Rechnungen durch KI auslesen
+        </label>
+        <p className="hinweis" id="ki-auslesen-hinweis">
+          Eingeschaltet: Hochgeladene Lieferantenrechnungen (PDF) werden zum Auslesen an die API von Anthropic in den USA übermittelt; Anthropic verwendet die Inhalte nicht zum Trainieren von Modellen.
+          Ausgeschaltet: keine Übermittlung; Rebell liest nur den QR-Code, den Rest erfasst du von Hand.
+        </p>
         <button>Speichern</button>
         <p className="ok" role="status">
           {meldung}

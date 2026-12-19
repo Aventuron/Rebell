@@ -55,13 +55,15 @@ export interface TestRechnung {
   zeilen: readonly string[];
   /** Inhalt des QR-Codes (auf der letzten Seite unten) */
   qr?: string;
+  /** Kennung im Feld «Subject» des PDF: daran erkennt der Ersatz für das Modell (drehbuchClient), was er antworten soll */
+  szenario?: string;
   /** zusätzliche Seiten mit je einer Zeile Text */
   weitereSeiten?: readonly string[];
 }
 
 export async function testRechnungPdf(r: TestRechnung): Promise<Buffer> {
   const qr = r.qr ? await qrPfad(r.qr) : null;
-  const doc = new PDFDocument({ size: "A4", margin: 50, info: { Title: "Testrechnung", CreationDate: new Date("2026-01-01T00:00:00Z") } });
+  const doc = new PDFDocument({ size: "A4", margin: 50, info: { Title: "Testrechnung", ...(r.szenario ? { Subject: `szenario:${r.szenario}` } : {}), CreationDate: new Date("2026-01-01T00:00:00Z") } });
   const teile: Buffer[] = [];
   doc.on("data", (t: Buffer) => teile.push(t));
   const fertig = new Promise<void>((ok) => doc.on("end", ok));
@@ -76,4 +78,32 @@ export async function testRechnungPdf(r: TestRechnung): Promise<Buffer> {
   doc.end();
   await fertig;
   return Buffer.concat(teile);
+}
+
+export type TestErgebnis = { schluessel?: string; position?: number; nr?: number; vorhanden?: boolean; wert?: string; wortlaut?: string; seite?: number; confidence?: string };
+/** Antworten je Atomic-Agent, nach dessen Bezeichnung («Rechnungsnummer», «IBAN» …); "fehler": der Aufruf scheitert */
+export type TestDrehbuch = Record<string, TestErgebnis[] | "fehler">;
+
+/**
+ * Ersatz für den Anthropic-Client in Oberflächentests: antwortet je Atomic-Agent nach dem Drehbuch des Szenarios,
+ * das im PDF vermerkt ist (testRechnungPdf, Feld szenario). Kein Aufruf verlässt den Rechner.
+ */
+export function drehbuchClient(drehbuecher: Record<string, TestDrehbuch>, verzoegerungMs = 0) {
+  return {
+    messages: {
+      create: async (params: { model: string; messages: { content: [{ source: { data: string } }, { text: string }] }[] }) => {
+        const [dokument, aufgabe] = params.messages[0]!.content;
+        const szenario = /\(szenario:([a-z0-9-]+)\)/.exec(Buffer.from(dokument.source.data, "base64").toString("latin1"))?.[1] ?? "";
+        const feld = /^Dein Feld: (.+)$/m.exec(aufgabe.text)?.[1] ?? "";
+        const d = drehbuecher[szenario]?.[feld] ?? [];
+        if (verzoegerungMs) await new Promise((r) => setTimeout(r, verzoegerungMs));
+        if (d === "fehler") throw Object.assign(new Error("overloaded"), { status: 529 });
+        const ergebnisse = d.map((e) => ({ schluessel: "", position: 0, nr: 0, vorhanden: true, wert: "", wortlaut: e.wert ?? "", seite: 1, confidence: "hoch", begruendung: "Test", ...e }));
+        return {
+          id: "msg_test", type: "message", role: "assistant", model: params.model, content: [{ type: "text", text: JSON.stringify({ ergebnisse }) }], stop_reason: "end_turn",
+          usage: { input_tokens: 40, output_tokens: 30, cache_read_input_tokens: 3000, cache_creation_input_tokens: 0 },
+        };
+      },
+    },
+  };
 }

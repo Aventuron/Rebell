@@ -182,6 +182,9 @@ importers:
       '@tanstack/react-router':
         specifier: 1.171.0
         version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -210,6 +213,9 @@ importers:
       '@rebell/db':
         specifier: workspace:*
         version: link:../db
+      '@rebell/gateway':
+        specifier: workspace:*
+        version: link:../gateway
       '@types/qrcode':
         specifier: 1.5.6
         version: 1.5.6

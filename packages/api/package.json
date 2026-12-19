@@ -9,6 +9,9 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./test": {
+      "default": "./dist/test-rechnung.js"
     }
   },
   "scripts": {

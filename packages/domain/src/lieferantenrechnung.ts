@@ -435,7 +435,8 @@ export function lieferantVergleichen(
 /** N3: Passt der gelesene Rechnungsempfänger zum eigenen Unternehmen? (Name kommt im Empfänger vor; «c/o» zählt nicht) */
 export function empfaengerPasst(empfaenger: string, unternehmenName: string): boolean {
   const e = schreibweise(empfaenger);
-  const u = schreibweise(unternehmenName);
+  // die Rechtsform am Schluss des Namens lassen Lieferanten oft weg
+  const u = schreibweise(unternehmenName).replace(/ (ag|gmbh|sa|s[aà]rl|sagl|kig|kmg|genossenschaft|verein|stiftung)$/, "");
   if (!u || !e.includes(u)) return false;
   const co = e.search(/\bc\/o\b|\bp\.?\s?a\.?\b|\bz\.?\s?hd?\b/);
   return co === -1 || e.indexOf(u) < co;

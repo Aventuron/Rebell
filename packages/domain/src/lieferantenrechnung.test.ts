@@ -360,6 +360,9 @@ describe("Sprint 16, N3: Rechnungsempfänger", () => {
   it("das eigene Unternehmen, auch mit Zusatz und anderer Schreibweise", () => {
     expect(empfaengerPasst("ProcessOne AG", "ProcessOne AG")).toBe(true);
     expect(empfaengerPasst("PROCESSONE AG, Buchhaltung, Neue Winterthurerstr. 30a", "ProcessOne AG")).toBe(true);
+    // Lieferanten lassen die Rechtsform oft weg
+    expect(empfaengerPasst("ProcessOne, 8050 Zürich", "ProcessOne AG")).toBe(true);
+    expect(empfaengerPasst("Muster Gartenbau", "Muster Gartenbau GmbH")).toBe(true);
   });
   it("ein anderes Unternehmen oder eine Person «c/o»: passt nicht", () => {
     expect(empfaengerPasst("Alpaca Finance GmbH", "ProcessOne AG")).toBe(false);

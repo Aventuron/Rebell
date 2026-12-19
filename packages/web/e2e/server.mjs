@@ -13,6 +13,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { Rebell, Versiegler, geschaeftsjahrEroeffnen, kontenplanEinrichten, kontoAendern, kostenstelleAnlegen, schluesselHash, unternehmenAendern } from "@rebell/db";
 import { testDatenbank } from "@rebell/db/test";
 import { bauen, authErstellen, authPool, sitzungAus, mcpAnbinden, seitenAnbinden, DateiSpeicher, TestPost } from "@rebell/api";
+import { drehbuchClient, swissQrText, testRechnungPdf } from "@rebell/api/test";
+import { Gateway } from "@rebell/gateway";
 
 const PORT = Number(process.env.E2E_PORT ?? 4310);
 const BASIS = `http://localhost:${PORT}`;
@@ -50,13 +52,71 @@ const pool = authPool(u.toString());
 // F11: E-Mails werden gesammelt statt versendet; die Tests lesen sie unter /_test/post
 const post = new TestPost();
 const auth = authErstellen({ pool, basisUrl: BASIS, geheimnis: "e2e-geheimnis-".repeat(4), ratenbegrenzung: false, post });
-const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), speicher: belegSpeicher, post, registrierungGrenze: 1000 });
+
+// Sprint 16: erfundene Lieferantenrechnungen. Das Modell ist durch ein Drehbuch ersetzt (kein Aufruf verlässt den Rechner);
+// Gateway, Protokoll, QR-Code und PDF sind echt. Die Tests holen die PDF unter /_test/rechnung/<szenario>.
+const w = (wert, mehr = {}) => [{ wert, ...mehr }];
+const papeterie = (nummer, mehr = {}) => ({
+  "Positionen abgrenzen": [
+    { position: 1, wert: "P-100 Kopierpapier A4 10 Pak 9.00 8.1% 90.00", wortlaut: "P-100 Kopierpapier A4 10 Pak 9.00 8.1% 90.00" },
+    { position: 2, wert: "T-220 Toner schwarz 1 Stk 110.00 8.1% 110.00", wortlaut: "T-220 Toner schwarz 1 Stk 110.00 8.1% 110.00" },
+  ],
+  "Lieferant Name": w("Papeterie Zumstein AG"), "Lieferant Strasse": w("Marktgasse"), "Lieferant Strassen-Nr.": w("14"), "Lieferant PLZ": w("3011"), "Lieferant Ort": w("Bern"),
+  Rechnungsnummer: w(nummer), Rechnungsreferenz: w("Bestellung 4711"), UID: w("CHE-106.017.086", { wortlaut: "CHE-106.017.086 MWST" }), "MWST-ID": w("CHE-106.017.086 MWST"),
+  Rechnungsdatum: w("2026-12-01", { wortlaut: "01.12.2026" }), Währung: w("CHF"), Nettobetrag: w("200.00"), Bruttobetrag: w("216.20"),
+  "MWST-Sätze": [{ schluessel: "satz", wert: "8.1", wortlaut: "MWST 8.1 %" }, { schluessel: "grundlage", wert: "200.00" }, { schluessel: "betrag", wert: "16.20" }],
+  Zahlungsbedingung: [{ schluessel: "wortlaut", wert: "30 Tage netto" }, { schluessel: "tage_netto", wert: "30", wortlaut: "30 Tage netto" }],
+  IBAN: w("CH3500790016931234567", { wortlaut: "CH35 0079 0016 9312 3456 7" }), Rechnungsinhalt: w("Büromaterial: Kopierpapier und Toner", { wortlaut: "Kopierpapier A4" }), Belegart: w("rechnung", { wortlaut: "Rechnung" }),
+  Rechnungsempfänger: w("Neukundin Treuhand", { confidence: "mittel" }),
+  Artikelnummer: [{ position: 1, wert: "P-100" }, { position: 2, wert: "T-220" }], Bezeichnung: [{ position: 1, wert: "Kopierpapier A4" }, { position: 2, wert: "Toner schwarz" }],
+  Anzahl: [{ position: 1, wert: "10" }, { position: 2, wert: "1" }], Mengeneinheit: [{ position: 1, wert: "Pak" }, { position: 2, wert: "Stk" }],
+  "Preis exkl. MWST": [{ position: 1, wert: "9.00" }, { position: 2, wert: "110.00" }], "MWST-Satz der Position": [{ position: 1, wert: "8.1", wortlaut: "8.1%" }, { position: 2, wert: "8.1", wortlaut: "8.1%" }],
+  "Nettobetrag der Position": [{ position: 1, wert: "90.00" }, { position: 2, wert: "110.00" }],
+  Positionsinhalt: [{ position: 1, wert: "Büromaterial, Papier", wortlaut: "Kopierpapier A4" }, { position: 2, wert: "Verbrauchsmaterial Drucker", wortlaut: "Toner schwarz" }],
+  ...mehr,
+});
+const papeterieZeilen = (nummer, strasse = "Marktgasse 14") => [
+  "Papeterie Zumstein AG", strasse, "3011 Bern", "CHE-106.017.086 MWST", "", "Neukundin Treuhand, 8000 Zürich", "",
+  `Rechnung Nr. ${nummer}`, "Datum: 01.12.2026   Ihre Referenz: Bestellung 4711   Zahlbar: 30 Tage netto", "",
+  "P-100 Kopierpapier A4 10 Pak 9.00 8.1% 90.00", "T-220 Toner schwarz 1 Stk 110.00 8.1% 110.00", "",
+  "Total netto 200.00", "MWST 8.1 % 16.20", "Total CHF 216.20", "", "Zahlbar an CH35 0079 0016 9312 3456 7",
+];
+const papeterieQr = swissQrText({ iban: "CH3500790016931234567", name: "Papeterie Zumstein AG", strasse: "Marktgasse", hausnummer: "14", plz: "3011", ort: "Bern", betrag: "216.20", referenzart: "NON" });
+const RECHNUNGEN = {
+  // bekannter Lieferant, alles stimmt
+  bekannt: { pdf: { zeilen: papeterieZeilen("R-2026-501"), qr: papeterieQr }, drehbuch: papeterie("R-2026-501") },
+  // bekannter Lieferant an neuer Adresse
+  umzug: { pdf: { zeilen: papeterieZeilen("R-2026-502", "Neuengasse 7"), qr: papeterieQr }, drehbuch: papeterie("R-2026-502", { "Lieferant Strasse": w("Neuengasse"), "Lieferant Strassen-Nr.": w("7") }) },
+  // Lieferant nicht in den Stammdaten, ohne QR-Code
+  unbekannt: {
+    pdf: { zeilen: ["Gartenbau Hugentobler GmbH", "Seeweg 3", "6300 Zug", "CHE-314.829.070 MWST", "", "Rechnung Nr. 2026-0042", "Datum: 03.12.2026", "Heckenschnitt 450.00", "MWST 8.1 % 36.45", "Total CHF 486.45", "IBAN CH57 0078 1612 3456 7890 1"] },
+    drehbuch: {
+      "Positionen abgrenzen": [{ position: 1, wert: "Heckenschnitt 450.00" }],
+      "Lieferant Name": w("Gartenbau Hugentobler GmbH"), "Lieferant Strasse": w("Seeweg"), "Lieferant Strassen-Nr.": w("3"), "Lieferant PLZ": w("6300"), "Lieferant Ort": w("Zug"),
+      Rechnungsnummer: w("2026-0042"), UID: w("CHE-314.829.070", { wortlaut: "CHE-314.829.070 MWST" }), "MWST-ID": w("CHE-314.829.070 MWST"), Rechnungsdatum: w("2026-12-03", { wortlaut: "03.12.2026" }), Währung: w("CHF"),
+      Nettobetrag: w("450.00"), Bruttobetrag: w("486.45"), "MWST-Sätze": [{ schluessel: "satz", wert: "8.1", wortlaut: "MWST 8.1 %" }, { schluessel: "betrag", wert: "36.45" }],
+      IBAN: w("CH5700781612345678901", { wortlaut: "CH57 0078 1612 3456 7890 1" }), Rechnungsinhalt: w("Gartenunterhalt: Heckenschnitt", { wortlaut: "Heckenschnitt" }), Belegart: w("rechnung", { wortlaut: "Rechnung" }),
+      Bezeichnung: [{ position: 1, wert: "Heckenschnitt" }], "Nettobetrag der Position": [{ position: 1, wert: "450.00" }], Positionsinhalt: [{ position: 1, wert: "Gartenunterhalt", wortlaut: "Heckenschnitt" }],
+    },
+  },
+  // keine Rechnung
+  offerte: { pdf: { zeilen: ["Offerte 77", "Gerne offerieren wir Ihnen …"] }, drehbuch: { Belegart: w("kein_beleg", { wortlaut: "Offerte 77" }) } },
+  // nur QR-Code (für den Fall «Schalter aus»)
+  "nur-qr": { pdf: { zeilen: papeterieZeilen("R-2026-500"), qr: papeterieQr }, drehbuch: {} },
+};
+const modell = new Gateway({ pool: t.api, monatslimitUsd: "50", client: drehbuchClient(Object.fromEntries(Object.entries(RECHNUNGEN).map(([k, v]) => [k, v.drehbuch])), 15) });
+const app = await bauen({ rebell, auth, sitzung: sitzungAus(auth, pool), speicher: belegSpeicher, post, registrierungGrenze: 1000, modell });
+app.get("/_test/rechnung/:szenario", { schema: { hide: true } }, async (req, reply) => {
+  const r = RECHNUNGEN[req.params.szenario];
+  if (!r) return reply.status(404).send();
+  return reply.type("application/pdf").send(await testRechnungPdf({ ...r.pdf, szenario: req.params.szenario }));
+});
 app.get("/_test/post", { schema: { hide: true } }, async () => post.gesendet);
 await mcpAnbinden(app, { basisUrl: BASIS, auth, pool });
 seitenAnbinden(app);
 
 // Oberfläche: Dateien aus dist/, sonst index.html (Routen der Oberfläche)
-const TYPEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".map": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff" };
+const TYPEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".map": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff" };
 app.setNotFoundHandler(async (req, reply) => {
   if (req.method !== "GET" || req.url.startsWith("/v1/")) return reply.status(404).send({ code: "nicht_gefunden" });
   const pfad = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");

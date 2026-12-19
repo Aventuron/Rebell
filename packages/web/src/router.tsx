@@ -17,6 +17,8 @@ import { Admin } from "./seiten/Admin.js";
 import { BuchungErweitert } from "./seiten/BuchungErweitert.js";
 import { Kontoauszug, kontoauszugSuche } from "./seiten/Kontoauszug.js";
 import { BuchungErfassen, GlobalPlatzhalter, Home, Platzhalter } from "./seiten/Menu.js";
+import { Rechnungen } from "./seiten/Rechnungen.js";
+import { RechnungPruefen } from "./seiten/Rechnung.js";
 import { EmailWechselBestaetigen, Profil } from "./seiten/Profil.js";
 import { PasswortNeu, PasswortVergessen } from "./seiten/Passwort.js";
 
@@ -38,6 +40,9 @@ const uebernahme = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/uebe
 const home = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/home", component: Home });
 const buchungErfassen = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/buchung-erfassen", component: BuchungErfassen });
 const buchungErweitert = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/buchung-erfassen-erweitert", component: BuchungErweitert });
+// Sprint 16: Kreditoren › Buchung erfassen (Eingangsliste der Lieferantenrechnungen und Prüfmaske)
+const rechnungen = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/kreditoren/rechnungen", component: Rechnungen });
+const rechnung = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/kreditoren/rechnungen/$r", component: RechnungPruefen });
 const platzhalter = createRoute({ getParentRoute: () => wurzel, path: "/u/$u/bald/$seite", component: Platzhalter });
 const global = createRoute({ getParentRoute: () => wurzel, path: "/global/$seite", component: GlobalPlatzhalter });
 const sicherheit = createRoute({ getParentRoute: () => wurzel, path: "/sicherheit", component: Sicherheit });
@@ -60,7 +65,7 @@ const sucheSchreiben = (suche: Record<string, unknown>): string => {
   return text ? `?${text}` : "";
 };
 
-export const router = createRouter({ parseSearch: sucheLesen, stringifySearch: sucheSchreiben, routeTree: wurzel.addChildren([start, home, buchungErfassen, buchungErweitert, platzhalter, global, journal, buchung, kontoauszug, berichte, archiv, uebernahme, einstellungen, kontenplan, mehrwertsteuer, geschaeftspartner, kostenstellen, sicherheit, profil, emailWechsel, registrieren, emailBestaetigen, passwortVergessen, passwortNeu, admin]) });
+export const router = createRouter({ parseSearch: sucheLesen, stringifySearch: sucheSchreiben, routeTree: wurzel.addChildren([start, home, buchungErfassen, buchungErweitert, rechnungen, rechnung, platzhalter, global, journal, buchung, kontoauszug, berichte, archiv, uebernahme, einstellungen, kontenplan, mehrwertsteuer, geschaeftspartner, kostenstellen, sicherheit, profil, emailWechsel, registrieren, emailBestaetigen, passwortVergessen, passwortNeu, admin]) });
 
 declare module "@tanstack/react-router" {
   interface Register {
