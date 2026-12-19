@@ -55,7 +55,7 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 | Buchung stornieren | Gegenbuchung zu einer gebuchten Buchung (nur auf deinen ausdrücklichen Wunsch) |
 | Kostenstellen auflisten, anlegen, ändern, sperren, aktivieren, löschen, mehrere auf einmal | Kostenstellen des Unternehmens mit Gültigkeit (Pflege nur als Inhaber) |
 | Zahlungsbedingungen auflisten, Zahlungsbedingung anlegen | Zahlungsfrist, Skonto (bis zwei Stufen) und Raten |
-| Geschäftspartner suchen, Geschäftspartner anlegen | Kunden und Lieferanten mit Adresse und UID (eine IBAN erfasst nur ein Mensch in Rebell) |
+| Geschäftspartner suchen, anlegen, ändern, mehrere auf einmal ändern | Kunden und Lieferanten mit Partnernummer, Adresse, Kontaktangaben, Kontaktpersonen und UID (sperren, aktivieren und eine IBAN erfassen kann nur ein Mensch in Rebell) |
 | Belege auflisten, Beleg archivieren, Beleg verknüpfen | Belege (PDF, Foto) unveränderbar archivieren und mit Buchungen verknüpfen |
 | Archiv prüfen | Prüft, ob am Archiv etwas verändert wurde |
 | Bericht abrufen | Bilanz, Erfolgsrechnung oder Saldenliste, z. B. «Wie sieht die Bilanz per 31.12. aus?» |
@@ -129,6 +129,24 @@ Im Menu links unter «Stammdaten › Kostenstellen» pflegt der Inhaber die Kost
 - **Beim Erfassen:** Das Feld «Kostenstelle» schlägt nur aktive Kostenstellen vor, die am Buchungsdatum gültig sind.
 
 Dasselbe geht mit Claude: «Zeige die Kostenstellen», «Lege die Kostenstelle 300 Projekt Umbau an, gültig bis 30.6.2027», «Sperre die Kostenstellen 100 bis 199».
+
+## 4c. Geschäftspartner
+
+Im Menu links unter «Stammdaten › Geschäftspartner» pflegst du die Kunden und Lieferanten des Unternehmens in einer Liste. Pflegen dürfen Inhaber und Buchhalter; wer nur lesen darf, sieht die Liste und die Angaben ohne Schaltflächen.
+
+- **Tabelle:** Je Partner siehst du Nummer, Name, Ort, Rolle (Kunde, Lieferant), UID, das Kennzeichen «bebucht» und den Status. Du suchst nach Nummer, Name, Ort, UID oder E-Mail und filterst nach Rolle und Status.
+- **Partnernummer:** Rebell vergibt sie beim Anlegen, fortlaufend ab 1001. Sie lässt sich nicht wählen und nicht ändern.
+- **Anlegen:** «Geschäftspartner anlegen» öffnet ein Fenster. Du wählst Firma oder Privatperson (mit Anrede und Vorname), gibst Adresse (Strasse und Hausnummer getrennt), E-Mail, Telefon, Website, UID und MWST-Nummer ein und hakst an, ob der Partner Kunde, Lieferant oder beides ist. Je Rolle wählst du Sammelkonto und Zahlungsbedingung. Pflicht ist nur der Name. Nach dem Anlegen bleibt der Partner offen, damit du Kontaktpersonen und eine Bankverbindung ergänzen kannst.
+- **Bearbeiten:** Ein Klick auf die Zeile öffnet den Partner. Einen Knopf «Ändern» gibt es nicht.
+- **Kontaktpersonen:** Beliebig viele je Partner mit Funktion, E-Mail und Telefon. Ein Klick auf den Namen öffnet die Kontaktperson; «Entfernen» löscht sie.
+- **Bankverbindungen:** «Bankverbindung erfassen» nimmt eine IBAN und das Datum, ab dem sie gilt. Eine erfasste Bankverbindung lässt sich nicht mehr ändern; eine neue IBAN löst die bisherige ab ihrem Datum ab. Rebell zeigt, wer sie erfasst hat. Claude und API-Schlüssel können keine IBAN erfassen.
+- **Schon vorhanden?** Hat ein anderer Partner denselben Namen und Ort, zeigt Rebell die Treffer und speichert erst nach «Trotzdem anlegen». Dieselbe UID kann im Unternehmen nur ein Partner tragen.
+- **Sperren statt löschen:** Einen Partner kannst du nicht löschen, nur sperren. Ein gesperrter Partner lässt sich nicht ändern und nicht neu bebuchen, aber jederzeit wieder aktivieren.
+- **Mehrere auf einmal:** Hake Partner an oder wähle mit «Partner von» und «bis» einen Bereich. «Sperren» und «Aktivieren» wirken auf alle angehakten; was nicht geht, überspringt Rebell und nennt den Grund.
+
+Dasselbe geht mit Claude: «Suche den Geschäftspartner Keller», «Lege die Garage Keller GmbH in Winterthur als Kunde und Lieferant an», «Setze bei den Partnern 1001 bis 1020 die Zahlungsbedingung 30N». Sperren und aktivieren kannst du nur selbst in Rebell.
+
+Jeder Partner gehört zu genau einem Unternehmen. Führst du mehrere Unternehmen, legst du einen Partner in jedem Unternehmen an, das ihn braucht.
 
 **Menu:** Rebell zeigt im Menu nur, was dein Unternehmen führt. «Debitoren» und «Kreditoren» erscheinen, wenn sie aktiviert sind; «Mehrwertsteuer» und «Stammdaten › Mehrwertsteuer», wenn das Unternehmen MWST-pflichtig ist; «Stammdaten › Kostenstellen», wenn die Kostenstellen aktiviert sind. Alles stellst du unter «Einstellungen › Unternehmen» ein.
 

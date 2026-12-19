@@ -78,11 +78,11 @@ Nr. 1 bis 11 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt (d
 | Entscheid 9 MWST-Code erlaubt, beide Masken | `zzz-buchungsmethodik.spec.ts` |
 | Entscheid 10 Jede Buchung in der erweiterten Maske; Gebuchtes nur lesbar | `zzz-buchungsmethodik.spec.ts`, `f6.spec.ts`, `steuer.spec.ts` |
 
-Lokal grün am 19.12.2026: Typprüfung aller Pakete, Oberfläche 34 Tests und 102 Abläufe im Browser (davon 16 neu), die Abläufe je einmal mit hellem und mit dunklem Gerät. Fachlogik, Datenbank, API und Gateway sind unverändert; ihre Tests laufen in GitHub Actions. Nicht automatisch geprüft: eine stornierte Buchung in der Lesemaske und die Tablet-Breite der erweiterten Maske. Bildschirmfotos der Umsetzung: Projektdateien `phase3/sprint-14/umsetzung/`; die Entwürfe zum Vorschlag liegen in `phase3/sprint-14/`.
+Lokal grün am 19.12.2026, zusammen mit Sprint 13 (Geschäftspartner, im Zweig aufgenommen): Typprüfung aller Pakete, Fachlogik 54 Tests, Datenbank 187, API 127, Gateway 4, Oberfläche 37 (zusammen 409) und 112 Abläufe im Browser (davon 16 aus diesem Sprint); die Abläufe dieses Sprints je einmal mit hellem und mit dunklem Gerät. Nicht automatisch geprüft: eine stornierte Buchung in der Lesemaske und die Tablet-Breite der erweiterten Maske. Bildschirmfotos der Umsetzung: Projektdateien `phase3/sprint-14/umsetzung/`; die Entwürfe zum Vorschlag liegen in `phase3/sprint-14/`.
 
 ## Für das Ausrollen
 
-1. Keine Migration, keine neuen Werte in der SOPS-Datei, kein neuer Dienst. Neu erstellt wird nur die Oberfläche (`web`); die API ist unverändert.
+1. Dieser Sprint bringt keine Migration, keine neuen Werte in der SOPS-Datei und keinen neuen Dienst; er ändert nur die Oberfläche (`web`). Der Zweig enthält auf Retos Entscheid (19.12.2026) auch Sprint 13 mit Migration `0023_geschaeftspartner_stammdaten.sql`, damit beide zusammen auf der Testumgebung stehen.
 2. Ausrollen auf Test mit `infra/scripts/deploy.sh test`.
 
 ## Checkliste vor Abschluss

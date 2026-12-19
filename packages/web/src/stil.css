@@ -316,10 +316,12 @@ table.kontenplan tbody tr { cursor: pointer; }
 table.kontenplan tr.gewaehlt td { background: var(--aktiv); }
 /* in der gewählten Zeile liegt die Marke auf der Auswahlfarbe: Rand statt eigener Fläche, damit der Kontrast bleibt */
 table.kontenplan tr.gewaehlt .marke:not(.grau) { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+/* Sprint 13: auch die graue Marke («bebucht») nimmt in der gewählten Zeile die Schriftfarbe der Zeile (Kontrast in Retro) */
+table.kontenplan tr.gewaehlt .marke.grau { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
 table.kontenplan th.wahl, table.kontenplan td.wahl { width: 2.6rem; padding-right: 0; cursor: default; }
 table.kontenplan td.wahl label { display: flex; align-items: center; min-height: 1.6rem; cursor: pointer; }
-table.kontenplan button.zeilenknopf { all: unset; cursor: pointer; }
-table.kontenplan button.zeilenknopf:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
+table.kontenplan button.zeilenknopf, table.kontaktpersonen button.zeilenknopf { all: unset; cursor: pointer; }
+table.kontenplan button.zeilenknopf:focus-visible, table.kontaktpersonen button.zeilenknopf:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
 .aktionen .auswahlstand { align-self: center; margin: 0 0 0 0.5rem; }
 .kopfzeile.filter input.kurz { width: 6.5rem; }
 .kopfzeile.filter button { align-self: end; }
@@ -338,6 +340,15 @@ label.haken.unten { align-self: end; min-height: 2.4rem; }
 .dialog.hoch .formular { max-width: none; }
 .dialog.hoch .formular input:not([type="checkbox"]), .dialog.hoch .formular select { width: 100%; min-width: 0; }
 .dialog.hoch .paar > label { min-width: 0; }
+/* Sprint 13: grosses Fenster mit Abschnitten (Geschäftspartner); Fenster über einem Fenster (Rückfrage, Kontaktperson, Bankverbindung) */
+.dialog h3 { font-size: 1.02rem; margin: 0.9rem 0 0; }
+.dialog .spalte { display: grid; gap: 0.85rem; align-content: start; min-width: 0; }
+.dialog .formular textarea { width: 100%; min-width: 0; resize: vertical; }
+.dialog .formular > .aktionen { margin-top: 0; }
+.dialog .formular > .hinweis { margin: 0; }
+.overlay.oben { z-index: 42; }
+.dialog.oben { z-index: 43; }
+table.partner td.rollen .marke { margin: 0 0.35rem 0 0; }
 
 /* Seiten ohne Anmeldung: Anmelden, Registrieren, Passwort */
 main.anmelden { width: min(26rem, calc(100% - 2rem)); margin: 10vh auto; background: var(--flaeche); padding: 2rem; border: var(--rahmen); border-radius: var(--rund-gross); box-shadow: var(--schatten); }
@@ -371,7 +382,7 @@ main.registrieren { width: min(34rem, calc(100% - 2rem)); margin-top: 4vh; }
 table.raster tr.steuerzeile td { color: var(--gedaempft); }
 table.raster tr.steuerzeile .marke { margin-left: 0; }
 /* Kurze Codes (V0, I0): Knopf und Auswahlkästchen brauchen je 24px freie Fläche (WCAG 2.5.8) */
-table.mwstcodes button.zeilenknopf, table.kostenstellen button.zeilenknopf { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; }
+table.mwstcodes button.zeilenknopf, table.kostenstellen button.zeilenknopf, table.partner button.zeilenknopf, table.kontaktpersonen button.zeilenknopf { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; }
 table.mwstcodes td.wahl + td, table.kostenstellen td.wahl + td { padding-left: 0.9rem; }
 
 /* Sprint 14: Belege beim Erfassen, erweiterte Erfassung */

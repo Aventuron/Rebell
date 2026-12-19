@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import mercurius from "mercurius";
 import { FachFehler } from "@rebell/domain";
-import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, mwstCodesListe, kontoSaldo, kostenstellenListe, partnerListe, zahlungsbedingungenListe, protokollBuchung, profilLesen, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
+import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, mwstCodesListe, kontoSaldo, kostenstellenListe, kontaktpersonen, partnerListe, zahlungsbedingungenListe, protokollBuchung, profilLesen, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
 
 /**
  * GraphQL, nur lesend (F5): dieselben Rechte wie REST und MCP, weil jede Abfrage im Kontext
@@ -33,11 +33,17 @@ const schema = /* GraphQL */ `
   type Profil { vorname: String! name: String! email: String! "neue Adresse, die auf die Bestätigung wartet" emailNeu: String "Ansicht der Oberfläche: system, hell oder retro" ansicht: String! "Dichte der Seiten: uebersichtlich oder kompakt" dichte: String! }
   type Konto { id: ID! nummer: String! bezeichnung: String! art: String! gruppe: String gesperrt: Boolean! sammelkonto: String sammelkontoStandard: Boolean! kostenstelle: String! mwst: String! mwstCodeId: ID bebucht: Boolean! systemkonto: Boolean! }
   type Kostenstelle { id: ID! nummer: String! bezeichnung: String! aktiv: Boolean! gueltigVon: String gueltigBis: String bebucht: Boolean! }
+  type Kontaktperson { id: ID! anrede: String vorname: String name: String! funktion: String email: String telefon: String }
   type Geschaeftspartner {
-    id: ID! zentral: Boolean! name: String! zusatz: String strasse: String plz: String ort: String land: String!
-    uid: String mwstNummer: String sprache: String! kunde: Boolean! lieferant: Boolean! aktiv: Boolean! "aktuell gültige IBAN" iban: String
+    id: ID! "Partnernummer: von Rebell vergeben, fortlaufend je Unternehmen" nummer: Int! art: String! anrede: String vorname: String name: String!
+    "Firma: Name; Privatperson: Name Vorname" anzeigename: String!
+    zusatz: String strasse: String hausnummer: String plz: String ort: String land: String!
+    email: String telefon: String website: String bemerkung: String
+    uid: String mwstNummer: String sprache: String! kunde: Boolean! lieferant: Boolean! "false: gesperrt" aktiv: Boolean! "aktuell gültige IBAN" iban: String
     zahlungsbedingungKundeId: ID zahlungsbedingungLieferantId: ID mahnsperre: Boolean!
     "Kontonummer des hinterlegten Sammelkontos Debitoren bzw. Kreditoren" sammelkontoKunde: String sammelkontoLieferant: String
+    "Eine Buchungszeile nennt den Partner" bebucht: Boolean!
+    kontaktpersonen: [Kontaktperson!]!
   }
   type Skonto { tage: Int! prozent: String! }
   type Rate { nr: Int! prozent: String! tage: Int! }
@@ -142,7 +148,9 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
         kostenstellen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => kostenstellenListe(trx, k, a.unternehmenId)),
         zahlungsbedingungen: (_: unknown, a: { unternehmenId: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => zahlungsbedingungenListe(trx, k, a.unternehmenId)),
         geschaeftspartner: (_: unknown, a: { unternehmenId: string; suche?: string; rolle?: "kunde" | "lieferant" }, { req }: Ctx) =>
-          ausfuehren(req, (trx, k) => partnerListe(trx, k, a.unternehmenId, { ...(a.suche ? { suche: a.suche } : {}), ...(a.rolle ? { rolle: a.rolle } : {}) })),
+          ausfuehren(req, async (trx, k) =>
+            (await partnerListe(trx, k, a.unternehmenId, { ...(a.suche ? { suche: a.suche } : {}), ...(a.rolle ? { rolle: a.rolle } : {}) })).map((p) => ({ ...p, unternehmenId: a.unternehmenId })),
+          ),
         saldo: (_: unknown, a: { unternehmenId: string; kontonummer: string; bis?: string }, { req }: Ctx) =>
           ausfuehren(req, async (trx, k) => {
             const s = await kontoSaldo(trx, k, a.unternehmenId, a.kontonummer, a.bis);
@@ -159,6 +167,9 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
       },
       Buchung: {
         protokoll: (b: { id: string }, _: unknown, { req }: Ctx) => ausfuehren(req, (trx, k) => protokollBuchung(trx, k, b.id)),
+      },
+      Geschaeftspartner: {
+        kontaktpersonen: (p: { id: string; unternehmenId: string }, _: unknown, { req }: Ctx) => ausfuehren(req, (trx, k) => kontaktpersonen(trx, k, p.unternehmenId, p.id)),
       },
     },
   });

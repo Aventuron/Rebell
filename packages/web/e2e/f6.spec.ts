@@ -280,7 +280,7 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
     Berichtswesen: ["Bilanz", "Erfolgsrechnung", "Saldenliste", "Jahresrechnung"],
     Dokumentenarchiv: ["Hauptbuchbelege", "Debitorenbelege", "Kreditorenbelege", "Bankbelege"],
     // Sprint 12: die Muster GmbH führt MWST, Debitoren, Kreditoren und Kostenstellen (server.mjs), darum ist alles sichtbar
-    Stammdaten: ["Kontenplan", "Mehrwertsteuer", "Kostenstellen"],
+    Stammdaten: ["Kontenplan", "Mehrwertsteuer", "Geschäftspartner", "Kostenstellen"],
     Einstellungen: ["Unternehmen", "Datenübernahme"],
   };
   await expect(links.locator("summary")).toHaveText(["Favoriten", ...Object.keys(erwartet)]);

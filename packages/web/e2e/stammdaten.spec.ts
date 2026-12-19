@@ -51,7 +51,7 @@ test("AK1/AK2: «Stammdaten» steht zwischen «Dokumentenarchiv» und «Einstell
   const titel = await nav().locator("summary").allTextContents();
   expect(titel.slice(-3)).toEqual(["Dokumentenarchiv", "Stammdaten", "Einstellungen"]);
   // Sprint 12: «Kostenstellen» erscheint, weil die Neukundin Treuhand die Kostenstellen aktiviert hat (sprint9.spec.ts)
-  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer", "Kostenstellen"]);
+  await expect((await aufklappen("Stammdaten")).getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer", "Geschäftspartner", "Kostenstellen"]);
   await expect((await aufklappen("Einstellungen")).getByRole("link")).toHaveText(["Unternehmen", "Datenübernahme"]);
 });
 
@@ -89,7 +89,7 @@ test("AK6: der Favorit «Kontenplan» behält seinen Schlüssel; beide Punkte ha
   await expect(seite.getByRole("heading", { level: 1, name: "Kontenplan" })).toBeVisible();
 });
 
-test("AK5: wer nicht Inhaber ist, sieht weder «Stammdaten» noch «Einstellungen»", async () => {
+test("AK5: wer nicht Inhaber ist, sieht «Einstellungen» nicht und von «Stammdaten» nur die Geschäftspartner (Sprint 13)", async () => {
   // Die Oberfläche richtet sich nach «inhaber» aus GET /v1/unternehmen; hier antwortet die API wie für eine Buchhalterin
   await seite.route("**/v1/unternehmen", async (route) => {
     const antwort = await route.fetch();
@@ -100,8 +100,9 @@ test("AK5: wer nicht Inhaber ist, sieht weder «Stammdaten» noch «Einstellunge
   await expect(seite.getByRole("heading", { level: 1, name: "Journal" })).toBeVisible();
   await expect(nav().locator("summary", { hasText: "Hauptbuch" })).toBeVisible();
   const titel = await nav().locator("summary").allTextContents();
-  expect(titel).not.toContain("Stammdaten");
   expect(titel).not.toContain("Einstellungen");
+  // Sprint 13: Geschäftspartner pflegen auch Buchhalter; Kontenplan, Mehrwertsteuer und Kostenstellen bleiben beim Inhaber
+  await expect(nav().locator('ul[aria-label="Stammdaten"] a')).toHaveText(["Geschäftspartner"]);
   await seite.unroute("**/v1/unternehmen");
 });
 

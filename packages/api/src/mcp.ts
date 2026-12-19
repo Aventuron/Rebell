@@ -48,8 +48,9 @@ function text(daten: unknown, hinweis?: string) {
   return { content: [{ type: "text" as const, text: (hinweis ? `${hinweis}\n\n` : "") + JSON.stringify(daten, null, 2) }] };
 }
 
-function fehler(daten: { code?: string; title?: string; detail?: string }) {
-  return { isError: true, content: [{ type: "text" as const, text: `${daten.code ?? "fehler"}: ${daten.title ?? ""}${daten.detail ? ` (${daten.detail})` : ""}` }] };
+function fehler(daten: { code?: string; title?: string; detail?: string; treffer?: unknown }) {
+  const treffer = daten.treffer ? ` Treffer: ${JSON.stringify(daten.treffer)}` : "";
+  return { isError: true, content: [{ type: "text" as const, text: `${daten.code ?? "fehler"}: ${daten.title ?? ""}${daten.detail ? ` (${daten.detail})` : ""}${treffer}` }] };
 }
 
 function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
@@ -682,22 +683,61 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     },
   );
 
+  // ---------------- Geschäftspartner (F7; Sprint 13) ----------------
+  const partnerKennung = z.union([z.string().uuid(), z.number().int().min(1)]).describe("Kennung (id) oder Partnernummer des Geschäftspartners");
+  const partnerFelder = {
+    art: z.enum(["firma", "privatperson"]).optional().describe("Standard firma"),
+    anrede: z.enum(["frau", "herr"]).nullable().optional().describe("nur bei Privatpersonen"),
+    vorname: z.string().max(100).nullable().optional().describe("nur bei Privatpersonen"),
+    zusatz: z.string().max(200).nullable().optional(),
+    strasse: z.string().max(200).nullable().optional().describe("ohne Hausnummer"),
+    hausnummer: z.string().max(20).nullable().optional(),
+    plz: z.string().max(20).nullable().optional(),
+    ort: z.string().max(100).nullable().optional(),
+    land: z.string().regex(/^[A-Za-z]{2}$/).optional().describe("Ländercode, Standard CH"),
+    email: z.string().max(254).nullable().optional(),
+    telefon: z.string().max(50).nullable().optional(),
+    website: z.string().max(200).nullable().optional(),
+    bemerkung: z.string().max(2000).nullable().optional(),
+    uid: z.string().nullable().optional().describe("UID CHE-123.456.789; je Unternehmen eindeutig"),
+    mwstNummer: z.string().max(50).nullable().optional(),
+    sprache: z.enum(["de", "fr", "it", "en"]).optional(),
+    kunde: z.boolean().optional(),
+    lieferant: z.boolean().optional(),
+    zahlungsbedingungKundeId: z.string().uuid().nullable().optional().describe("siehe zahlungsbedingungen_auflisten"),
+    zahlungsbedingungLieferantId: z.string().uuid().nullable().optional(),
+    mahnsperre: z.boolean().optional(),
+    sammelkontoKunde: kontoNummer.nullable().optional().describe("Kontonummer des Sammelkontos Debitoren, wenn nicht der Standard gelten soll (siehe konto_abfragen, Feld sammelkonto)"),
+    sammelkontoLieferant: kontoNummer.nullable().optional().describe("Kontonummer des Sammelkontos Kreditoren, wenn nicht der Standard gelten soll"),
+    dublettenBestaetigt: z.boolean().optional().describe("true nur, wenn der Benutzer nach dem Hinweis partner_dublette ausdrücklich bestätigt, dass es ein anderer Partner ist"),
+  };
+
   server.registerTool(
     "geschaeftspartner_suchen",
     {
       title: "Geschäftspartner suchen",
       description:
-        "Sucht Kunden und Lieferanten eines Unternehmens nach Name, Ort oder UID. Liefert ID, Adresse, UID, die aktuell gültige IBAN, " +
-        "die Zahlungsbedingungen als Kunde und Lieferant, die Mahnsperre und das hinterlegte Sammelkonto (sammelkontoKunde, sammelkontoLieferant; Kontonummer).",
+        "Sucht Kunden und Lieferanten eines Unternehmens nach Partnernummer, Name, Vorname, Ort, UID oder E-Mail. Liefert ID, Partnernummer, Art (Firma, Privatperson), Adresse, " +
+        "Kontaktangaben, UID, die aktuell gültige IBAN, die Zahlungsbedingungen als Kunde und Lieferant, die Mahnsperre, das hinterlegte Sammelkonto (sammelkontoKunde, " +
+        "sammelkontoLieferant; Kontonummer), ob der Partner gesperrt (aktiv: false) und ob er bebucht ist. Mit «partner» (Kennung oder Partnernummer) kommt genau ein Partner " +
+        "samt Kontaktpersonen und Bankverbindungen.",
       inputSchema: {
         unternehmenId: z.string().uuid(),
         suche: z.string().max(100).optional(),
         rolle: z.enum(["kunde", "lieferant"]).optional(),
+        nurAktive: z.boolean().optional().describe("true: gesperrte Partner weglassen"),
+        partner: partnerKennung.optional(),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ unternehmenId, ...f }) => {
-      const q = new URLSearchParams(Object.entries(f).filter(([, w]) => w !== undefined) as [string, string][]).toString();
+    async ({ unternehmenId, partner, ...f }) => {
+      if (partner !== undefined) {
+        const p = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/geschaeftspartner/${partner}`);
+        if (!p.ok) return fehler(p.daten);
+        const b = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/geschaeftspartner/${partner}/bankverbindungen`);
+        return text({ ...p.daten, bankverbindungen: b.ok ? b.daten : [] }, `Geschäftspartner ${p.daten.nummer}.`);
+      }
+      const q = new URLSearchParams(Object.entries(f).filter(([, w]) => w !== undefined).map(([n, w]) => [n, String(w)])).toString();
       const r = await aufruf("GET", `/v1/unternehmen/${unternehmenId}/geschaeftspartner${q ? `?${q}` : ""}`);
       return r.ok ? text(r.daten) : fehler(r.daten);
     },
@@ -708,21 +748,15 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     {
       title: "Geschäftspartner anlegen",
       description:
-        "Legt einen Kunden oder Lieferanten an (Name, Adresse, UID CHE-123.456.789). Vorher mit geschaeftspartner_suchen prüfen, ob es ihn schon gibt. " +
+        "Legt einen Kunden oder Lieferanten an (Firma oder Privatperson, Adresse mit getrennter Hausnummer, Kontaktangaben, UID CHE-123.456.789). Die Partnernummer vergibt Rebell. " +
+        "Ein angelegter Partner lässt sich nicht löschen, nur sperren: vorher mit geschaeftspartner_suchen prüfen, ob es ihn schon gibt. Gibt es einen Partner mit gleichem Namen und Ort, " +
+        "antwortet Rebell mit partner_dublette und den Treffern; nur wenn der Benutzer bestätigt, dass es ein anderer Partner ist, nochmals mit dublettenBestaetigt true aufrufen. " +
         "Eine IBAN kann nur ein Mensch in Rebell erfassen, nicht dieses Werkzeug. " +
         "Jeder Kunde hat ein Sammelkonto Debitoren, jeder Lieferant eines Kreditoren: ohne Angabe gilt das Standard-Sammelkonto des Unternehmens.",
       inputSchema: {
         unternehmenId: z.string().uuid(),
-        name: z.string().min(1).max(200),
-        kunde: z.boolean().optional(),
-        lieferant: z.boolean().optional(),
-        strasse: z.string().max(200).optional(),
-        plz: z.string().max(20).optional(),
-        ort: z.string().max(100).optional(),
-        land: z.string().regex(/^[A-Za-z]{2}$/).optional(),
-        uid: z.string().optional(),
-        sammelkontoKunde: kontoNummer.optional().describe("Kontonummer des Sammelkontos Debitoren, wenn nicht der Standard gelten soll (siehe konto_abfragen, Feld sammelkonto)"),
-        sammelkontoLieferant: kontoNummer.optional().describe("Kontonummer des Sammelkontos Kreditoren, wenn nicht der Standard gelten soll"),
+        name: z.string().min(1).max(200).describe("Firma: Firmenname; Privatperson: Nachname"),
+        ...partnerFelder,
         idempotenzSchluessel: z.string().min(8).max(200),
       },
       annotations: { destructiveHint: false, idempotentHint: true },
@@ -730,7 +764,96 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
       if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
       const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/geschaeftspartner`, rest, idempotenzSchluessel);
-      return r.ok ? text(r.daten, "Geschäftspartner angelegt.") : fehler(r.daten);
+      return r.ok ? text(r.daten, `Geschäftspartner ${r.daten.nummer} angelegt.`) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "geschaeftspartner_aendern",
+    {
+      title: "Geschäftspartner ändern, sperren oder aktivieren",
+      description:
+        "Ändert die angegebenen Felder eines Geschäftspartners (Name, Adresse, Kontaktangaben, UID, Rolle Kunde/Lieferant, Zahlungsbedingung, Sammelkonto, Mahnsperre); null leert ein Feld. " +
+        "aktiv false sperrt den Partner, aktiv true aktiviert ihn (nur mit Anmeldung als Person, nicht mit API-Schlüssel). Ein gesperrter Partner lässt sich nur aktivieren. " +
+        "Die Partnernummer ändert sich nie; löschen gibt es nicht. Ändert sich Name oder Ort auf einen bestehenden Partner, antwortet Rebell mit partner_dublette. " +
+        "Mit «kontaktperson» wird eine Kontaktperson hinzugefügt (ohne id), geändert (mit id) oder entfernt (mit id und entfernen true). Eine IBAN kann nur ein Mensch in Rebell erfassen.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        partner: partnerKennung,
+        name: z.string().min(1).max(200).optional(),
+        ...partnerFelder,
+        aktiv: z.boolean().optional().describe("false sperrt, true aktiviert; nur wenn der Benutzer es ausdrücklich verlangt"),
+        kontaktperson: z
+          .object({
+            id: z.string().uuid().optional().describe("Kennung einer bestehenden Kontaktperson (aus geschaeftspartner_suchen mit partner)"),
+            entfernen: z.boolean().optional(),
+            anrede: z.enum(["frau", "herr"]).nullable().optional(),
+            vorname: z.string().max(100).nullable().optional(),
+            name: z.string().min(1).max(100).optional(),
+            funktion: z.string().max(100).nullable().optional(),
+            email: z.string().max(254).nullable().optional(),
+            telefon: z.string().max(50).nullable().optional(),
+          })
+          .optional(),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ unternehmenId, partner, kontaktperson, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const basis = `/v1/unternehmen/${unternehmenId}/geschaeftspartner/${partner}`;
+      if (Object.values(rest).some((w) => w !== undefined)) {
+        const r = await aufruf("PATCH", basis, rest, idempotenzSchluessel);
+        if (!r.ok) return fehler(r.daten);
+      } else if (!kontaktperson) {
+        return fehler({ code: "ungueltige_eingabe", title: "Nichts zu ändern angegeben" });
+      }
+      if (kontaktperson) {
+        const { id, entfernen, ...felder } = kontaktperson;
+        const k = entfernen && id
+          ? await aufruf("DELETE", `${basis}/kontaktpersonen/${id}`, undefined, `${idempotenzSchluessel}-kp`)
+          : id
+            ? await aufruf("PATCH", `${basis}/kontaktpersonen/${id}`, felder, `${idempotenzSchluessel}-kp`)
+            : await aufruf("POST", `${basis}/kontaktpersonen`, felder, `${idempotenzSchluessel}-kp`);
+        if (!k.ok) return fehler(k.daten);
+      }
+      const r = await aufruf("GET", basis);
+      return r.ok ? text(r.daten, `Geschäftspartner ${r.daten.nummer} geändert.`) : fehler(r.daten);
+    },
+  );
+
+  server.registerTool(
+    "geschaeftspartner_sammelaktion",
+    {
+      title: "Mehrere Geschäftspartner sperren, aktivieren oder ändern",
+      description:
+        "Führt eine Aktion für mehrere Geschäftspartner in einem Aufruf aus: sperren, aktivieren oder aendern (Zahlungsbedingung als Kunde oder Lieferant, Sammelkonto, Mahnsperre, Sprache). " +
+        "Die Partner entweder als Liste (nummern) oder als Bereich der Partnernummern (von, bis; beide eingeschlossen). Jeder Partner wird einzeln geprüft: Erlaubtes wird ausgeführt " +
+        "(erledigt), der Rest bleibt unverändert und steht mit Grund unter uebersprungen (z. B. gesperrt). Angaben als Kunde gelten nur für Kunden, Angaben als Lieferant nur für Lieferanten. " +
+        "Mit nurPruefen true wird nichts gespeichert. Löschen gibt es nicht. Nur mit Anmeldung als Person (nicht mit API-Schlüssel) und nur, wenn der Benutzer es ausdrücklich verlangt.",
+      inputSchema: {
+        unternehmenId: z.string().uuid(),
+        aktion: z.enum(["aendern", "sperren", "aktivieren"]),
+        nummern: z.array(z.number().int().min(1)).min(1).max(500).optional().describe("Partnernummern; oder stattdessen von und bis"),
+        von: z.number().int().min(1).optional().describe("Anfang des Bereichs, z. B. 1001"),
+        bis: z.number().int().min(1).optional().describe("Ende des Bereichs (eingeschlossen)"),
+        zahlungsbedingungKundeId: z.string().uuid().nullable().optional().describe("nur bei aendern; null entfernt"),
+        zahlungsbedingungLieferantId: z.string().uuid().nullable().optional().describe("nur bei aendern; null entfernt"),
+        sammelkontoKunde: kontoNummer.optional().describe("nur bei aendern"),
+        sammelkontoLieferant: kontoNummer.optional().describe("nur bei aendern"),
+        mahnsperre: z.boolean().optional().describe("nur bei aendern"),
+        sprache: z.enum(["de", "fr", "it", "en"]).optional().describe("nur bei aendern"),
+        nurPruefen: z.boolean().optional().describe("true: nichts speichern, nur zeigen, was geschehen würde"),
+        idempotenzSchluessel: z.string().min(8).max(200),
+      },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ unternehmenId, idempotenzSchluessel, ...rest }) => {
+      if (!zugang.schreiben) return fehler({ code: "keine_berechtigung", title: "Dieser Zugang darf nur lesen" });
+      const r = await aufruf("POST", `/v1/unternehmen/${unternehmenId}/geschaeftspartner/sammelaktion`, rest, idempotenzSchluessel);
+      if (!r.ok) return fehler(r.daten);
+      const d = r.daten as { erledigt: unknown[]; uebersprungen: unknown[]; nurPruefen: boolean };
+      return text(r.daten, `${d.nurPruefen ? "Nur geprüft, nichts gespeichert. Möglich" : "Erledigt"}: ${d.erledigt.length}, übersprungen: ${d.uebersprungen.length}.`);
     },
   );
 

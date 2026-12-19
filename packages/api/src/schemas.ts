@@ -22,6 +22,17 @@ export const Problem = {
     status: { type: "integer" },
     code: { type: "string", examples: ["soll_ungleich_haben", "periode_abgeschlossen"] },
     detail: { type: "string" },
+    treffer: {
+      type: "array",
+      description: "Nur bei partner_dublette: bestehende Geschäftspartner mit gleichem Namen und Ort",
+      items: {
+        type: "object",
+        properties: {
+          id: Uuid, nummer: { type: "integer" }, anzeigename: { type: "string" }, strasse: { type: "string", nullable: true }, hausnummer: { type: "string", nullable: true },
+          plz: { type: "string", nullable: true }, ort: { type: "string", nullable: true }, kunde: { type: "boolean" }, lieferant: { type: "boolean" }, aktiv: { type: "boolean" },
+        },
+      },
+    },
   },
   required: ["type", "title", "status", "code"],
 } as const;
@@ -150,14 +161,22 @@ export const UnternehmenEingabe = {
 } as const;
 
 const PartnerFelder = {
-  name: { type: "string", minLength: 1, maxLength: 200 },
+  art: { type: "string", enum: ["firma", "privatperson"], description: "Standard firma" },
+  name: { type: "string", minLength: 1, maxLength: 200, description: "Firma: Firmenname; Privatperson: Nachname" },
+  anrede: { type: "string", enum: ["frau", "herr"], nullable: true, description: "nur bei Privatpersonen" },
+  vorname: { type: "string", maxLength: 100, nullable: true, description: "nur bei Privatpersonen" },
   zusatz: { type: "string", maxLength: 200, nullable: true },
-  strasse: { type: "string", maxLength: 200, nullable: true },
-  plz: { type: "string", maxLength: 20, nullable: true },
+  strasse: { type: "string", maxLength: 200, nullable: true, description: "ohne Hausnummer" },
+  hausnummer: { type: "string", maxLength: 20, nullable: true },
+  plz: { type: "string", maxLength: 20, nullable: true, description: "Schweiz und Liechtenstein: vier Ziffern" },
   ort: { type: "string", maxLength: 100, nullable: true },
   land: { type: "string", pattern: "^[A-Za-z]{2}$", description: "Ländercode ISO 3166, Standard CH" },
-  uid: { type: "string", nullable: true, description: "UID CHE-123.456.789 (mit Prüfziffer geprüft)" },
-  mwstNummer: { type: "string", maxLength: 40, nullable: true },
+  email: { type: "string", maxLength: 254, nullable: true },
+  telefon: { type: "string", maxLength: 50, nullable: true },
+  website: { type: "string", maxLength: 200, nullable: true },
+  bemerkung: { type: "string", maxLength: 2000, nullable: true },
+  uid: { type: "string", nullable: true, description: "UID CHE-123.456.789 (mit Prüfziffer geprüft); je Unternehmen eindeutig" },
+  mwstNummer: { type: "string", maxLength: 50, nullable: true },
   sprache: { type: "string", enum: ["de", "fr", "it", "en"] },
   kunde: { type: "boolean" },
   lieferant: { type: "boolean" },
@@ -168,13 +187,16 @@ const PartnerFelder = {
   sammelkontoLieferant: { type: "string", pattern: "^\\d{3,6}$", nullable: true, description: "Kontonummer des Sammelkontos Kreditoren für diesen Lieferanten; ohne Angabe oder null gilt das Standard-Sammelkonto" },
 } as const;
 
+const dublettenBestaetigt = { type: "boolean", description: "true: trotz Geschäftspartner mit gleichem Namen und Ort speichern (sonst 409 partner_dublette mit den Treffern)" } as const;
+
 export const PartnerEingabe = {
   $id: "PartnerEingabe",
   type: "object",
   additionalProperties: false,
+  required: ["name"],
   properties: {
     ...PartnerFelder,
-    partnerId: { ...Uuid, description: "Zentral geführten Partner in diesem Unternehmen verwenden (statt neu anlegen)" },
+    dublettenBestaetigt,
     iban: { type: "string", description: "IBAN (ISO 13616, Prüfziffer); nur Menschen, nicht API-Schlüssel oder MCP" },
   },
 } as const;
@@ -183,19 +205,34 @@ export const PartnerAenderung = {
   $id: "PartnerAenderung",
   type: "object",
   additionalProperties: false,
-  properties: { ...PartnerFelder, aktiv: { type: "boolean" } },
+  properties: { ...PartnerFelder, dublettenBestaetigt, aktiv: { type: "boolean", description: "false sperrt, true aktiviert (nur angemeldete Personen, nicht API-Schlüssel)" } },
 } as const;
+
+const KontaktpersonFelder = {
+  anrede: { type: "string", enum: ["frau", "herr"], nullable: true },
+  vorname: { type: "string", maxLength: 100, nullable: true },
+  name: { type: "string", minLength: 1, maxLength: 100 },
+  funktion: { type: "string", maxLength: 100, nullable: true },
+  email: { type: "string", maxLength: 254, nullable: true },
+  telefon: { type: "string", maxLength: 50, nullable: true },
+} as const;
+
+export const KontaktpersonEingabe = { $id: "KontaktpersonEingabe", type: "object", additionalProperties: false, properties: KontaktpersonFelder } as const;
+export const Kontaktperson = { $id: "Kontaktperson", type: "object", properties: { id: Uuid, ...KontaktpersonFelder } } as const;
 
 export const Partner = {
   $id: "Geschaeftspartner",
   type: "object",
   properties: {
     id: Uuid,
-    zentral: { type: "boolean", description: "true: für alle Unternehmen des Mandanten geführt" },
+    nummer: { type: "integer", description: "Partnernummer: von Rebell vergeben, fortlaufend je Unternehmen, nie änderbar" },
     ...PartnerFelder,
+    anzeigename: { type: "string", description: "Firma: Name; Privatperson: «Name Vorname»" },
     land: { type: "string" },
-    aktiv: { type: "boolean" },
+    aktiv: { type: "boolean", description: "false: gesperrt (nur aktivieren möglich, nicht neu bebuchbar)" },
     iban: { type: "string", nullable: true, description: "aktuell gültige IBAN" },
+    bebucht: { type: "boolean", description: "Eine Buchungszeile nennt den Partner (auch im Entwurf und storniert)" },
+    kontaktpersonen: { type: "array", items: { $ref: "Kontaktperson#" }, description: "nur beim Lesen eines einzelnen Partners" },
   },
 } as const;
 
@@ -326,4 +363,4 @@ export const Zahlungsbedingung = {
   },
 } as const;
 
-export const ALLE = [ZahlungsbedingungEingabe, ZahlungsbedingungAenderung, Zahlungsbedingung, Beleg, Pruefbericht, Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, Partner, Kostenstelle];
+export const ALLE = [ZahlungsbedingungEingabe, ZahlungsbedingungAenderung, Zahlungsbedingung, Beleg, Pruefbericht, Problem, Zeile, BuchungEingabe, EntwurfAenderung, Buchung, Storno, UnternehmenEingabe, PartnerEingabe, PartnerAenderung, KontaktpersonEingabe, Kontaktperson, Partner, Kostenstelle];

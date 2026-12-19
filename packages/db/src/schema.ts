@@ -11,7 +11,6 @@ export interface Mandant {
   id: Generated<string>;
   name: string;
   status: Standard<"test" | "aktiv" | "gesperrt" | "gekuendigt">;
-  partner_fuehrung: Standard<"zentral" | "dezentral">;
   erstellt_am: Zeitpunkt;
 }
 
@@ -227,16 +226,41 @@ export interface Kostenstelle {
 export interface Geschaeftspartner {
   id: Generated<string>;
   mandant_id: string;
-  unternehmen_id: string | null;
+  unternehmen_id: string;
+  /** von der Datenbank vergeben (fortlaufend je Unternehmen), nie änderbar */
+  nummer: Generated<number>;
+  art: Standard<"firma" | "privatperson">;
+  anrede: "frau" | "herr" | null;
+  vorname: string | null;
   name: string;
   zusatz: string | null;
   strasse: string | null;
+  hausnummer: string | null;
   plz: string | null;
   ort: string | null;
   land: Standard<string>;
+  email: string | null;
+  telefon: string | null;
+  website: string | null;
+  bemerkung: string | null;
   uid: string | null;
   mwst_nummer: string | null;
   sprache: Standard<"de" | "fr" | "it" | "en">;
+  erstellt_am: Zeitpunkt;
+}
+
+export interface Kontaktperson {
+  id: Generated<string>;
+  mandant_id: string;
+  /** setzt die Datenbank aus dem Partner */
+  unternehmen_id: Generated<string>;
+  partner_id: string;
+  anrede: "frau" | "herr" | null;
+  vorname: string | null;
+  name: string;
+  funktion: string | null;
+  email: string | null;
+  telefon: string | null;
   erstellt_am: Zeitpunkt;
 }
 
@@ -287,6 +311,8 @@ export interface Bankverbindung {
   partner_id: string;
   iban: string;
   gueltig_ab: ColumnType<string, string | undefined, never>;
+  /** Name der Person, die die IBAN erfasst hat (setzt die Datenbank; ältere Einträge: leer) */
+  erfasst_von: ColumnType<string | null, undefined, never>;
   erstellt_am: Zeitpunkt;
 }
 
@@ -399,6 +425,7 @@ export interface DB {
   "rebell.email_wechsel": EmailWechsel;
   "rebell.geschaeftspartner": Geschaeftspartner;
   "rebell.geschaeftspartner_rolle": GeschaeftspartnerRolle;
+  "rebell.kontaktperson": Kontaktperson;
   "rebell.bankverbindung": Bankverbindung;
   "rebell.zahlungsbedingung": Zahlungsbedingung;
   "rebell.zahlungsbedingung_rate": ZahlungsbedingungRate;

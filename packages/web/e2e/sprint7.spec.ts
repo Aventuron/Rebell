@@ -49,7 +49,7 @@ test("AK1: Menu Stammdaten (seit Sprint 10, vorher Einstellungen): Kontenplan, M
   const nav = seite.getByRole("navigation", { name: "Unternehmens-Menu" });
   const g = nav.locator("details").filter({ has: seite.locator("summary", { hasText: /^Stammdaten$/ }) });
   if (!(await g.evaluate((d) => (d as HTMLDetailsElement).open))) await g.locator("summary").click();
-  await expect(g.getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer"]);
+  await expect(g.getByRole("link")).toHaveText(["Kontenplan", "Mehrwertsteuer", "Geschäftspartner"]);
   await g.getByRole("link", { name: "Kontenplan", exact: true }).click();
   await expect(seite.getByRole("heading", { level: 1, name: "Kontenplan" })).toBeVisible();
   await expect(g.getByRole("button", { name: /Kontenplan/ })).toBeVisible();
