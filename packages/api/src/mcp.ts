@@ -863,15 +863,18 @@ function serverFuer(app: FastifyInstance, zugang: Zugang): McpServer {
     {
       title: "Bericht abrufen",
       description:
-        "Saldenliste, Bilanz (per Stichtag) oder Erfolgsrechnung (Zeitraum) eines Unternehmens, gegliedert nach OR Art. 959a/959b mit Kontengruppen und Konten. " +
+        "Saldenliste, Bilanz (per Stichtag), Erfolgsrechnung (Zeitraum) oder Kontoauszug (ein Konto, Zeitraum) eines Unternehmens. Bilanz und Erfolgsrechnung sind gegliedert nach OR Art. 959a/959b mit Kontengruppen und Konten. " +
         "Nur gebuchte Buchungen, keine Entwürfe. Erfolgsrechnung: Ertrag positiv, Aufwand negativ. " +
-        "Bilanz: stichtag nötig. Erfolgsrechnung: von und bis nötig. Saldenliste: bis nötig, von freiwillig.",
+        "Bilanz: stichtag nötig. Erfolgsrechnung: von und bis nötig. Saldenliste: bis nötig, von freiwillig. " +
+        "Kontoauszug: konto (Kontonummer), von und bis nötig; liefert alle Buchungszeilen des Kontos mit Anfangssaldo, laufendem Saldo (Soll minus Haben) und Endsaldo, " +
+        "stornierte Buchungen und Stornobuchungen gekennzeichnet; gegenkonto null bedeutet mehrere Gegenkonten.",
       inputSchema: {
         unternehmenId: z.string().uuid(),
-        bericht: z.enum(["saldenliste", "bilanz", "erfolgsrechnung"]),
+        bericht: z.enum(["saldenliste", "bilanz", "erfolgsrechnung", "kontoauszug"]),
         stichtag: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
         von: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
         bis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        konto: z.string().min(1).max(20).optional().describe("nur Kontoauszug: Kontonummer, z. B. 1020 (siehe konto_abfragen)"),
       },
       annotations: { readOnlyHint: true },
     },

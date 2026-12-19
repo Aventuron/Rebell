@@ -311,3 +311,45 @@ export function saldenlisteErstellen(bewegung: KontoSaldo[]): { zeilen: Saldenli
     summeSaldo: summeVon(zeilen.map((z) => z.saldo)),
   };
 }
+
+/**
+ * Sprint 15: Kontoauszug (Kontoblatt des Hauptbuchs). Eine Zeile je Buchungszeile des Kontos,
+ * mit laufendem Saldo. Saldo wie in der Saldenliste: Soll minus Haben.
+ */
+export interface KontoauszugBewegung {
+  buchungId: string;
+  datum: string;
+  belegnummer: string | null;
+  /** Zeilentext, sonst Buchungstext */
+  text: string;
+  /** Gegenkonto, wenn die Gegenseite der Buchung genau ein Konto nennt; sonst null («diverse») */
+  gegenkonto: { nummer: string; bezeichnung: string } | null;
+  mwstCode: string | null;
+  kostenstelle: { nummer: string; bezeichnung: string } | null;
+  seite: "S" | "H";
+  betrag: Betrag;
+  /** die Buchung wurde storniert */
+  storniert: boolean;
+  /** die Buchung ist die Stornobuchung einer anderen */
+  storno: boolean;
+}
+
+export interface KontoauszugZeile extends Omit<KontoauszugBewegung, "seite" | "betrag"> {
+  soll: Betrag | null;
+  haben: Betrag | null;
+  /** Saldo nach dieser Zeile */
+  saldo: Betrag;
+}
+
+export function kontoauszugErstellen(anfangssaldo: Betrag, bewegungen: KontoauszugBewegung[]): { anfangssaldo: Betrag; zeilen: KontoauszugZeile[]; summeSoll: Betrag; summeHaben: Betrag; umsatz: Betrag; endsaldo: Betrag } {
+  let lauf = D(anfangssaldo);
+  let soll = new Dezimal(0);
+  let haben = new Dezimal(0);
+  const zeilen = bewegungen.map(({ seite, betrag: b, ...z }) => {
+    if (seite === "S") soll = soll.plus(b);
+    else haben = haben.plus(b);
+    lauf = seite === "S" ? lauf.plus(b) : lauf.minus(b);
+    return { ...z, soll: seite === "S" ? betrag(b) : null, haben: seite === "H" ? betrag(b) : null, saldo: betrag(lauf) };
+  });
+  return { anfangssaldo: betrag(anfangssaldo), zeilen, summeSoll: betrag(soll), summeHaben: betrag(haben), umsatz: betrag(soll.minus(haben)), endsaldo: betrag(lauf) };
+}

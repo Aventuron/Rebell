@@ -304,9 +304,21 @@ describe("F5 MCP-Server", () => {
     expect(bilanz.summeAktiven).toBe(bilanz.summePassiven);
     const s = await c.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "saldenliste", bis: "2026-12-31" } });
     expect(JSON.parse(inhalt(s)).summeSaldo).toBe("0.00");
+    // Sprint 15: Kontoauszug über dasselbe Werkzeug
+    const ka = await c.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "kontoauszug", konto: "1020", von: "2026-01-01", bis: "2026-12-31" } });
+    expect(ka.isError).toBeFalsy();
+    const auszug = JSON.parse(inhalt(ka));
+    const salden = JSON.parse(inhalt(await c.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "saldenliste", von: "2026-01-01", bis: "2026-12-31" } })));
+    expect(auszug.konto.nummer).toBe("1020");
+    expect(auszug.umsatz).toBe(salden.zeilen.find((z: { nummer: string }) => z.nummer === "1020")?.saldo ?? "0.00");
+    expect(Array.isArray(auszug.zeilen)).toBe(true);
+    const ohneKonto = await c.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "kontoauszug", von: "2026-01-01", bis: "2026-12-31" } });
+    expect(ohneKonto.isError).toBe(true);
     const f = await verbinden(FREMD);
     const fremd = await f.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "erfolgsrechnung", von: "2026-01-01", bis: "2026-12-31" } });
     expect(fremd.isError).toBe(true);
+    const fremdAuszug = await f.callTool({ name: "bericht_abrufen", arguments: { unternehmenId: u1, bericht: "kontoauszug", konto: "1020", von: "2026-01-01", bis: "2026-12-31" } });
+    expect(fremdAuszug.isError).toBe(true);
     await c.close();
     await f.close();
   });

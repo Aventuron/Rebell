@@ -1,7 +1,7 @@
 /** Prüffälle F8: Bilanz ausgeglichen, Saldenliste null, Gliederung nach OR 959a/959b */
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { bilanzErstellen, ergebnisAus, erfolgsrechnungErstellen, saldenlisteErstellen, stelle, type KontoSaldo } from "./index.js";
+import { bilanzErstellen, ergebnisAus, erfolgsrechnungErstellen, kontoauszugErstellen, saldenlisteErstellen, stelle, type KontoauszugBewegung, type KontoSaldo } from "./index.js";
 
 const KONTEN: Omit<KontoSaldo, "soll" | "haben">[] = [
   { nummer: "1000", bezeichnung: "Kasse", art: "aktiv", gruppe: "100 Flüssige Mittel" },
@@ -124,5 +124,30 @@ describe("F8 AK3: Gliederung nach OR 959a und 959b", () => {
     expect(stelle({ nummer: "10200", art: "aktiv" })?.position).toBe("Flüssige Mittel und kurzfristig gehaltene Aktiven mit Börsenkurs");
     expect(stelle({ nummer: "6800", art: "aufwand" })?.position).toBe("Abschreibungen und Wertberichtigungen auf Positionen des Anlagevermögens");
     expect(stelle({ nummer: "9200", art: "passiv" })).toBeNull();
+  });
+});
+
+describe("Sprint 15 Kontoauszug", () => {
+  const z = (seite: "S" | "H", b: string, mehr: Partial<KontoauszugBewegung> = {}): KontoauszugBewegung => ({ buchungId: "b", datum: "2026-01-01", belegnummer: null, text: "", gegenkonto: null, mwstCode: null, kostenstelle: null, seite, betrag: b, storniert: false, storno: false, ...mehr });
+
+  it("AK7: laufender Saldo = Anfangssaldo plus Soll minus Haben; Umsatz und Endsaldo", () => {
+    const a = kontoauszugErstellen("1000.00", [z("H", "250.50"), z("S", "100.00"), z("H", "1000.00")]);
+    expect(a.zeilen.map((x) => [x.soll, x.haben, x.saldo])).toEqual([
+      [null, "250.50", "749.50"],
+      ["100.00", null, "849.50"],
+      [null, "1000.00", "-150.50"],
+    ]);
+    expect(a).toMatchObject({ anfangssaldo: "1000.00", summeSoll: "100.00", summeHaben: "1250.50", umsatz: "-1150.50", endsaldo: "-150.50" });
+  });
+
+  it("AK16: ohne Bewegungen ist der Endsaldo der Anfangssaldo", () => {
+    expect(kontoauszugErstellen("-42.10", [])).toEqual({ anfangssaldo: "-42.10", zeilen: [], summeSoll: "0.00", summeHaben: "0.00", umsatz: "0.00", endsaldo: "-42.10" });
+  });
+
+  it("rechnet ohne Rundungsfehler (0.10 + 0.20) und reicht die übrigen Angaben durch", () => {
+    const a = kontoauszugErstellen("0.00", [z("S", "0.10", { storniert: true }), z("S", "0.20", { storno: true, gegenkonto: { nummer: "1020", bezeichnung: "Bank" } })]);
+    expect(a.endsaldo).toBe("0.30");
+    expect(a.zeilen[0]).toMatchObject({ storniert: true, storno: false, gegenkonto: null });
+    expect(a.zeilen[1]).toMatchObject({ storno: true, gegenkonto: { nummer: "1020", bezeichnung: "Bank" } });
   });
 });
