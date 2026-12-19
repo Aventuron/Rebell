@@ -196,3 +196,17 @@ Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registrie
 | Ein Entwurf lässt sich nicht freigeben: kostenstelle_nicht_gueltig | Die Gültigkeit wird beim Buchen geprüft, nicht beim Speichern des Entwurfs | Kostenstelle oder Datum im Entwurf ändern, oder die Gültigkeit anpassen. |
 | «Kostenstelle von/bis» 100 bis 199 hakt 1500 nicht an | Nummern nur aus Ziffern werden als Zahlen verglichen (anders als im Kontenplan); Nummern mit Buchstaben alphabetisch | So gewollt. |
 | Nach «Kostenstellen aktivieren» erscheint der Hinweis, es gebe noch keine Kostenstelle | Konten der Erfolgsrechnung verlangen jetzt eine Kostenstelle, es ist aber noch keine angelegt | Dem Link im Hinweis folgen und die erste Kostenstelle anlegen. |
+
+## Buchung erfassen, Journal und Belege (Sprint 14)
+
+| Frage | Ursache | Antwort |
+| --- | --- | --- |
+| «Im Journal kann ich nichts mehr erfassen.» | Seit Sprint 14 zeigt das Journal nur noch die Buchungen | Erfassen unter «Hauptbuch › Buchung erfassen einfach» (Soll an Haben in einer Zeile) oder «Buchung erfassen erweitert» (beliebig viele Zeilen). Der frühere Punkt «Buchung erfassen» heisst jetzt «Buchung erfassen einfach»; Favoriten bleiben erhalten. |
+| «Als Entwurf speichern ist grau.» | Soll und Haben sind nicht gleich, oder eine Zeile stimmt nicht | Der Grund steht neben der Schaltfläche, z. B. «Soll und Haben sind nicht gleich» oder «Zeile 2: Konto 6000 verlangt einen MWST-Code». Die Differenz und die Seite, auf der sie fehlt, stehen unter den Zeilen. Die Steuerzeilen zählen mit. |
+| «Das Feld MWST-Code (oder Kostenstelle) ist gesperrt.» | Das Konto der Zeile erlaubt keinen MWST-Code (MWST «Nein») bzw. keine Kostenstelle («Nicht erlaubt») | Einstellung am Konto unter «Stammdaten › Kontenplan» prüfen (nur Inhaber). |
+| «Konto … verlangt ebenfalls einen MWST-Code: bitte unter Buchung erfassen erweitert erfassen.» | In der einfachen Maske gibt es nur einen MWST-Code; beide Konten stehen auf MWST «Ja» | Die Buchung in der erweiterten Maske erfassen; dort trägt jede Zeile ihren Code. |
+| «Ich kann eine gebuchte Buchung nicht ändern, die Felder sind grau.» | Jede Buchung öffnet sich in der erweiterten Maske; Gebuchtes und Storniertes ist dort nur lesbar | Stornieren und neu erfassen. |
+| «Ich habe beim Erfassen einen Beleg hochgeladen und dann abgebrochen.» | Der Beleg liegt seit dem Hochladen im Archiv und lässt sich nicht löschen | Er steht im Belegarchiv ohne Buchung und lässt sich später mit «Bestehenden Beleg verknüpfen» wählen. |
+| «Ich habe einen Beleg versehentlich gelöst.» | «Lösen» fragt seit Sprint 14 zuerst nach | Mit «Bestehenden Beleg verknüpfen» wieder verknüpfen. Lösen und Verknüpfen stehen in der Prüfwert-Kette. |
+
+Die Prüfungen der Masken (MWST-Code erlaubt, verlangt, am Datum gültig; Kostenstelle Pflicht oder nicht erlaubt; gesperrtes Konto) laufen in der Oberfläche vor dem Speichern. Die API speichert einen Entwurf wie bisher auch ohne diese Angaben und prüft MWST «Ja/Nein» und die Kostenstelle beim Freigeben. Ein Entwurf aus Claude oder der API kann darum erst beim Freigeben abgelehnt werden.

@@ -54,7 +54,7 @@ test.afterAll(async () => {
 
 const SEITEN: [string, string, string][] = [
   ["journal", "Journal", "journal"],
-  ["buchung-erfassen", "Buchung erfassen", "buchung-erfassen"],
+  ["buchung-erfassen", "Buchung erfassen einfach", "buchung-erfassen"],
   ["berichte/bilanz", "Bilanz", "bilanz"],
   ["berichte/erfolgsrechnung", "Erfolgsrechnung", "erfolgsrechnung"],
   ["berichte/saldenliste", "Saldenliste", "saldenliste"],
@@ -184,6 +184,7 @@ for (const ansicht of ["hell", "retro"] as const) {
     await ohne.context().close();
     // Fokus: mit der Tastatur erreichbar und sichtbar umrandet
     await seite.goto(`/u/${u}/journal`);
+    await expect(seite.getByRole("heading", { level: 1, name: "Journal" })).toBeVisible(); // Sprint 14: im Journal steht kein Feld mehr im Fokus
     await seite.keyboard.press("Tab");
     const fokus = seite.locator(":focus");
     await expect(fokus).toBeVisible();

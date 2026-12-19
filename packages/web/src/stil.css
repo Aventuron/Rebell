@@ -373,3 +373,25 @@ table.raster tr.steuerzeile .marke { margin-left: 0; }
 /* Kurze Codes (V0, I0): Knopf und Auswahlkästchen brauchen je 24px freie Fläche (WCAG 2.5.8) */
 table.mwstcodes button.zeilenknopf, table.kostenstellen button.zeilenknopf { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; }
 table.mwstcodes td.wahl + td, table.kostenstellen td.wahl + td { padding-left: 0.9rem; }
+
+/* Sprint 14: Belege beim Erfassen, erweiterte Erfassung */
+.belege-erfassen { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; flex-basis: 100%; margin: 0 0 0.75rem; }
+.erfassung .belege-erfassen { margin: 0; }
+.erfassung .belege-erfassen + button { margin-top: 0; }
+.aktionen .grund { align-self: center; }
+form.erweitert tfoot button { white-space: nowrap; }
+label.knopf { font-size: 1rem; color: var(--tinte); min-height: 2.4rem; }
+.belege-erfassen ul.marken { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; margin: 0; padding: 0; }
+.belege-erfassen ul.marken li { border: var(--rahmen); border-radius: var(--rund); padding: 0.15rem 0.3rem 0.15rem 0.6rem; background: var(--flaeche); }
+label.knopf { display: inline-flex !important; flex-direction: row !important; align-items: center; cursor: pointer; border: var(--rand-breite) solid var(--linie); border-radius: var(--rund); padding: 0.45rem 0.9rem; background: var(--flaeche); font-weight: 500; }
+label.knopf:hover { background: var(--schwebe); }
+label.knopf:focus-within { outline: 2px solid var(--fokus, currentColor); outline-offset: 2px; }
+.belegaktionen { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; }
+form.erweitert { background: var(--flaeche); padding: 1rem; border-radius: var(--rund-gross); border: var(--rahmen); box-shadow: var(--schatten); }
+form.erweitert td small { color: var(--gedaempft); font-size: 0.78rem; display: block; min-height: 1.2em; }
+form.erweitert td input[aria-label^="Text"] { width: 100%; min-width: 7rem; }
+form.erweitert td { vertical-align: top; }
+form.erweitert .summen { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+fieldset.maske { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.maske:disabled input, fieldset.maske:disabled select { opacity: 1; color: var(--tinte); background: var(--grund, transparent); cursor: default; }
+form.erweitert td small.abweichung { color: var(--tinte); }

@@ -2,7 +2,7 @@
 art: baustein
 kennung: erfassung
 titel: Buchung erfassen (Erfassungszeile)
-stand: Sprint 12
+stand: Sprint 14
 ---
 
 # Buchung erfassen (Erfassungszeile)
@@ -11,7 +11,7 @@ In dieser Zeile erfasst du eine Buchung ganz mit der Tastatur: Datum, Text, Soll
 
 Hat dein Unternehmen MWST-Codes, erscheinen zusätzlich die Felder «MWST-Code» und «Steuer». Sobald ein Code gewählt ist, zeigt Rebell unter der Zeile, wie gebucht wird.
 
-Für eine Buchung mit mehr als zwei Konten (Sammelbuchung) erfasst du zuerst eine einfache Buchung, öffnest sie im Journal und ergänzt dort weitere Zeilen.
+Die Erfassungszeile steht unter «Hauptbuch › Buchung erfassen einfach». Für eine Buchung mit mehr als zwei Konten (Sammelbuchung) nimmst du «Buchung erfassen erweitert». Belege gibst du in der Zeile «Belege» gleich mit; sie werden beim Erfassen mit der Buchung verknüpft.
 
 ## erfassung.datum
 
@@ -53,7 +53,7 @@ Der Betrag in Franken, grösser als null. Du kannst «49», «49.5», «12,30» 
 
 Der Steuercode der Buchung, zum Beispiel «V81» für einen Verkauf mit 8.1% oder «IB81» für Betriebsaufwand mit 8.1% Vorsteuer. Beim Tippen schlägt Rebell die Codes vor, die am Buchungsdatum gültig und nicht gesperrt sind; unter dem Feld steht die Bezeichnung. Ist am Konto ein Code als Vorschlag hinterlegt, füllt Rebell das Feld vor. Leer heisst: Buchung ohne MWST.
 
-Der Code gehört zur Zeile mit dem Aufwand- oder Ertragskonto. Verlangt ein Konto einen MWST-Code (MWST «Ja») oder erlaubt es keinen (MWST «Nein»), richtet sich Rebell danach. Die Codes pflegt der Inhaber unter «Stammdaten › Mehrwertsteuer».
+Der Code gehört zur Zeile mit dem Aufwand- oder Ertragskonto. Rebell prüft den Code schon beim Erfassen: Erlauben beide Konten keinen MWST-Code (MWST «Nein»), meldet Rebell das und speichert nichts. Verlangt ein Konto einen Code (MWST «Ja»), musst du einen angeben. Verlangen beide Konten einen Code, erfasst du die Buchung unter «Buchung erfassen erweitert», weil dort jede Zeile ihren eigenen Code trägt. Ein Code, der am Buchungsdatum nicht gilt, wird ebenfalls abgelehnt. Die Codes pflegt der Inhaber unter «Stammdaten › Mehrwertsteuer».
 
 ## erfassung.steuer
 

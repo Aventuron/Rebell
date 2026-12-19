@@ -79,7 +79,7 @@ Unter deinem Namen findest du «Profil» (Vorname, Name, E-Mail-Adresse), «Sich
 
 **F2 Buchen, F4 Journal, F8 Bilanz, F9 Kontenplan** (Leiste)
 
-Nur in der Ansicht Retro, am unteren Rand. Die Funktionstaste oder ein Klick öffnet die Seite im gewählten Unternehmen. F9 sieht nur der Inhaber des Unternehmens.
+Nur in der Ansicht Retro, am unteren Rand. Die Funktionstaste oder ein Klick öffnet die Seite im gewählten Unternehmen. F2 öffnet «Buchung erfassen einfach». F9 sieht nur der Inhaber des Unternehmens.
 
 ## rahmen.abmelden
 
