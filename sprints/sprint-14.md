@@ -1,6 +1,6 @@
 # Sprint 14: Buchungsmethodik
 
-Stand 19.12.2026 · Inhalt von Reto bestimmt (19.12.2026) · wartet auf die Abnahme durch Reto
+Stand 19.12.2026 · Inhalt von Reto bestimmt (19.12.2026) · von Reto abgenommen am 19.12.2026
 
 | | |
 | --- | --- |
@@ -32,7 +32,7 @@ Nicht in diesem Sprint: direktes Buchen ohne Entwurf, Buchungsvorlagen, wiederke
 
 ## Festlegungen von Claude
 
-Nr. 1 bis 11 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt (die frühere Nr. 11 ist durch Entscheid 10 ersetzt). Nr. 12 bis 22 kamen beim Bauen dazu und werden Reto zur Abnahme vorgelegt.
+Nr. 1 bis 11 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt (die frühere Nr. 11 ist durch Entscheid 10 ersetzt). Nr. 12 bis 22 kamen beim Bauen dazu; sie wurden Reto zur Abnahme vorgelegt und sind mit der Abnahme vom 19.12.2026 bestätigt.
 
 1. Die erweiterte Maske startet mit zwei Zeilen (Soll, Haben); eine Buchung braucht mindestens zwei. Eine neue Zeile schlägt die Seite vor, auf der die Differenz fehlt.
 2. Der Betrag je Zeile versteht sich nach dem MWST-Code (inklusive oder exklusive). Die Steuerzeilen ergänzt Rebell; sie werden nicht von Hand erfasst.
@@ -83,16 +83,16 @@ Lokal grün am 19.12.2026, zusammen mit Sprint 13 (Geschäftspartner, im Zweig a
 ## Für das Ausrollen
 
 1. Dieser Sprint bringt keine Migration, keine neuen Werte in der SOPS-Datei und keinen neuen Dienst; er ändert nur die Oberfläche (`web`). Der Zweig enthält auf Retos Entscheid (19.12.2026) auch Sprint 13 mit Migration `0023_geschaeftspartner_stammdaten.sql`, damit beide zusammen auf der Testumgebung stehen.
-2. Ausrollen auf Test mit `infra/scripts/deploy.sh test`.
+2. Am 19.12.2026 wurde 06af035 mit `infra/scripts/deploy.sh test` ausgerollt: keine Migration gelaufen (0023 war mit Sprint 13 schon angewendet), `api-test` und `web-test` neu erstellt, Beta unberührt, Gesundheit ok.
 
 ## Checkliste vor Abschluss
 
-Wird bei der Abnahme mit Reto abgehakt.
+Mit Retos Abnahme vom 19.12.2026 abgehakt («passt»). Auf der Testumgebung geprüft wurde der Stand 06af035. GitHub Actions grün auf 06af035.
 
-- [ ] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
-- [ ] `dokumentation/`: `05-API-und-MCP.md` (Regeln zur Mehrwertsteuer: Prüfung in der Oberfläche, API unverändert); `00`, `03`, `04` geprüft, keine Änderung nötig (kein neues Datenmodell, keine neuen Endpunkte)
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt 3), `docs/support/wissensbasis.md` (neuer Abschnitt «Buchung erfassen, Journal und Belege»), `docs/InApp/buchung-erfassen-erweitert.md`, `maske.md`, `belegauswahl.md` (neu), `journal.md`, `buchung-erfassen.md`, `buchung.md`, `erfassung.md`, `rahmen.md`, `README.md`
-- [ ] `sprints/`: dieses Dokument
+- [x] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
+- [x] `dokumentation/`: `05-API-und-MCP.md` (Regeln zur Mehrwertsteuer: Prüfung in der Oberfläche, API unverändert); `00`, `03`, `04` geprüft, keine Änderung nötig (kein neues Datenmodell, keine neuen Endpunkte)
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitt 3), `docs/support/wissensbasis.md` (neuer Abschnitt «Buchung erfassen, Journal und Belege»), `docs/InApp/buchung-erfassen-erweitert.md`, `maske.md`, `belegauswahl.md` (neu), `journal.md`, `buchung-erfassen.md`, `buchung.md`, `erfassung.md`, `rahmen.md`, `README.md`
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
