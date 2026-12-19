@@ -5,7 +5,7 @@ titel: Kontenplan
 adresse: /u/$u/kontenplan
 menu: Stammdaten › Kontenplan
 bausteine: [rahmen]
-stand: Sprint 11
+stand: Sprint 15
 ---
 
 # Kontenplan
@@ -161,6 +161,12 @@ Aktiv oder Gesperrt.
 **Zeile anklicken** (Tabellenzeile)
 
 Ein Klick auf die Zeile öffnet das Konto zum Ändern; mit der Tastatur gehst du auf die Kontonummer und drückst die Eingabetaste. Ein gesperrtes Konto öffnet sich nur zum Ansehen: aktiviere es zuerst.
+
+## einstellungen-kontenplan.kontoauszug
+
+**Kontoauszug öffnen** (Link)
+
+Steht im Fenster eines bestehenden Kontos. Öffnet den Kontoauszug des Kontos (Berichtswesen › Kontoauszug) für das laufende Geschäftsjahr bis heute.
 
 ## einstellungen-kontenplan.nummer
 
