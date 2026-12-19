@@ -171,6 +171,7 @@ code { font-family: var(--schrift-zahlen); font-size: 0.85em; }
 .fehler { color: var(--fehler-tinte); min-height: 1.2em; }
 .ok { color: var(--gut-tinte); }
 .hinweis { color: var(--gedaempft); }
+p.warnung { color: var(--warnung-tinte); background: var(--warnung-zart); border-left: 4px solid var(--warnung); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Eingaben und Knöpfe */

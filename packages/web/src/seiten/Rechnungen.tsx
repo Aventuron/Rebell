@@ -109,11 +109,20 @@ export function Rechnungen() {
                 onChange={(e) => e.target.files?.length && void hochladen([...e.target.files])}
               />
               <p className="hinweis">
-                Eine Rechnung je PDF, mehrere PDF auf einmal möglich (je höchstens 10 MB und 20 Seiten).{" "}
-                {firma?.ki_auslesen_aktiv
-                  ? "Die Atomic-Agents lesen jede Rechnung im Hintergrund."
-                  : "Das Auslesen durch KI ist ausgeschaltet: Rebell liest nur den QR-Code, den Rest erfasst du von Hand. Der Inhaber schaltet es unter Einstellungen ein."}
+                Eine Rechnung je PDF, mehrere PDF auf einmal möglich (je höchstens 10 MB und 20 Seiten).
+                {firma?.ki_auslesen_aktiv && firma.ki_modell_angebunden !== false && " Die Atomic-Agents lesen jede Rechnung im Hintergrund."}
               </p>
+              {firma && !firma.ki_auslesen_aktiv && (
+                <p className="warnung" role="note">
+                  <strong>Das Auslesen durch KI ist ausgeschaltet.</strong> Rebell liest nur den QR-Code, den Rest erfasst du von Hand. Der Inhaber schaltet es unter «Einstellungen › Unternehmen» ein; danach liest
+                  «Nochmals lesen» eine bereits hochgeladene Rechnung neu.
+                </p>
+              )}
+              {firma?.ki_auslesen_aktiv && firma.ki_modell_angebunden === false && (
+                <p className="warnung" role="note">
+                  <strong>Auf diesem Server ist kein KI-Modell angebunden.</strong> Rebell liest trotz eingeschaltetem Auslesen nur den QR-Code. Bitte beim Betreiber melden.
+                </p>
+              )}
               {laedt > 0 && (
                 <p className="hinweis" role="status">
                   {laedt === 1 ? "1 PDF wird hochgeladen …" : `${laedt} PDF werden hochgeladen …`}

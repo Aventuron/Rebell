@@ -14,7 +14,7 @@ Hier erfasst du die Rechnungen deiner Lieferanten. Du lädst sie als PDF hoch, R
 
 So arbeitest du auf der Seite: Ziehe ein oder mehrere PDF auf das Feld oben oder wähle sie mit «Rechnungen hochladen». Jede Rechnung erscheint sofort in der Liste mit dem Status «wird gelesen». Sobald sie «bereit zur Prüfung» ist, öffnest du sie mit einem Klick auf den Dateinamen. Du musst nicht warten und nicht neu laden.
 
-Wie viel Rebell liest, hängt von der Einstellung «Rechnungen durch KI auslesen» ab (Einstellungen › Unternehmen, nur der Inhaber). Eingeschaltet lesen die Atomic-Agents jede Rechnung aus; dafür geht das PDF an die Anthropic API in den USA. Ausgeschaltet liest Rebell nur den QR-Code der QR-Rechnung, und du erfasst den Rest von Hand. Die Seite sagt oben, was gilt.
+Wie viel Rebell liest, hängt von der Einstellung «Rechnungen durch KI auslesen» ab (Einstellungen › Unternehmen, nur der Inhaber). Eingeschaltet lesen die Atomic-Agents jede Rechnung aus; dafür geht das PDF an die Anthropic API in den USA. Ausgeschaltet liest Rebell nur den QR-Code der QR-Rechnung, und du erfasst den Rest von Hand. Die Seite sagt oben, was gilt: Ist das Auslesen ausgeschaltet, steht dort ein gelber Hinweis. Nach dem Einschalten liest «Nochmals lesen» eine bereits hochgeladene Rechnung neu. Steht dort «Auf diesem Server ist kein KI-Modell angebunden», fehlt die Anbindung im Betrieb; melde es dem Betreiber.
 
 Jedes hochgeladene PDF liegt unveränderbar im Belegarchiv, auch wenn du die Rechnung später verwirfst.
 

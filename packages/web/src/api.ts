@@ -28,6 +28,8 @@ export interface Unternehmen {
   kreditoren_aktiv?: boolean;
   /** Sprint 16: Rechnungen dürfen zum Auslesen an die Anthropic API gehen */
   ki_auslesen_aktiv?: boolean;
+  /** false: auf dem Server ist kein Modell angebunden (Betrieb), Rebell liest nur den QR-Code */
+  ki_modell_angebunden?: boolean;
   waehrung: string;
   strasse?: string | null;
   strasse_nr?: string | null;

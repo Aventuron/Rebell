@@ -23,6 +23,7 @@ let u1: string;
 let fremdU: string;
 let inhaberId: string;
 let muster: string;
+let ohneModell: () => Promise<FastifyInstance>;
 const AGENT = "rbl_s16_agent_0123456789abcdef";
 let n = 0;
 const idem = () => `s16-test-${Date.now()}-${n++}`;
@@ -112,6 +113,8 @@ beforeAll(async () => {
       return p.id;
     });
   }
+  const sitzung = async (req: { headers: Record<string, unknown> }) => (req.headers["x-test-benutzer"] as string) ?? null;
+  ohneModell = () => bauen({ rebell, speicher, sitzung: sitzung as never });
   app = await bauen({
     rebell, speicher, sitzung: async (req) => (req.headers["x-test-benutzer"] as string) ?? null,
     modell: new Gateway({ pool: t.api, monatslimitUsd: "5", client: client as never }),
@@ -152,7 +155,17 @@ describe("Schalter «Rechnungen durch KI auslesen» (AK5)", () => {
     expect((await schalter(true, agent())).statusCode).toBe(403);
     expect((await schalter(true)).statusCode).toBe(200);
     const u = (await app.inject({ method: "GET", url: "/v1/unternehmen", headers: agent() })).json();
-    expect(u.find((x: { id: string }) => x.id === u1).ki_auslesen_aktiv).toBe(true);
+    expect(u.find((x: { id: string }) => x.id === u1)).toMatchObject({ ki_auslesen_aktiv: true, ki_modell_angebunden: true });
+  });
+
+  it("ohne angebundenes Modell sagt die Liste der Unternehmen das (Hinweis in der Oberfläche)", async () => {
+    const ohne = await ohneModell();
+    try {
+      const u = (await ohne.inject({ method: "GET", url: "/v1/unternehmen", headers: agent() })).json();
+      expect(u.find((x: { id: string }) => x.id === u1).ki_modell_angebunden).toBe(false);
+    } finally {
+      await ohne.close();
+    }
   });
 });
 

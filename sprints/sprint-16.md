@@ -141,6 +141,8 @@ Der Bericht weist die Trefferquote je Atomic-Agent aus, den Anteil richtiger Wer
 3. Ausrollen auf die Testumgebung mit `infra/scripts/deploy.sh test`. Geändert sind `api` und `web`; das Image von `api` enthält neu `pdfjs-dist`, `zxing-wasm` und `@napi-rs/canvas`.
 4. Danach im Testunternehmen unter Einstellungen › Unternehmen «Rechnungen durch KI auslesen» einschalten und die Messung laufen lassen.
 
+Ausgerollt am 19.12.2026: zuerst Stand d80d178, danach mit `KI_MONATSLIMIT_USD_TEST=20` (Entscheid Reto: 20 USD pro Monat). Rückmeldung Reto nach dem ersten Ausrollen: Die Erkennung ging «extrem schnell» und las nichts; Ursache waren das fehlende Monatslimit und der ausgeschaltete Schalter. Daraus nachgebaut: Die Eingangsliste zeigt den ausgeschalteten Schalter als gelben Hinweis, und Eingangsliste und Einstellungen sagen, wenn auf dem Server kein Modell angebunden ist (`ki_modell_angebunden` in `GET /v1/unternehmen`).
+
 ## Checkliste vor Abschluss
 
 Wird bei der Abnahme mit Reto abgehakt.

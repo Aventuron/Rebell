@@ -141,6 +141,11 @@ export function Einstellungen() {
           Eingeschaltet: Hochgeladene Lieferantenrechnungen (PDF) werden zum Auslesen an die API von Anthropic in den USA übermittelt; Anthropic verwendet die Inhalte nicht zum Trainieren von Modellen.
           Ausgeschaltet: keine Übermittlung; Rebell liest nur den QR-Code, den Rest erfasst du von Hand.
         </p>
+        {x.ki_modell_angebunden === false && (
+          <p className="warnung" role="note">
+            Auf diesem Server ist kein KI-Modell angebunden: Auch eingeschaltet liest Rebell nur den QR-Code. Bitte beim Betreiber melden.
+          </p>
+        )}
         <button>Speichern</button>
         <p className="ok" role="status">
           {meldung}

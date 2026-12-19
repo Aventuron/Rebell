@@ -335,6 +335,8 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
         ...x,
         inhaber: k.inhaber.includes(x.id),
         schreiben: k.schreiben.includes(x.id),
+        // Betrieb: ohne Schlüssel und Monatslimit ist kein Modell angebunden, dann liest Rebell trotz Schalter nur den QR-Code
+        ki_modell_angebunden: app.rechnungLeser.mitModell,
       })),
     ),
   );
