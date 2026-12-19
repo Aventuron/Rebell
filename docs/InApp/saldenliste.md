@@ -5,7 +5,7 @@ titel: Saldenliste
 adresse: /u/$u/berichte/saldenliste
 menu: Berichtswesen › Saldenliste
 bausteine: [rahmen]
-stand: Sprint 4
+stand: Sprint 15
 ---
 
 # Saldenliste
@@ -36,7 +36,7 @@ Lädt die Saldenliste herunter. PDF eignet sich zum Weitergeben und Ablegen, CSV
 
 **Konto, Bezeichnung** (Spalte)
 
-Nummer und Name des Kontos.
+Nummer und Name des Kontos. Ein Klick auf die Nummer öffnet den Kontoauszug des Kontos für denselben Zeitraum.
 
 ## saldenliste.soll
 

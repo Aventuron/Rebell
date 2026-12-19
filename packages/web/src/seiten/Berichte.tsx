@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { api, type BerichtAbschnitt, type BerichtArt, type BerichtKonto, type BerichtPosition } from "../api.js";
 import { betragAnzeigen, datumAnzeigen, heute } from "../eingabe.js";
 
@@ -69,7 +69,23 @@ export function Berichte() {
   );
 }
 
-function Positionen({ positionen, detail }: { positionen: BerichtPosition[]; detail: boolean }) {
+/** Sprint 15: Zeitraum, mit dem eine Kontonummer den Kontoauszug öffnet */
+interface Auszug {
+  u: string;
+  von?: string;
+  bis: string;
+}
+
+/** Kontonummer als Link zum Kontoauszug mit gleichem Zeitraum */
+function KontoLink({ nummer, auszug }: { nummer: string; auszug: Auszug }) {
+  return (
+    <Link to="/u/$u/berichte/kontoauszug" params={{ u: auszug.u }} search={{ konto: nummer, bis: auszug.bis, ...(auszug.von ? { von: auszug.von } : {}) }} title={`Kontoauszug ${nummer} öffnen`}>
+      {nummer}
+    </Link>
+  );
+}
+
+function Positionen({ positionen, detail, auszug }: { positionen: BerichtPosition[]; detail: boolean; auszug: Auszug }) {
   return positionen.map((p) => [
     <tr key={p.position} className="position">
       <td>{p.position}</td>
@@ -84,7 +100,11 @@ function Positionen({ positionen, detail }: { positionen: BerichtPosition[]; det
           ...g.konten.map((k) => (
             <tr key={`${p.position}|${g.gruppe}|${k.nummer}|${k.bezeichnung}`} className="konto">
               <td>
-                {k.nummer && <span className="nummer">{k.nummer}</span>}
+                {k.nummer && (
+                  <span className="nummer">
+                    <KontoLink nummer={k.nummer} auszug={auszug} />
+                  </span>
+                )}
                 {k.bezeichnung}
               </td>
               <td className="zahl">{betragAnzeigen(k.betrag)}</td>
@@ -95,7 +115,7 @@ function Positionen({ positionen, detail }: { positionen: BerichtPosition[]; det
   ]);
 }
 
-function Seite({ titel, abschnitte, total, detail }: { titel: string; abschnitte: BerichtAbschnitt[]; total: string; detail: boolean }) {
+function Seite({ titel, abschnitte, total, detail, auszug }: { titel: string; abschnitte: BerichtAbschnitt[]; total: string; detail: boolean; auszug: Auszug }) {
   return (
     <div className="tabellenbereich"><table className="raster bericht" aria-label={titel}>
       <thead>
@@ -110,7 +130,7 @@ function Seite({ titel, abschnitte, total, detail }: { titel: string; abschnitte
             <td>{a.abschnitt}</td>
             <td className="zahl">{betragAnzeigen(a.betrag)}</td>
           </tr>,
-          <Positionen key={`${a.abschnitt}-p`} positionen={a.positionen} detail={detail} />,
+          <Positionen key={`${a.abschnitt}-p`} positionen={a.positionen} detail={detail} auszug={auszug} />,
         ])}
       </tbody>
       <tfoot>
@@ -137,6 +157,8 @@ function BilanzAnsicht({ u, stichtag, detail }: { u: string; stichtag: string; d
   if (q.isPending) return <p className="hinweis">Laden …</p>;
   if (q.isError) return <p className="fehler">{q.error.message}</p>;
   const b = q.data;
+  // aus der Bilanz: Beginn des Geschäftsjahres bis Stichtag
+  const auszug = { u, von: b.geschaeftsjahrBeginn, bis: b.stichtag };
   return (
     <>
       <p>
@@ -145,8 +167,8 @@ function BilanzAnsicht({ u, stichtag, detail }: { u: string; stichtag: string; d
       </p>
       <NichtZugeordnet konten={b.nichtZugeordnet} />
       <div className="bilanz">
-        <Seite titel="Aktiven" abschnitte={b.aktiven} total={b.summeAktiven} detail={detail} />
-        <Seite titel="Passiven" abschnitte={b.passiven} total={b.summePassiven} detail={detail} />
+        <Seite titel="Aktiven" abschnitte={b.aktiven} total={b.summeAktiven} detail={detail} auszug={auszug} />
+        <Seite titel="Passiven" abschnitte={b.passiven} total={b.summePassiven} detail={detail} auszug={auszug} />
       </div>
     </>
   );
@@ -172,7 +194,7 @@ function ErAnsicht({ u, von, bis, detail }: { u: string; von: string; bis: strin
           </tr>
         </thead>
         <tbody>
-          <Positionen positionen={e.positionen} detail={detail} />
+          <Positionen positionen={e.positionen} detail={detail} auszug={{ u, von: e.von, bis: e.bis }} />
         </tbody>
         <tfoot>
           <tr className="total">
@@ -204,7 +226,9 @@ function SaldenlisteAnsicht({ u, von, bis }: { u: string; von: string; bis: stri
       <tbody>
         {s.zeilen.map((z) => (
           <tr key={z.nummer}>
-            <td>{z.nummer}</td>
+            <td>
+              <KontoLink nummer={z.nummer} auszug={{ u, bis: s.bis, ...(s.von ? { von: s.von } : {}) }} />
+            </td>
             <td>{z.bezeichnung}</td>
             <td className="zahl">{betragAnzeigen(z.soll)}</td>
             <td className="zahl">{betragAnzeigen(z.haben)}</td>

@@ -5,7 +5,7 @@ titel: Erfolgsrechnung
 adresse: /u/$u/berichte/erfolgsrechnung
 menu: Berichtswesen › Erfolgsrechnung
 bausteine: [rahmen]
-stand: Sprint 4
+stand: Sprint 15
 ---
 
 # Erfolgsrechnung
@@ -30,7 +30,7 @@ Der letzte Tag des Zeitraums. Vorgeschlagen ist heute. Für einen Monatsvergleic
 
 **Detail nach Kontengruppen** (Kästchen)
 
-Zeigt unter jeder Position zusätzlich die Gruppen des Kontenrahmens KMU und die einzelnen Konten. So siehst du, woraus sich eine Position zusammensetzt.
+Zeigt unter jeder Position zusätzlich die Gruppen des Kontenrahmens KMU und die einzelnen Konten. So siehst du, woraus sich eine Position zusammensetzt. Ein Klick auf eine Kontonummer öffnet den Kontoauszug des Kontos für denselben Zeitraum.
 
 ## erfolgsrechnung.export
 

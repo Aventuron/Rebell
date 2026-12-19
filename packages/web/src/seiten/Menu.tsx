@@ -86,7 +86,7 @@ function gruppen(u: string): Gruppe[] {
     { titel: "Mehrwertsteuer", wenn: "mwst", punkte: [platz(u, "mwst-abrechnung"), platz(u, "mwst-vergangene"), platz(u, "mwst-umsatzabstimmung")] },
     {
       titel: "Berichtswesen",
-      punkte: [bericht(u, "bilanz", "Bilanz"), bericht(u, "erfolgsrechnung", "Erfolgsrechnung"), bericht(u, "saldenliste", "Saldenliste"), platz(u, "jahresrechnung")],
+      punkte: [bericht(u, "bilanz", "Bilanz"), bericht(u, "erfolgsrechnung", "Erfolgsrechnung"), bericht(u, "saldenliste", "Saldenliste"), { id: "kontoauszug", titel: "Kontoauszug", ziel: linkOptions({ to: "/u/$u/berichte/kontoauszug", params: { u } }) }, platz(u, "jahresrechnung")],
     },
     {
       titel: "Dokumentenarchiv",

@@ -5,7 +5,7 @@ titel: Bilanz
 adresse: /u/$u/berichte/bilanz
 menu: Berichtswesen › Bilanz
 bausteine: [rahmen]
-stand: Sprint 4
+stand: Sprint 15
 ---
 
 # Bilanz
@@ -24,7 +24,7 @@ Der Tag, auf dessen Ende die Bilanz gezeigt wird, z. B. der 31.12. für den Jahr
 
 **Detail nach Kontengruppen** (Kästchen)
 
-Zeigt unter jeder Position zusätzlich die Gruppen des Kontenrahmens KMU und die einzelnen Konten mit ihrem Saldo. So siehst du, woraus sich eine Position zusammensetzt.
+Zeigt unter jeder Position zusätzlich die Gruppen des Kontenrahmens KMU und die einzelnen Konten mit ihrem Saldo. So siehst du, woraus sich eine Position zusammensetzt. Ein Klick auf eine Kontonummer öffnet den Kontoauszug des Kontos vom Beginn des Geschäftsjahres bis zum Stichtag.
 
 ## bilanz.export
 

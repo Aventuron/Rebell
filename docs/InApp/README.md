@@ -82,6 +82,7 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `bilanz.md` | Bilanz |
 | `erfolgsrechnung.md` | Erfolgsrechnung |
 | `saldenliste.md` | Saldenliste |
+| `kontoauszug.md` | Kontoauszug |
 | `hauptbuchbelege.md` | Belegarchiv |
 | `einstellungen-unternehmen.md` | Einstellungen des Unternehmens |
 | `einstellungen-kontenplan.md` | Kontenplan (im Menu seit Sprint 10 unter «Stammdaten»; die Kennung bleibt nach Regel 3) |

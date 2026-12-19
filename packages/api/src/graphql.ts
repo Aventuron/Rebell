@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import mercurius from "mercurius";
 import { FachFehler } from "@rebell/domain";
-import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, mwstCodesListe, kontoSaldo, kostenstellenListe, kontaktpersonen, partnerListe, zahlungsbedingungenListe, protokollBuchung, profilLesen, saldenliste, bilanz, erfolgsrechnung, type Rebell } from "@rebell/db";
+import { alsFachFehler, buchungenListe, buchungLesen, kontenListe, mwstCodesListe, kontoSaldo, kostenstellenListe, kontaktpersonen, partnerListe, zahlungsbedingungenListe, protokollBuchung, profilLesen, saldenliste, bilanz, erfolgsrechnung, kontoauszug, type Rebell } from "@rebell/db";
 
 /**
  * GraphQL, nur lesend (F5): dieselben Rechte wie REST und MCP, weil jede Abfrage im Kontext
@@ -88,6 +88,13 @@ const schema = /* GraphQL */ `
   type Erfolgsrechnung { unternehmen: String! von: Datum! bis: Datum! positionen: [BerichtPosition!]! ergebnis: Betrag! nichtZugeordnet: [BerichtKonto!]! }
   type SaldenlisteZeile { nummer: String! bezeichnung: String! art: String! gruppe: String soll: Betrag! haben: Betrag! saldo: Betrag! }
   type Saldenliste { unternehmen: String! von: Datum bis: Datum! zeilen: [SaldenlisteZeile!]! summeSoll: Betrag! summeHaben: Betrag! summeSaldo: Betrag! }
+  type KontoauszugBezug { nummer: String! bezeichnung: String! }
+  type KontoauszugKonto { nummer: String! bezeichnung: String! art: String! gesperrt: Boolean! }
+  type KontoauszugSpalten { mwst: Boolean! kostenstelle: Boolean! }
+  "gegenkonto ist null, wenn die Gegenseite der Buchung mehrere Konten nennt"
+  type KontoauszugZeile { buchungId: ID! datum: Datum! belegnummer: String text: String! gegenkonto: KontoauszugBezug mwstCode: String kostenstelle: KontoauszugBezug soll: Betrag haben: Betrag saldo: Betrag! storniert: Boolean! storno: Boolean! }
+  "Kontoauszug eines Kontos; Saldo = Soll minus Haben, nur gebuchte Buchungen"
+  type Kontoauszug { unternehmen: String! konto: KontoauszugKonto! von: Datum! bis: Datum! saldovortrag: Boolean! spalten: KontoauszugSpalten! anfangssaldo: Betrag! zeilen: [KontoauszugZeile!]! summeSoll: Betrag! summeHaben: Betrag! umsatz: Betrag! endsaldo: Betrag! }
 
   type Query {
     "Unternehmen, für die der Zugang eine Rolle hat"
@@ -106,6 +113,8 @@ const schema = /* GraphQL */ `
     saldenliste(unternehmenId: ID!, von: Datum, bis: Datum!): Saldenliste!
     bilanz(unternehmenId: ID!, stichtag: Datum!): Bilanz!
     erfolgsrechnung(unternehmenId: ID!, von: Datum!, bis: Datum!): Erfolgsrechnung!
+    "ohne von: ab Beginn des Geschäftsjahres, in dem bis liegt"
+    kontoauszug(unternehmenId: ID!, konto: String!, von: Datum, bis: Datum!): Kontoauszug!
   }
   enum PartnerRolle { kunde lieferant }
 `;
@@ -161,6 +170,8 @@ export async function graphqlAnbinden(app: FastifyInstance, rebell: Rebell): Pro
         buchung: (_: unknown, a: { id: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => buchungLesen(trx, k, a.id)),
         saldenliste: (_: unknown, a: { unternehmenId: string; von?: string; bis: string }, { req }: Ctx) =>
           ausfuehren(req, (trx, k) => saldenliste(trx, k, a.unternehmenId, { bis: a.bis, ...(a.von ? { von: a.von } : {}) })),
+        kontoauszug: (_: unknown, a: { unternehmenId: string; konto: string; von?: string; bis: string }, { req }: Ctx) =>
+          ausfuehren(req, (trx, k) => kontoauszug(trx, k, a.unternehmenId, { konto: a.konto, bis: a.bis, ...(a.von ? { von: a.von } : {}) })),
         bilanz: (_: unknown, a: { unternehmenId: string; stichtag: string }, { req }: Ctx) => ausfuehren(req, (trx, k) => bilanz(trx, k, a.unternehmenId, a.stichtag)),
         erfolgsrechnung: (_: unknown, a: { unternehmenId: string; von: string; bis: string }, { req }: Ctx) =>
           ausfuehren(req, (trx, k) => erfolgsrechnung(trx, k, a.unternehmenId, a.von, a.bis)),

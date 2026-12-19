@@ -86,6 +86,7 @@ import {
   bilanz,
   erfolgsrechnung,
   saldenliste,
+  kontoauszug,
   archivPruefen,
   archivVollPruefen,
   belegEintragen,
@@ -118,6 +119,7 @@ import type { Post } from "./post.js";
 import { LAENDER } from "./laender.js";
 import { registrierungAnbinden } from "./registrierung.js";
 import { alsCsv, alsPdf, bilanzZeilen, erZeilen, saldenlisteZeilen, type Bericht } from "./bericht-export.js";
+import { kontoauszugCsv, kontoauszugPdf } from "./kontoauszug-export.js";
 
 export interface AppOptionen {
   rebell: Rebell;
@@ -1475,6 +1477,43 @@ export async function bauen(opt: AppOptionen): Promise<FastifyInstance> {
     async (req, reply) => {
       const s = await als(req, (trx, k) => saldenliste(trx, k, req.params.unternehmenId, { bis: req.query.bis, ...(req.query.von ? { von: req.query.von } : {}) }));
       return berichtAntwort(reply, req.query.format, s, () => saldenlisteZeilen(s), `saldenliste-${s.bis}`);
+    },
+  );
+
+  // Sprint 15: Kontoauszug (Kontoblatt) eines Kontos mit Anfangssaldo, laufendem Saldo und Endsaldo
+  app.get<U & { Querystring: { konto: string; von?: string; bis: string; format?: "json" | "csv" | "pdf" } }>(
+    "/v1/unternehmen/:unternehmenId/berichte/kontoauszug",
+    {
+      schema: {
+        tags: ["Berichte"],
+        summary: "Kontoauszug eines Kontos: alle gebuchten Buchungszeilen im Zeitraum mit Anfangssaldo, laufendem Saldo und Endsaldo",
+        description:
+          "Nur gebuchte Buchungen; stornierte Buchungen und Stornobuchungen erscheinen beide (Felder storniert, storno), Entwürfe nicht. " +
+          "Saldo = Soll minus Haben. Anfangssaldo: bei Bilanzkonten alle Buchungen vor «von», bei Erfolgskonten ab Beginn des Geschäftsjahres von «von». " +
+          "gegenkonto ist null, wenn die Gegenseite der Buchung mehrere Konten nennt («diverse»). Ohne «von» beginnt der Auszug am Beginn des Geschäftsjahres, in dem «bis» liegt.",
+        params: UP,
+        querystring: {
+          type: "object",
+          required: ["konto", "bis"],
+          properties: {
+            konto: { type: "string", minLength: 1, maxLength: 20, description: "Kontonummer, z. B. 1020" },
+            von: Datum,
+            bis: Datum,
+            format: { type: "string", enum: ["json", "csv", "pdf"], default: "json", description: "json, csv oder pdf" },
+          },
+        },
+        response: { ...berichtAntworten, ...fehler(400, 401, 403, 404) },
+      },
+    },
+    async (req, reply) => {
+      const a = await als(req, (trx, k) => kontoauszug(trx, k, req.params.unternehmenId, { konto: req.query.konto, bis: req.query.bis, ...(req.query.von ? { von: req.query.von } : {}) }));
+      const format = req.query.format;
+      if (!format || format === "json") return a;
+      const inhalt = format === "csv" ? kontoauszugCsv(a) : await kontoauszugPdf(a, new Date().toLocaleString("de-CH", { timeZone: "Europe/Zurich" }));
+      return reply
+        .type(format === "csv" ? "text/csv; charset=utf-8" : "application/pdf")
+        .header("content-disposition", `attachment; filename="kontoauszug-${a.konto.nummer.replace(/[^0-9A-Za-z._-]/g, "_")}-${a.von}-${a.bis}.${format}"`)
+        .send(inhalt);
     },
   );
 

@@ -587,6 +587,82 @@ describe("F8 Berichte über REST, GraphQL und Export", () => {
     expect(d.bilanz.summeAktiven).toBe(d.bilanz.summePassiven);
     expect(d.saldenliste.summeSaldo).toBe("0.00");
   });
+
+  it("Sprint 15 AK14: Kontoauszug über REST: Anfangssaldo, laufender Saldo, Endsaldo passen zur Saldenliste", async () => {
+    const sl = (await holen("saldenliste", "von=2026-01-01&bis=2026-12-31")).json();
+    const zeile = sl.zeilen.find((z: { nummer: string }) => z.nummer === "1000");
+    const r = await holen("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31");
+    expect(r.statusCode, r.body).toBe(200);
+    const a = r.json();
+    expect(a).toMatchObject({ konto: { nummer: "1000", art: "aktiv" }, von: "2026-01-01", bis: "2026-12-31", saldovortrag: true, summeSoll: zeile.soll, summeHaben: zeile.haben, umsatz: zeile.saldo });
+    expect(a.zeilen.length).toBeGreaterThan(0);
+    expect(a.zeilen.at(-1).saldo).toBe(a.endsaldo);
+    expect(Object.keys(a.zeilen[0]).sort()).toEqual(["belegnummer", "buchungId", "datum", "gegenkonto", "haben", "kostenstelle", "mwstCode", "saldo", "soll", "storniert", "storno", "text"]);
+    // Entwürfe fehlen: jede Zeile trägt eine Belegnummer
+    expect(a.zeilen.every((z: { belegnummer: string | null }) => !!z.belegnummer)).toBe(true);
+    // laufender Saldo je Zeile nachgerechnet (in Rappen)
+    let lauf = Math.round(Number(a.anfangssaldo) * 100);
+    for (const z of a.zeilen) {
+      lauf += Math.round(Number(z.soll ?? 0) * 100) - Math.round(Number(z.haben ?? 0) * 100);
+      expect(Math.round(Number(z.saldo) * 100)).toBe(lauf);
+    }
+  });
+
+  it("Sprint 15 AK13: Kontoauszug als CSV und PDF", async () => {
+    const csv = await holen("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31&format=csv");
+    expect(csv.statusCode).toBe(200);
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    expect(csv.headers["content-disposition"]).toContain('filename="kontoauszug-1000-2026-01-01-2026-12-31.csv"');
+    expect([...csv.rawPayload.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(csv.body).toMatch(/Kontoauszug 1000 /);
+    expect(csv.body).toMatch(/\r\nDatum;Beleg;Text;Gegenkonto;(MWST;)?(Kostenstelle;)?Soll;Haben;Saldo;Hinweis\r\n/);
+    expect(csv.body).toContain("2026-01-01;;Saldovortrag;");
+    expect(csv.body).toContain(";Umsatz im Zeitraum;");
+    expect(csv.body).toContain("2026-12-31;;Endsaldo;");
+    const a = (await holen("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31")).json();
+    expect(csv.body.trimEnd().split("\r\n")).toHaveLength(a.zeilen.length + 5);
+    expect(csv.body.trimEnd().endsWith(`;${a.endsaldo};`)).toBe(true);
+    const pdf = await holen("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31&format=pdf");
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.headers["content-type"]).toBe("application/pdf");
+    expect(pdf.headers["content-disposition"]).toContain('filename="kontoauszug-1000-2026-01-01-2026-12-31.pdf"');
+    expect(pdf.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
+  });
+
+  it("Sprint 15 AK15/AK16: Kontoauszug: fremder Zugang 403, unbekanntes Konto 404, ungültige Eingaben 400", async () => {
+    expect((await holen("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31", SCHLUESSEL_FREMD)).statusCode).toBe(403);
+    const unbekannt = await holen("kontoauszug", "konto=9999&von=2026-01-01&bis=2026-12-31");
+    expect(unbekannt.statusCode).toBe(404);
+    expect(unbekannt.json().code).toBe("nicht_gefunden");
+    expect((await holen("kontoauszug", "konto=1000&von=2026-12-31&bis=2026-01-01")).statusCode).toBe(400);
+    expect((await holen("kontoauszug", "von=2026-01-01&bis=2026-12-31")).statusCode).toBe(400);
+    expect((await holen("kontoauszug", "konto=1000&von=2026-01-01")).statusCode).toBe(400);
+    // ohne «von»: ab Beginn des Geschäftsjahres
+    expect((await holen("kontoauszug", "konto=1000&bis=2026-12-31")).json()).toMatchObject({ von: "2026-01-01", bis: "2026-12-31" });
+    expect((await holen("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31&format=xls")).statusCode).toBe(400);
+    expect((await app.inject({ method: "GET", url: pfad("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31") })).statusCode).toBe(401);
+  });
+
+  it("Sprint 15 AK14: Kontoauszug über GraphQL liefert dasselbe wie REST", async () => {
+    const r = await app.inject({
+      method: "POST",
+      url: "/v1/graphql",
+      headers: kopf(SCHLUESSEL_ENTWURF),
+      payload: {
+        query: `query($u: ID!) {
+          kontoauszug(unternehmenId: $u, konto: "1000", von: "2026-01-01", bis: "2026-12-31") {
+            unternehmen konto { nummer bezeichnung art gesperrt } von bis saldovortrag spalten { mwst kostenstelle } anfangssaldo summeSoll summeHaben umsatz endsaldo
+            zeilen { buchungId datum belegnummer text gegenkonto { nummer bezeichnung } mwstCode kostenstelle { nummer bezeichnung } soll haben saldo storniert storno }
+          }
+        }`,
+        variables: { u: u1 },
+      },
+    });
+    expect(r.json().errors, r.body).toBeUndefined();
+    expect(r.statusCode, r.body).toBe(200);
+    const rest = (await holen("kontoauszug", "konto=1000&von=2026-01-01&bis=2026-12-31")).json();
+    expect(r.json().data.kontoauszug).toEqual(rest);
+  });
 });
 
 describe("F8 PDF-Export", () => {

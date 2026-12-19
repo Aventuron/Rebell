@@ -406,3 +406,7 @@ form.erweitert .summen { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; ali
 fieldset.maske { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.maske:disabled input, fieldset.maske:disabled select { opacity: 1; color: var(--tinte); background: var(--grund, transparent); cursor: default; }
 form.erweitert td small.abweichung { color: var(--tinte); }
+
+/* Sprint 15: Kontoauszug */
+.kontowahl { display: inline-flex; gap: 0.4rem; align-items: center; }
+table.kontoauszug tr.abschnitt td, table.kontoauszug tfoot td { white-space: nowrap; }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { AlertDialog, Dialog } from "radix-ui";
 import { api, kontoText, type Konto, type KontoArt, type KontoEingabe, type KontoKostenstelle, type KontoMwst, type SammelAktion, type SammelaktionEingabe, type SammelaktionErgebnis, type Sammelkonto } from "../api.js";
 import { imKontobereich } from "../eingabe.js";
@@ -493,6 +493,14 @@ function KontoDialog({ u, konto, mitKostenstelle, vergeben, schliessen, fertig }
         <Dialog.Overlay className="overlay" />
         <Dialog.Content className="dialog hoch" aria-describedby={undefined}>
           <Dialog.Title>{konto ? (nurLesen ? `Konto ${konto.nummer} (gesperrt)` : `Konto ${konto.nummer} bearbeiten`) : "Konto anlegen"}</Dialog.Title>
+          {/* Sprint 15: aus dem Kontenplan zum Kontoauszug (die Nummer in der Tabelle öffnet dieses Fenster) */}
+          {konto && (
+            <p>
+              <Link to="/u/$u/berichte/kontoauszug" params={{ u }} search={{ konto: konto.nummer }}>
+                Kontoauszug öffnen
+              </Link>
+            </p>
+          )}
           <form onSubmit={speichern} className="formular">
            <fieldset className="ohne-rahmen" disabled={nurLesen}>
             <div className="paar schmal-breit">
