@@ -100,7 +100,7 @@ test("AK1: Kreditoren › Buchung erfassen öffnet die Eingangsliste; ohne Schal
   await expect(seite.getByText("Noch keine Rechnung.")).toBeVisible();
 });
 
-test("AK5, AK12: Schalter aus: nur der QR-Code wird gelesen; IBAN und Betrag sind vorabgefüllt, der Lieferant über die IBAN erkannt", async () => {
+test("AK5, AK10: Schalter aus: nur der QR-Code wird gelesen; IBAN und Betrag sind vorabgefüllt, der Lieferant über die IBAN erkannt", async () => {
   await hochladen("nur-qr");
   await expect(zeile("nur-qr").locator(".status")).toHaveText("bereit zur Prüfung", { timeout: 20_000 });
   await expect(zeile("nur-qr")).toContainText("Papeterie Zumstein AG");
@@ -114,7 +114,7 @@ test("AK5, AK12: Schalter aus: nur der QR-Code wird gelesen; IBAN und Betrag sin
   await expect(seite.locator("canvas")).toBeVisible();
 });
 
-test("AK5: der Inhaber schaltet «Rechnungen durch KI auslesen» in den Einstellungen ein; der Hinweis nennt Anthropic und die USA", async () => {
+test("AK27: der Inhaber schaltet «Rechnungen durch KI auslesen» in den Einstellungen ein; der Hinweis nennt Anthropic und die USA", async () => {
   await seite.goto(`/u/${u}/einstellungen`);
   const haken = seite.getByLabel("Rechnungen durch KI auslesen");
   await expect(haken).not.toBeChecked();
@@ -126,7 +126,7 @@ test("AK5: der Inhaber schaltet «Rechnungen durch KI auslesen» in den Einstell
   await expect(seite.locator(".ablage")).toContainText("Die Atomic-Agents lesen jede Rechnung im Hintergrund");
 });
 
-test("AK2, AK8: mehrere PDF auf einmal; die Liste zeigt «wird gelesen», danach «bereit zur Prüfung» bzw. «Fehler» mit Grund", async () => {
+test("AK1, AK2, AK3: mehrere PDF auf einmal; die Liste zeigt «wird gelesen», danach «bereit zur Prüfung» bzw. «Fehler» mit Grund", async () => {
   await hochladen("bekannt", "offerte");
   await expect(zeile("bekannt")).toBeVisible();
   await expect(zeile("offerte")).toBeVisible();
@@ -141,13 +141,13 @@ test("AK2, AK8: mehrere PDF auf einmal; die Liste zeigt «wird gelesen», danach
   await axe("Eingangsliste hell");
 });
 
-test("AK3: dasselbe PDF nochmals hochladen wird gemeldet und nicht nochmals gelesen", async () => {
+test("AK4: dasselbe PDF nochmals hochladen wird gemeldet und nicht nochmals gelesen", async () => {
   await hochladen("bekannt");
   await expect(seite.getByText("bekannt.pdf: Dieses PDF steht schon in der Liste")).toBeVisible();
   await expect(zeile("bekannt")).toHaveCount(1);
 });
 
-test("AK9, AK10: Prüfmaske: Abgleich, Confidence je Feld, Klick ins Feld markiert die Fundstelle im PDF", async () => {
+test("AK16, AK17: Prüfmaske: Abgleich, Confidence je Feld, Klick ins Feld markiert die Fundstelle im PDF", async () => {
   await oeffnen("bekannt");
   await expect(seite.locator("[data-abgleich=eindeutig]")).toContainText("Papeterie Zumstein AG erkannt über die UID oder MWST-ID");
   await expect(seite.locator("[data-abgleich=eindeutig]")).toContainText("Die IBAN gehört zu diesem Lieferanten");
@@ -170,7 +170,7 @@ test("AK9, AK10: Prüfmaske: Abgleich, Confidence je Feld, Klick ins Feld markie
   await axe("Prüfmaske hell");
 });
 
-test("AK7: «Alle gelesenen Werte» zeigt jeden Wert mit Quelle, Confidence und Fundstelle", async () => {
+test("AK23: «Alle gelesenen Werte» zeigt jeden Wert mit Quelle, Confidence und Fundstelle", async () => {
   await seite.getByRole("button", { name: "Alle gelesenen Werte" }).click();
   const dialog = seite.getByRole("dialog", { name: "Alle gelesenen Werte" });
   await expect(dialog.locator("tbody tr").filter({ hasText: "Bruttobetrag" }).first()).toContainText("216.20");
@@ -182,7 +182,7 @@ test("AK7: «Alle gelesenen Werte» zeigt jeden Wert mit Quelle, Confidence und 
   await expect(seite.locator("[data-fundstelle-text]")).toContainText("Markiert: MWST-ID");
 });
 
-test("AK17, AK18: Kontierung je MWST-Satz (Vorgabe) oder je Rechnungsposition; Netto, MWST und Brutto werden gerechnet; Summe gegen die Rechnung", async () => {
+test("AK18, AK19: Kontierung je MWST-Satz (Vorgabe) oder je Rechnungsposition; Netto, MWST und Brutto werden gerechnet; Summe gegen die Rechnung", async () => {
   const zeilen = seite.locator("table.kontierung tbody tr");
   await expect(zeilen).toHaveCount(1);
   await expect(seite.getByLabel("Zeile 1 Netto")).toHaveValue("200.00");
@@ -210,7 +210,7 @@ test("AK17, AK18: Kontierung je MWST-Satz (Vorgabe) oder je Rechnungsposition; N
   await expect(seite.locator("[data-summe]")).toContainText("stimmt überein");
 });
 
-test("AK19, AK20: ohne Gegenkonto abgelehnt; «Als Entwurf speichern» legt den Buchungsentwurf an (Aufwand und Vorsteuer an Kreditoren), die Liste zeigt «erfasst»", async () => {
+test("AK20: ohne Gegenkonto abgelehnt; «Als Entwurf speichern» legt den Buchungsentwurf an (Aufwand und Vorsteuer an Kreditoren), die Liste zeigt «erfasst»", async () => {
   await seite.getByRole("button", { name: "Als Entwurf speichern" }).click();
   await expect(seite.locator(".s16 p.fehler")).toContainText("Gegenkonto");
   await seite.getByLabel("Zeile 1 Gegenkonto").fill(aufwand);
@@ -275,7 +275,7 @@ test("AK14: bekannter Lieferant mit neuer Adresse: Vorschlag «Stammdaten aktual
   expect([p.strasse, p.hausnummer]).toEqual(["Neuengasse", "14"]);
 });
 
-test("Verwerfen nimmt die Rechnung aus der Liste; «Rechnung ohne PDF erfassen» öffnet die leere Maske", async () => {
+test("AK22: Verwerfen nimmt die Rechnung aus der Liste; «Rechnung ohne PDF erfassen» öffnet die leere Maske", async () => {
   await seite.getByRole("button", { name: "Verwerfen" }).click();
   await seite.getByRole("alertdialog").getByRole("button", { name: "Verwerfen" }).click();
   await expect(seite.getByRole("heading", { level: 1, name: "Buchung erfassen" })).toBeVisible();
@@ -287,7 +287,7 @@ test("Verwerfen nimmt die Rechnung aus der Liste; «Rechnung ohne PDF erfassen»
   await axe("Maske ohne PDF");
 });
 
-test("Barrierefreiheit in der Ansicht Retro: Eingangsliste und Prüfmaske", async () => {
+test("AK29: Barrierefreiheit in der Ansicht Retro: Eingangsliste und Prüfmaske", async () => {
   expect(await setzen({ ansicht: "retro" })).toBe(200);
   await liste();
   await expect(seite.locator("html")).toHaveAttribute("data-ansicht", "retro");

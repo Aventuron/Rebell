@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import PDFDocument from "pdfkit";
+import { rechnungSeiteAlsBild } from "./rechnung-pdf.js";
 
 export interface TestQr {
   iban?: string;
@@ -74,6 +75,22 @@ export async function testRechnungPdf(r: TestRechnung): Promise<Buffer> {
     // 46 mm Kantenlänge wie im Zahlteil
     const kante = 130;
     doc.save().translate(60, 640).scale(kante / qr.groesse).path(qr.pfad).fill("#000000").restore();
+  }
+  doc.end();
+  await fertig;
+  return Buffer.concat(teile);
+}
+
+/** Dieselbe Rechnung als Scan: jede Seite nur noch ein Bild, keine Textlage */
+export async function rechnungAlsScan(pdf: Uint8Array): Promise<Buffer> {
+  const erste = await rechnungSeiteAlsBild(pdf, 1);
+  const doc = new PDFDocument({ size: [erste.breite, erste.hoehe], margin: 0, autoFirstPage: false, info: { Title: "Testrechnung (Scan)", CreationDate: new Date("2026-01-01T00:00:00Z") } });
+  const teile: Buffer[] = [];
+  doc.on("data", (t: Buffer) => teile.push(t));
+  const fertig = new Promise<void>((ok) => doc.on("end", ok));
+  for (let s = 1; s <= erste.seiten; s++) {
+    const bild = s === 1 ? erste : await rechnungSeiteAlsBild(pdf, s);
+    doc.addPage({ size: [bild.breite, bild.hoehe], margin: 0 }).image(bild.png, 0, 0, { width: bild.breite, height: bild.hoehe });
   }
   doc.end();
   await fertig;

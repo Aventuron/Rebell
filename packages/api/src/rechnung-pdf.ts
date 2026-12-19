@@ -82,3 +82,20 @@ export async function qrCodeLesen(inhalt: Uint8Array): Promise<{ qr: SwissQr; se
     await doc.loadingTask.destroy();
   }
 }
+
+/** Eine Seite als PNG (für Tests und die Messung: Rechnung als Scan ohne Textlage) */
+export async function rechnungSeiteAlsBild(inhalt: Uint8Array, seitenNr = 1, massstab = 2): Promise<{ png: Buffer; breite: number; hoehe: number; seiten: number }> {
+  const doc = await oeffnen(inhalt);
+  try {
+    const seite = await doc.getPage(seitenNr);
+    const sicht = seite.getViewport({ scale: massstab });
+    const flaeche = createCanvas(Math.ceil(sicht.width), Math.ceil(sicht.height));
+    const ctx = flaeche.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, flaeche.width, flaeche.height);
+    await seite.render({ canvasContext: ctx as unknown as CanvasRenderingContext2D, viewport: sicht, canvas: flaeche as unknown as HTMLCanvasElement }).promise;
+    return { png: flaeche.toBuffer("image/png"), breite: sicht.width / massstab, hoehe: sicht.height / massstab, seiten: doc.numPages };
+  } finally {
+    await doc.loadingTask.destroy();
+  }
+}

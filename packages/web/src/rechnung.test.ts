@@ -9,7 +9,8 @@ describe("Kontierungszeile rechnen", () => {
     expect(["100", "1'234.5", "-12,30", "0", " 49.90 ", "abc", "", "1.234"].map(rechnungBetragLesen)).toEqual(["100.00", "1234.50", "-12.30", "0.00", "49.90", null, null, null]);
   });
 
-  it("Netto eingeben: MWST und Brutto werden gerechnet (kaufmännisch auf Rappen)", () => {
+  it("AK19: Netto eingeben: MWST und Brutto werden gerechnet (kaufmännisch auf Rappen; 8.1 %, 2.6 %, 3.8 %)", () => {
+    expect(zeileRechnen(z({ netto: "185.00" }), "netto", "3.8")).toMatchObject({ mwst: "7.03", brutto: "192.03" });
     expect(zeileRechnen(z({ netto: "100.00" }), "netto", "8.1")).toMatchObject({ netto: "100.00", mwst: "8.10", brutto: "108.10" });
     expect(zeileRechnen(z({ netto: "58.79" }), "netto", "8.1")).toMatchObject({ mwst: "4.76", brutto: "63.55" });
     expect(zeileRechnen(z({ netto: "-20.00" }), "netto", "2.6")).toMatchObject({ mwst: "-0.52", brutto: "-20.52" });

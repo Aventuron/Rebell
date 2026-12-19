@@ -12,7 +12,7 @@ describe("PDF einer Lieferantenrechnung", () => {
     await expect(rechnungPdfPruefen(lang)).rejects.toMatchObject({ code: "beleg_kein_pdf", detail: expect.stringContaining("21 Seiten") });
   });
 
-  it("AK12: liest den Swiss-QR-Code samt Swico-Angaben und nennt die Seite", async () => {
+  it("AK10: liest den Swiss-QR-Code samt Swico-Angaben und nennt die Seite", async () => {
     const pdf = await testRechnungPdf({
       zeilen: ["Muster & Söhne AG", "Rechnung 2026-17"],
       weitereSeiten: ["Zahlteil"],

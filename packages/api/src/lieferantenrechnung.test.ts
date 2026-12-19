@@ -211,7 +211,7 @@ describe("Atomic-Agents lesen im Hintergrund (Schalter ein)", () => {
     expect(d.zeilenJeSatz[0]).toMatchObject({ netto: "100.00", mwst: "8.10", brutto: "108.10" });
   });
 
-  it("AK3: dasselbe PDF nochmals: 200 bereitsVorhanden, kein weiterer Aufruf", async () => {
+  it("AK4: dasselbe PDF nochmals: 200 bereitsVorhanden, kein weiterer Aufruf", async () => {
     const r = await hochladen(inhalt);
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ id: rechnungId, bereitsVorhanden: true });
