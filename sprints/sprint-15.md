@@ -1,11 +1,11 @@
 # Sprint 15: Kontoauszug
 
-Stand 19.12.2026 · Inhalt von Reto bestimmt (19.12.2026) · wartet auf die Abnahme durch Reto
+Stand 19.12.2026 · Inhalt von Reto bestimmt (19.12.2026) · von Reto abgenommen am 19.12.2026
 
 | | |
 | --- | --- |
 | Sprint-Ziel | Unter Berichtswesen gibt es den Menupunkt «Kontoauszug». Er zeigt für ein gewähltes Konto alle gebuchten Buchungen eines Zeitraums, mit Anfangssaldo, laufendem Saldo und Endsaldo. Von jeder Zeile gelangt man zur Buchung und ihren Belegen, und von den Kontonummern in den übrigen Berichten gelangt man zum Kontoauszug. |
-| Ablauf | Reto sagt, was gemacht wird (Sprint-Idee «Kontoauszug»); Klärung in sechs einzelnen Fragen; Vorschlag mit Bildschirmentwürfen; Startfreigabe (19.12.2026, «passt»); Tests zuerst, dann Bau; erst Retos Ok schliesst den Sprint ab. |
+| Ablauf | Reto sagt, was gemacht wird (Sprint-Idee «Kontoauszug»); Klärung in sechs einzelnen Fragen; Vorschlag mit Bildschirmentwürfen; Startfreigabe (19.12.2026, «passt»); Tests zuerst, dann Bau; Abnahme durch Reto am 19.12.2026 («passt»). |
 | Daten | Nur Testdaten |
 
 ## Umfang
@@ -33,7 +33,7 @@ Nicht in diesem Sprint: Kontobereich (mehrere Konten in einem Auszug, Ausdruck a
 
 ## Festlegungen von Claude
 
-Nr. 1 bis 9 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt. Nr. 10 bis 16 kamen beim Bauen dazu und werden Reto zur Abnahme vorgelegt.
+Nr. 1 bis 9 standen im Vorschlag und sind mit Retos Startfreigabe bestätigt. Nr. 10 bis 16 kamen beim Bauen dazu; sie wurden Reto zur Abnahme vorgelegt und sind mit der Abnahme vom 19.12.2026 bestätigt.
 
 1. Der Saldo wird wie in der Saldenliste als Soll minus Haben gezeigt. Ein Haben-Überschuss (üblich bei Passiven und Ertrag) erscheint mit Minuszeichen.
 2. Steuerzeilen, die Rebell selbst ergänzt hat (zum Beispiel auf dem Vorsteuerkonto), erscheinen im Auszug des Steuerkontos wie jede andere Zeile, mit dem MWST-Code der Buchung.
@@ -87,18 +87,18 @@ Lokal grün am 19.12.2026: Typprüfung aller Pakete, Fachlogik 57 Tests, Datenba
 
 1. Keine Migration, keine neuen Werte in der SOPS-Datei, kein neuer Dienst. Geändert sind `api` und `web`.
 2. Ausrollen auf die Testumgebung mit `infra/scripts/deploy.sh test`.
+3. Am 19.12.2026 mit Retos Ja zur Abnahme auf die Testumgebung ausgerollt (Stand fe407f2): nur `api-test` und `web-test` neu erstellt, Gesundheitsprüfung in Ordnung, Beta unberührt. Nach dem Merge folgt die Testumgebung wieder `main`.
 
 ## Checkliste vor Abschluss
 
-Wird bei der Abnahme mit Reto abgehakt.
+Bei der Abnahme mit Reto am 19.12.2026 abgehakt.
 
-- [ ] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
-- [ ] `dokumentation/`: `05-API-und-MCP.md` (Endpunkt `berichte/kontoauszug`, GraphQL-Abfrage `kontoauszug`, Werkzeug `bericht_abrufen`); `00`, `03`, `04` und `README.md` geprüft, keine Änderung nötig (kein neues Datenmodell)
-- [ ] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitte 2 und 3), `docs/support/wissensbasis.md` (vier neue Fragen zum Kontoauszug), `docs/InApp/kontoauszug.md` (neu), `README.md`, `saldenliste.md`, `bilanz.md`, `erfolgsrechnung.md`, `einstellungen-kontenplan.md`
-- [ ] `sprints/`: dieses Dokument
+- [x] Technologie-Stack: unverändert (`dokumentation/01-Technologie-Stack.md` und `02-Infrastruktur.md` geprüft, keine Änderung nötig)
+- [x] `dokumentation/`: `05-API-und-MCP.md` (Endpunkt `berichte/kontoauszug`, GraphQL-Abfrage `kontoauszug`, Werkzeug `bericht_abrufen`); `00`, `03`, `04` und `README.md` geprüft, keine Änderung nötig (kein neues Datenmodell)
+- [x] `docs/`: `docs/kunden/erste-schritte.md` (Abschnitte 2 und 3), `docs/support/wissensbasis.md` (vier neue Fragen zum Kontoauszug), `docs/InApp/kontoauszug.md` (neu), `README.md`, `saldenliste.md`, `bilanz.md`, `erfolgsrechnung.md`, `einstellungen-kontenplan.md`
+- [x] `sprints/`: dieses Dokument
 
 ## Offenes
 
-- Kontenplan: Der Weg zum Kontoauszug führt über das Fenster des Kontos statt über die Kontonummer (Festlegung 10). Reto entscheidet bei der Abnahme, ob das so bleibt.
 - Saldo von Erfolgskonten über die Jahresgrenze: mit dem Jahresabschluss neu zu prüfen (siehe «Fachliche Hinweise»).
 - Die In-App-Hilfe ist geschrieben, aber noch nicht in die Oberfläche eingebunden (wie bisher).
