@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { api, type Journalzeile, type Konto, type Status, type SteuerVorschau, type Zeile } from "../api.js";
+import { api, type Beleg, type Journalzeile, type Konto, type Status, type SteuerVorschau, type Zeile } from "../api.js";
 import { betragAnzeigen, betragLesen, datumAnzeigen, datumLesen, differenz, heute, summe } from "../eingabe.js";
 import { KontoListe, KostenstellenListe, MwstCodeListe, mwstCodeGilt, mwstSeite, useKonten, useKostenstellen, useMwstCodes } from "./konten.js";
+import { BelegeBeimErfassen, belegeVerknuepfen } from "./Belege.js";
 import { BETRAGSART, satzText } from "./Mehrwertsteuer.js";
 
 const STATUS: Record<Status, string> = { entwurf: "Entwurf", gebucht: "gebucht", storniert: "storniert" };
 
-/** Journal im Raster: oben die Erfassungszeile (nur Tastatur), darunter die Buchungen */
+/** Journal im Raster: die Buchungen mit Filter. Erfasst wird unter Hauptbuch › Buchung erfassen einfach/erweitert (Sprint 14). */
 export function Journal() {
   const { u } = useParams({ from: "/u/$u/journal" });
   const [filter, setFilter] = useState<Status | "">("");
@@ -24,7 +25,6 @@ export function Journal() {
   return (
     <>
       <h1>Journal</h1>
-      <Erfassung u={u} />
       <div className="werkzeuge">
         <label>
           Anzeigen{" "}
@@ -79,7 +79,6 @@ function JournalZeile({ u, b }: { u: string; b: Journalzeile }) {
   const erfasst = b.zeilen.filter((z) => z.mwstBezugZeile == null);
   const soll = erfasst.filter((z) => z.seite === "S");
   const haben = erfasst.filter((z) => z.seite === "H");
-  const einfach = soll.length === 1 && haben.length === 1;
   const codes = [...new Set(erfasst.map((z) => z.mwstCode).filter((c): c is string => !!c))];
   return (
     <tr className={b.status} data-id={b.id}>
@@ -91,8 +90,8 @@ function JournalZeile({ u, b }: { u: string; b: Journalzeile }) {
         </Link>
         {b.quelle === "mcp" && <span className="marke">aus Claude</span>}
       </td>
-      <td>{einfach ? soll[0]!.kontoNummer : `${soll.length} Konten`}</td>
-      <td>{einfach ? haben[0]!.kontoNummer : `${haben.length} Konten`}</td>
+      <td>{soll.length === 1 ? soll[0]!.kontoNummer : `${soll.length} Konten`}</td>
+      <td>{haben.length === 1 ? haben[0]!.kontoNummer : `${haben.length} Konten`}</td>
       <td>{codes.join(", ")}</td>
       <td className="zahl">{betragAnzeigen(summe(b.zeilen.filter((z) => z.seite === "S").map((z) => z.betrag)))}</td>
       <td><span className={`status ${b.status}`}>{STATUS[b.status]}</span></td>
@@ -123,6 +122,7 @@ export function Erfassung({ u }: { u: string }) {
   const unternehmen = useQuery({ queryKey: ["unternehmen"], queryFn: api.unternehmen });
   // Kostenstellen gibt es beim Erfassen nur, wenn das Unternehmen sie aktiviert hat (Einstellungen › Unternehmen)
   const kostenstellenAktiv = unternehmen.data?.find((x) => x.id === u)?.kostenstellen_aktiv === true;
+  const mwstPflichtig = (unternehmen.data?.find((x) => x.id === u)?.mwst_methode ?? "keine") !== "keine";
   const [kostenstelle, setKostenstelle] = useState("");
   const [bezug, setBezug] = useState(heute());
   const [datum, setDatum] = useState(datumAnzeigen(heute()));
@@ -132,6 +132,7 @@ export function Erfassung({ u }: { u: string }) {
   const [betrag, setBetrag] = useState("");
   const [fehler, setFehler] = useState("");
   const textFeld = useRef<HTMLInputElement>(null);
+  const [belege, setBelege] = useState<Beleg[]>([]);
   // Sprint 11: MWST-Code der Buchung und Steuerbetrag (leer: der gerechnete gilt)
   const mwstCodes = useMwstCodes(u);
   const [mwst, setMwst] = useState("");
@@ -181,6 +182,26 @@ export function Erfassung({ u }: { u: string }) {
 
   const erfassen = useMutation({
     mutationFn: async (b: Parameters<typeof api.erfassen>[1] & { mitSteuer?: { zeile: Zeile; kostenstelleId: (seite: "S" | "H") => string | null } }) => {
+      const neu = await anlegen(b);
+      return belegeVerknuepfen(u, belege, neu.id);
+    },
+    onSuccess: (belegFehler) => {
+      setFehler(belegFehler);
+      setBelege([]);
+      setText("");
+      setSoll("");
+      setHaben("");
+      setBetrag("");
+      setKostenstelle("");
+      setMwst("");
+      setMwstGewaehlt(false);
+      setSteuer("");
+      textFeld.current?.focus();
+      return Promise.all([qc.invalidateQueries({ queryKey: ["journal", u] }), qc.invalidateQueries({ queryKey: ["belege", u] })]);
+    },
+    onError: (e) => setFehler(e.message),
+  });
+  async function anlegen(b: Parameters<typeof api.erfassen>[1] & { mitSteuer?: { zeile: Zeile; kostenstelleId: (seite: "S" | "H") => string | null } }) {
       const { mitSteuer, ...buchung } = b;
       if (!mitSteuer) return api.erfassen(u, buchung);
       // Mit MWST-Code: Rebell rechnet die Steuer; die Gegenzeile trägt, was Soll und Haben ausgleicht
@@ -191,21 +212,7 @@ export function Erfassung({ u }: { u: string }) {
         { kontoId: g.konto.id, seite: g.seite, betrag: g.betrag, kostenstelleId: mitSteuer.kostenstelleId(g.seite) },
       ];
       return api.erfassen(u, { ...buchung, zeilen: zeilen.sort((x, y) => (x.seite === y.seite ? 0 : x.seite === "S" ? -1 : 1)) });
-    },
-    onSuccess: () => {
-      setText("");
-      setSoll("");
-      setHaben("");
-      setBetrag("");
-      setKostenstelle("");
-      setMwst("");
-      setMwstGewaehlt(false);
-      setSteuer("");
-      textFeld.current?.focus();
-      return qc.invalidateQueries({ queryKey: ["journal", u] });
-    },
-    onError: (e) => setFehler(e.message),
-  });
+  }
 
   function speichern(e: FormEvent) {
     e.preventDefault();
@@ -238,6 +245,14 @@ export function Erfassung({ u }: { u: string }) {
     // MWST-Code: muss es geben und am Buchungsdatum wählbar sein; die Konten müssen ihn zulassen oder verlangen
     if (mwst.trim() && !code) return setFehler(`MWST-Code ${mwst.trim()} gibt es nicht`);
     if (code && !mwstCodeGilt(code, d)) return setFehler(code.gesperrt ? `MWST-Code ${code.code} ist gesperrt` : `MWST-Code ${code.code} ist am ${datumAnzeigen(d)} nicht gültig`);
+    // Sprint 14: ist der Code auf den Konten erlaubt (MWST Ja/Nein/Optional je Konto; nur bei MWST-pflichtigen Unternehmen)
+    if (mwstPflichtig) {
+      const zeileMitCode = code ? (mwstSeite(s, h, code) === "S" ? s : h) : null;
+      if (zeileMitCode && zeileMitCode.mwst === "nein") return setFehler(`Auf den Konten ${s.nummer} und ${h.nummer} ist kein MWST-Code erlaubt`);
+      const verlangt = [s, h].filter((k) => k.mwst === "ja" && k !== zeileMitCode);
+      if (verlangt.length > 0)
+        return setFehler(code ? `Konto ${verlangt[0]!.nummer} verlangt ebenfalls einen MWST-Code: bitte unter «Buchung erfassen erweitert» erfassen` : `Konto ${verlangt[0]!.nummer} verlangt einen MWST-Code`);
+    }
     if (steuer.trim() && !steuerGelesen) return setFehler("Steuer ungültig (z. B. 8.10)");
     if (steuerGelesen && !code) return setFehler("Steuer ohne MWST-Code");
     setBezug(d);
@@ -332,6 +347,7 @@ export function Erfassung({ u }: { u: string }) {
           <small>{kst.nachNummer.get(kostenstelle.trim())?.bezeichnung ?? ""}</small>
         </label>
       )}
+      <BelegeBeimErfassen u={u} belege={belege} setBelege={setBelege} />
       <button disabled={erfassen.isPending}>Erfassen (Enter)</button>
       <KontoListe konten={konten.liste} />
       <KostenstellenListe liste={kst.liste} am={tag} />

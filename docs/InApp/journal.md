@@ -4,13 +4,13 @@ kennung: journal
 titel: Journal
 adresse: /u/$u/journal
 menu: Hauptbuch › Journal
-bausteine: [rahmen, erfassung]
-stand: Sprint 11
+bausteine: [rahmen]
+stand: Sprint 14
 ---
 
 # Journal
 
-Das Journal zeigt alle Buchungen des Unternehmens, die neusten zuoberst. Oben erfasst du neue Buchungen, darunter gibst du Entwürfe frei und öffnest einzelne Buchungen.
+Das Journal zeigt alle Buchungen des Unternehmens, die neusten zuoberst. Hier gibst du Entwürfe frei und öffnest einzelne Buchungen. Erfasst wird unter «Hauptbuch › Buchung erfassen einfach» und «Buchung erfassen erweitert».
 
 Eine Buchung ist zuerst ein **Entwurf**: Du kannst sie noch ändern oder löschen, und in Bilanz und Erfolgsrechnung zählt sie nicht. Mit dem Freigeben wird sie **gebucht** und bekommt eine Belegnummer. Gebuchtes lässt sich nicht mehr ändern, nur noch stornieren.
 
@@ -36,7 +36,7 @@ Die Belegnummer. Rebell vergibt sie fortlaufend beim Freigeben. Entwürfe haben 
 
 **Text** (Spalte)
 
-Der Buchungstext. Ein Klick darauf öffnet die Buchung mit allen Zeilen, Belegen und dem Änderungsprotokoll. Die Marke «aus Claude» zeigt, dass die Buchung über Claude erfasst wurde.
+Der Buchungstext. Ein Klick darauf öffnet die Buchung in der Maske «Buchung erfassen erweitert», mit allen Zeilen, Belegen und dem Änderungsprotokoll. Einen Entwurf änderst du dort; Gebuchtes ist nur lesbar. Die Marke «aus Claude» zeigt, dass die Buchung über Claude erfasst wurde.
 
 ## journal.soll
 

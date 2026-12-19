@@ -177,7 +177,7 @@ test("AK5/AK6: sperren und aktivieren; gesperrt ist nichts änderbar, und das Ko
   const nav = seite.getByRole("navigation", { name: "Unternehmens-Menu" });
   const hb = nav.locator("details").filter({ has: seite.locator("summary", { hasText: /^Hauptbuch$/ }) });
   if (!(await hb.evaluate((d) => (d as HTMLDetailsElement).open))) await hb.locator("summary").click();
-  await hb.getByRole("link", { name: "Buchung erfassen", exact: true }).click();
+  await hb.getByRole("link", { name: "Buchung erfassen einfach", exact: true }).click();
   await expect(seite.locator("datalist#konten option[value='1020']")).toHaveCount(1);
   await expect(seite.locator("datalist#konten option[value='6589']")).toHaveCount(0);
   await seite.goBack();

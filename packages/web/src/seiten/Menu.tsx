@@ -76,7 +76,8 @@ function gruppen(u: string): Gruppe[] {
       titel: "Hauptbuch",
       punkte: [
         { id: "journal", titel: "Journal", ziel: linkOptions({ to: "/u/$u/journal", params: { u } }) },
-        { id: "buchung-erfassen", titel: "Buchung erfassen", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
+        { id: "buchung-erfassen", titel: "Buchung erfassen einfach", ziel: linkOptions({ to: "/u/$u/buchung-erfassen", params: { u } }) },
+        { id: "buchung-erfassen-erweitert", titel: "Buchung erfassen erweitert", ziel: linkOptions({ to: "/u/$u/buchung-erfassen-erweitert", params: { u } }) },
       ],
     },
     { titel: "Debitoren", wenn: "debitoren", punkte: [platz(u, "debitoren-buchung"), platz(u, "debitoren-offene-posten"), platz(u, "debitoren-mahnlauf")] },
@@ -326,13 +327,13 @@ export function Home() {
   );
 }
 
-/** Hauptbuch › Buchung erfassen: dieselbe Erfassungszeile wie im Journal, als eigene Seite */
+/** Hauptbuch › Buchung erfassen einfach: eine Zeile Soll an Haben (Sprint 14: das Journal erfasst nicht mehr) */
 export function BuchungErfassen() {
   const { u } = useParams({ from: "/u/$u/buchung-erfassen" });
   return (
     <>
       <p className="hinweis brotkrumen">Hauptbuch</p>
-      <h1>Buchung erfassen</h1>
+      <h1>Buchung erfassen einfach</h1>
       <Erfassung u={u} />
       <p className="hinweis">
         Die Buchung wird als Entwurf gespeichert und erscheint im{" "}

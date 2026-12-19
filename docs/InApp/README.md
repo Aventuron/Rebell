@@ -62,7 +62,9 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | Datei | Seite oder Baustein |
 | --- | --- |
 | `rahmen.md` | Baustein: Kopfzeile, Unternehmens-Menu, Favoriten, Kunden-Menu, Ansicht und Dichte, Kurzbefehle |
-| `erfassung.md` | Baustein: Erfassungszeile für Buchungen |
+| `erfassung.md` | Baustein: Erfassungszeile für Buchungen («Buchung erfassen einfach») |
+| `maske.md` | Baustein: Maske «Buchung erfassen erweitert» (neue Buchung, Entwurf, Gebuchtes nur lesbar) |
+| `belegauswahl.md` | Baustein: Belege beim Erfassen und Auswahlfenster «Bestehenden Beleg verknüpfen» |
 | `anmelden.md` | Anmelden |
 | `registrieren.md` | Registrieren |
 | `email-bestaetigen.md` | E-Mail-Adresse bestätigen |
@@ -74,7 +76,8 @@ Arten von Elementen: Feld, Auswahl, Kästchen, Schaltfläche, Link, Spalte, Anze
 | `profil-email-bestaetigen.md` | Neue E-Mail-Adresse bestätigen |
 | `sicherheit.md` | Sicherheit (Zwei-Faktor-Anmeldung) |
 | `journal.md` | Journal |
-| `buchung-erfassen.md` | Buchung erfassen |
+| `buchung-erfassen.md` | Buchung erfassen einfach (die Kennung bleibt nach Regel 3) |
+| `buchung-erfassen-erweitert.md` | Buchung erfassen erweitert |
 | `buchung.md` | Einzelne Buchung |
 | `bilanz.md` | Bilanz |
 | `erfolgsrechnung.md` | Erfolgsrechnung |

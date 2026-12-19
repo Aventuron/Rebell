@@ -182,7 +182,8 @@ test("AK6: Buchung erfassen mit MWST-Code: Steuer gerechnet, «So wird gebucht»
   await j.getByRole("link", { name: "Beratung Kunde Muster" }).click();
   const e = seite.getByRole("form", { name: "Entwurf bearbeiten" });
   await expect(e.getByRole("table", { name: "Zeilen" }).locator("tbody tr")).toHaveCount(2);
-  await expect(e.getByLabel("Haben Zeile 2")).toHaveValue("108.10");
+  await expect(e.getByLabel("Soll/Haben Zeile 2")).toHaveValue("H");
+  await expect(e.getByLabel("Betrag Zeile 2")).toHaveValue("108.10");
   await expect(e.getByLabel("MWST-Code Zeile 2")).toHaveValue("V81");
   await expect(e.getByLabel("Steuer Zeile 2")).toHaveValue("8.10");
   await expect(e.getByText("ausgeglichen")).toBeVisible();
@@ -191,7 +192,9 @@ test("AK6: Buchung erfassen mit MWST-Code: Steuer gerechnet, «So wird gebucht»
   await expect(so.nth(2)).toContainText("Steuerzeile");
   await e.getByRole("button", { name: "Freigeben" }).click();
   await expect(seite.getByRole("heading", { level: 1 })).toContainText("Beleg");
-  const z = seite.getByRole("table", { name: "Zeilen" }).locator("tbody tr");
+  // gebucht: dieselbe Maske nur lesbar, darunter «So ist gebucht» mit der Steuerzeile
+  await expect(seite.getByLabel("Betrag Zeile 2")).toBeDisabled();
+  const z = seite.getByRole("table", { name: "So ist gebucht" }).locator("tbody tr");
   await expect(z).toHaveCount(3);
   await expect(z.nth(1).locator("td")).toHaveText([/^3411/, "", "100.00", "V81", ""]);
   await expect(z.nth(2).locator("td")).toHaveText([/^2200/, "", "8.10", "Steuerzeile", /Steuer V81/]);

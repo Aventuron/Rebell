@@ -76,7 +76,9 @@ test("AK2: Entwurf aus Claude mit einem Klick freigeben; danach hat er eine Bele
 });
 
 test("AK1: Buchung mit zwei Zeilen nur mit der Tastatur in unter 20 Sekunden", async () => {
-  await page.reload();
+  // Sprint 14: erfasst wird auf «Buchung erfassen einfach», das Journal zeigt nur noch die Buchungen
+  await expect(page.getByRole("form", { name: "Buchung erfassen" })).toHaveCount(0);
+  await menuPunkt("Hauptbuch", "Buchung erfassen einfach");
   await expect(page.getByLabel("Datum")).toBeFocused(); // Fokus steht beim Öffnen im Datum
   const start = Date.now();
   const tippen = (s: string) => page.keyboard.type(s, { delay: 120 }); // gemächliches Tippen, etwa 8 Zeichen pro Sekunde
@@ -91,18 +93,20 @@ test("AK1: Buchung mit zwei Zeilen nur mit der Tastatur in unter 20 Sekunden", a
   await page.keyboard.press("Tab");
   await tippen("120.5");
   await page.keyboard.press("Enter");
-  const z = zeile("Büromaterial Papeterie");
-  await expect(z).toBeVisible();
+  // danach steht der Fokus wieder im Text, das Datum bleibt für die nächste Buchung
+  await expect(page.getByLabel("Betrag")).toHaveValue("");
   const dauer = (Date.now() - start) / 1000;
   console.log(`AK1: Erfassung mit der Tastatur in ${dauer.toFixed(1)} s`);
   expect(dauer).toBeLessThan(20);
+  await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Datum")).toHaveValue("03.12.2026");
+  await menuPunkt("Hauptbuch", "Journal");
+  const z = zeile("Büromaterial Papeterie");
+  await expect(z).toBeVisible();
   await expect(z).toContainText("03.12.2026");
   await expect(z).toContainText("6500");
   await expect(z).toContainText("1020");
   await expect(z).toContainText("120.50");
-  // danach steht der Fokus wieder im Text, das Datum bleibt für die nächste Buchung
-  await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
-  await expect(page.getByLabel("Datum")).toHaveValue("03.12.2026");
   // über die API geprüft: ein Entwurf mit genau zwei Zeilen, Soll = Haben
   const u = new URL(page.url()).pathname.split("/")[2];
   const liste = await (await page.request.get(`/v1/unternehmen/${u}/buchungen?status=entwurf&mitZeilen=true`)).json();
@@ -112,16 +116,20 @@ test("AK1: Buchung mit zwei Zeilen nur mit der Tastatur in unter 20 Sekunden", a
 });
 
 test("Ungültige Eingaben werden in der Zeile gemeldet, nichts wird gespeichert", async () => {
+  await menuPunkt("Hauptbuch", "Buchung erfassen einfach");
   await page.getByLabel("Text", { exact: true }).fill("Falsches Konto");
   await page.getByLabel("Soll").fill("9999");
   await page.getByLabel("Haben").fill("1020");
   await page.getByLabel("Betrag").fill("10");
   await page.keyboard.press("Enter");
   await expect(page.locator("form.erfassung .fehler")).toHaveText(/Soll-Konto 9999 gibt es nicht/);
+  await menuPunkt("Hauptbuch", "Journal");
+  await expect(zeile("Büromaterial Papeterie")).toBeVisible();
   await expect(zeile("Falsches Konto")).toHaveCount(0);
 });
 
 test("F7: Konto mit Pflicht-Kostenstelle verlangt die Kostenstelle schon bei der Erfassung", async () => {
+  await menuPunkt("Hauptbuch", "Buchung erfassen einfach");
   await page.getByLabel("Text", { exact: true }).fill("Miete Dezember");
   await page.getByLabel("Soll").fill("6000");
   await page.getByLabel("Haben").fill("1020");
@@ -131,6 +139,8 @@ test("F7: Konto mit Pflicht-Kostenstelle verlangt die Kostenstelle schon bei der
   // exact: sonst trifft die Suche auch den Stern «Favorit: Kostenstellen» im Menu (Sprint 12)
   await page.getByLabel("Kostenstelle", { exact: true }).fill("100");
   await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Betrag")).toHaveValue("");
+  await menuPunkt("Hauptbuch", "Journal");
   const z = zeile("Miete Dezember");
   await expect(z).toBeVisible();
   await z.getByRole("button", { name: /Freigeben/ }).click();
@@ -141,16 +151,22 @@ test("Entwurf prüfen, ändern und freigeben; Gebuchtes nur stornieren (Gegenbuc
   await zeile("Büromaterial Papeterie").getByRole("link").click();
   await expect(page.getByRole("heading", { name: /Entwurf/ })).toBeVisible();
   // Sammelbuchung: dritte Zeile mit Vorsteuer
-  await page.getByLabel("Soll Zeile 1").fill("111.55");
+  // Sprint 14: ein Entwurf öffnet sich in der erweiterten Maske (Soll/Haben als Auswahl, ein Betrag je Zeile)
+  await page.getByLabel("Betrag Zeile 1").fill("111.55");
   await page.getByRole("button", { name: "Zeile hinzufügen" }).click();
   await page.getByLabel("Konto Zeile 3").fill("1170");
-  await page.getByLabel("Soll Zeile 3").fill("8.95");
+  await expect(page.getByLabel("Soll/Haben Zeile 3")).toHaveValue("S");
+  await page.getByLabel("Betrag Zeile 3").fill("8.95");
   await expect(page.getByText("ausgeglichen")).toBeVisible();
   await page.getByRole("button", { name: "Änderungen speichern" }).click();
   await expect(page.getByRole("button", { name: "Freigeben" })).toBeEnabled();
   await page.getByRole("button", { name: "Freigeben" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Beleg/ })).toContainText("gebucht");
-  await expect(page.getByLabel("Soll Zeile 1")).toHaveCount(0); // Gebuchtes ist nicht mehr bearbeitbar
+  // Gebuchtes zeigt dieselbe Maske, aber nur lesbar
+  await expect(page.getByLabel("Betrag Zeile 1")).toBeDisabled();
+  await expect(page.getByLabel("Betrag Zeile 1")).toHaveValue("111.55");
+  await expect(page.getByRole("button", { name: "Zeile hinzufügen" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Änderungen speichern" })).toHaveCount(0);
   // Protokoll: Reto über die API (die Oberfläche hat keinen eigenen Weg)
   await expect(page.getByRole("table", { name: "Änderungsprotokoll" })).toContainText("Reto Test");
   await expect(page.getByRole("table", { name: "Änderungsprotokoll" })).toContainText("API");
@@ -215,7 +231,7 @@ test("F9: Beleg zur Buchung hochladen, im Archiv sehen, Archiv prüfen", async (
   await zeile("Software-Abo Dezember").getByRole("link").first().click();
   const belege = page.getByRole("region", { name: "Belege" });
   await expect(belege.getByText("Noch kein Beleg verknüpft.")).toBeVisible();
-  await belege.getByLabel(/Beleg hinzufügen/).setInputFiles({ name: "Rechnung Software-Abo.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Testbeleg Software-Abo\n%%EOF\n") });
+  await belege.getByLabel(/Beleg hochladen/).setInputFiles({ name: "Rechnung Software-Abo.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Testbeleg Software-Abo\n%%EOF\n") });
   await expect(belege.getByRole("link", { name: "Rechnung Software-Abo.pdf" })).toBeVisible();
   await expect(belege).toContainText("gesperrt bis 31.12.2036");
 
@@ -256,7 +272,7 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
   const links = page.getByRole("navigation", { name: "Unternehmens-Menu" });
   await expect(links.getByRole("link").first()).toHaveText("Home");
   const erwartet: Record<string, string[]> = {
-    Hauptbuch: ["Journal", "Buchung erfassen"],
+    Hauptbuch: ["Journal", "Buchung erfassen einfach", "Buchung erfassen erweitert"],
     Debitoren: ["Buchung erfassen", "Offene Posten", "Mahnlauf"],
     Kreditoren: ["Buchung erfassen", "Offene Posten"],
     "Bank & Kasse": ["Bankbelege erfassen"],
@@ -302,7 +318,7 @@ test("Sprint 4: Unternehmens-Menu links mit Home und allen Gruppen, Platzhalter,
   await menuPunkt("Debitoren", "Mahnlauf");
   await expect(page.getByRole("heading", { level: 1, name: "Mahnlauf" })).toBeVisible();
   await expect(page.getByRole("main")).toContainText("Platzhalter");
-  await menuPunkt("Hauptbuch", "Buchung erfassen");
+  await menuPunkt("Hauptbuch", "Buchung erfassen einfach");
   await expect(page.getByRole("form", { name: "Buchung erfassen" })).toBeVisible();
 
   const oben = page.getByRole("navigation", { name: "Kunden-Menu" });
