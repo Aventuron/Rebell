@@ -147,7 +147,16 @@ export async function belegLesen(trx: Trx, k: Kontext, belegId: string, zweck: "
 export async function belegeListe(trx: Trx, k: Kontext, unternehmenId: string, f: { buchungId?: string; anzahl?: number } = {}) {
   darfLesen(k, unternehmenId);
   let q = trx.selectFrom("rebell.beleg").select(BELEG_FELDER).where("unternehmen_id", "=", unternehmenId);
-  if (f.buchungId) q = q.where("id", "in", trx.selectFrom("rebell.beleg_buchung").select("beleg_id").where("buchung_id", "=", f.buchungId));
+  if (f.buchungId) {
+    const buchungId = f.buchungId;
+    // Sprint 16: das PDF einer Lieferantenrechnung gehört schon zum Buchungsentwurf; verknüpft (Kette) wird es mit dem Freigeben
+    q = q.where((eb) =>
+      eb.or([
+        eb("id", "in", eb.selectFrom("rebell.beleg_buchung").select("beleg_id").where("buchung_id", "=", buchungId)),
+        eb("id", "in", eb.selectFrom("rebell.lieferantenrechnung").select("beleg_id").where("buchung_id", "=", buchungId).where("beleg_id", "is not", null).$castTo<{ beleg_id: string }>()),
+      ]),
+    );
+  }
   const zeilen = await q.orderBy("eingegangen_am", "desc").limit(Math.min(f.anzahl ?? 200, 500)).execute();
   return ausgeben(trx, zeilen as BelegZeile[]);
 }
