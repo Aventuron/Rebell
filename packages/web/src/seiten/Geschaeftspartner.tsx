@@ -751,7 +751,7 @@ function PartnerFormular({
             <AlertDialog.Content className="dialog hoch oben">
               <AlertDialog.Title>Diesen Geschäftspartner gibt es vielleicht schon</AlertDialog.Title>
               <AlertDialog.Description>
-                {dublette.length === 1 ? "Ein Geschäftspartner hat" : `${dublette.length} Geschäftspartner haben`} den gleichen Namen und Ort:
+                {dublette.length === 1 ? "Ein Geschäftspartner hat" : `${dublette.length} Geschäftspartner haben`} den gleichen Namen und Ort. Ein angelegter Geschäftspartner lässt sich nicht löschen, nur sperren.
               </AlertDialog.Description>
               <div className="rollbereich kurz">
                 <ul aria-label="Geschäftspartner mit gleichem Namen und Ort">
