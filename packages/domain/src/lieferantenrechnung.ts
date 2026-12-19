@@ -435,11 +435,22 @@ export function lieferantVergleichen(
 /** N3: Passt der gelesene Rechnungsempfänger zum eigenen Unternehmen? (Name kommt im Empfänger vor; «c/o» zählt nicht) */
 export function empfaengerPasst(empfaenger: string, unternehmenName: string): boolean {
   const e = schreibweise(empfaenger);
-  // die Rechtsform am Schluss des Namens lassen Lieferanten oft weg
-  const u = schreibweise(unternehmenName).replace(/ (ag|gmbh|sa|s[aà]rl|sagl|kig|kmg|genossenschaft|verein|stiftung)$/, "");
-  if (!u || !e.includes(u)) return false;
+  const u = schreibweise(unternehmenName);
+  if (!u) return false;
+  let stelle = e.indexOf(u);
+  if (stelle === -1) {
+    // Die Rechtsform am Schluss lassen Lieferanten oft weg. Dann muss der Name für sich stehen (Ende, Komma, Zeilenwechsel
+    // oder Ziffer danach), damit «Alpaca Finance GmbH» nicht als «Alpaca AG» durchgeht.
+    const kurz = u.replace(/ (ag|gmbh|sa|s[aà]rl|sagl|kig|kmg|genossenschaft|verein|stiftung)$/, "");
+    if (kurz === u) return false;
+    const roh = empfaenger.toLowerCase().replace(/[ \t]+/g, " ");
+    const muster = new RegExp(`(^|[^a-zäöüéèà0-9])${kurz.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} ?($|[,;\n\r]|\\d)`);
+    const treffer = muster.exec(roh);
+    if (!treffer) return false;
+    stelle = schreibweise(roh.slice(0, treffer.index + treffer[1]!.length)).length;
+  }
   const co = e.search(/\bc\/o\b|\bp\.?\s?a\.?\b|\bz\.?\s?hd?\b/);
-  return co === -1 || e.indexOf(u) < co;
+  return co === -1 || stelle < co;
 }
 
 // ---------------------------------------------------------------------------

@@ -62,6 +62,13 @@ Jeder Fehler der API und der MCP-Werkzeuge trägt einen fachlichen Code (REST: F
 | doppelt | 409 | Nummer oder Kürzel gibt es schon | Andere Nummer bzw. anderes Kürzel wählen. |
 | nicht_gefunden | 404 | Datensatz unbekannt oder nicht sichtbar | ID prüfen. Hinweis: aus Datenschutzgründen ist «fremd» und «gibt es nicht» bewusst nicht unterscheidbar. |
 | ungueltige_eingabe | 400 | Formatfehler | Feld laut OpenAPI-Beschreibung prüfen. |
+| beleg_kein_pdf | 422 | Rechnung ist kein PDF, beschädigt, mit Passwort geschützt, grösser als 10 MB oder länger als 20 Seiten | Als PDF ohne Passwort hochladen; grosse Scans mit tieferer Auflösung neu erzeugen. |
+| rechnung_doppelt | 409 | Diese Rechnungsnummer ist bei diesem Lieferanten schon erfasst | Die bestehende Rechnung öffnen (die Maske verweist darauf). Ist es wirklich eine andere Rechnung, die Nummer prüfen. |
+| rechnung_unvollstaendig | 422 | Lieferant, Rechnungsnummer, Datum oder eine Zeile (Gegenkonto, Netto, Brutto) fehlt | Die genannte Angabe ergänzen. |
+| rechnung_fremdwaehrung | 422 | Rechnung nicht in CHF | Buchen in Fremdwährung gibt es noch nicht. Die Rechnung bleibt in der Liste. |
+| rechnung_wird_gelesen | 409 | Die Rechnung wird gerade gelesen | Warten, bis der Status wechselt (in der Regel unter einer Minute). |
+| rechnung_abgeschlossen | 409 | Die Rechnung ist erfasst oder verworfen | Änderungen an der Buchung im Entwurf vornehmen; Gebuchtes stornieren. |
+| ki_auslesen_aus | 409 | «Rechnungen durch KI auslesen» ist ausgeschaltet | Der Inhaber schaltet es unter Einstellungen › Unternehmen ein. |
 
 ## Häufige Fälle
 
@@ -239,3 +246,21 @@ Der Support-Agent gibt keine Auskunft darüber, ob eine E-Mail-Adresse registrie
 | «Ich habe einen Beleg versehentlich gelöst.» | «Lösen» fragt seit Sprint 14 zuerst nach | Mit «Bestehenden Beleg verknüpfen» wieder verknüpfen. Lösen und Verknüpfen stehen in der Prüfwert-Kette. |
 
 Die Prüfungen der Masken (MWST-Code erlaubt, verlangt, am Datum gültig; Kostenstelle Pflicht oder nicht erlaubt; gesperrtes Konto) laufen in der Oberfläche vor dem Speichern. Die API speichert einen Entwurf wie bisher auch ohne diese Angaben und prüft MWST «Ja/Nein» und die Kostenstelle beim Freigeben. Ein Entwurf aus Claude oder der API kann darum erst beim Freigeben abgelehnt werden.
+
+## Lieferantenrechnungen (Sprint 16)
+
+| Frage | Ursache | Antwort |
+| --- | --- | --- |
+| «Rebell liest meine Rechnung nicht aus, die Maske ist fast leer.» | «Rechnungen durch KI auslesen» ist ausgeschaltet (Vorgabe) | Der Inhaber schaltet es unter «Einstellungen › Unternehmen» ein. Ohne Schalter liest Rebell nur den QR-Code. Danach in der Eingangsliste «Nochmals lesen». |
+| «Wohin gehen meine Rechnungen?» | Datenschutz | Nur mit eingeschaltetem Schalter geht das PDF an die Anthropic API in den USA, sonst nirgendwohin. Der QR-Code wird auf dem Server von Rebell gelesen. Das PDF liegt im Belegarchiv. |
+| «Die Rechnung steht auf Fehler.» | PDF nicht lesbar, keine Rechnung erkannt (z. B. Offerte), Modell nicht erreichbar oder Monatslimit erreicht | Der Grund steht in der Liste. «Nochmals lesen» startet neu; sonst «Rechnung ohne PDF erfassen» oder die Maske von Hand füllen. «Monatslimit erreicht» an den Betrieb melden. |
+| «Die Rechnung bleibt auf wird gelesen.» | Der Dienst wurde während des Lesens neu gestartet | Nach dem Neustart steht sie auf «Fehler»; «Nochmals lesen». |
+| «Ein Wert ist falsch gelesen.» | Die Agents können sich irren, vor allem bei Scans | Den Wert in der Maske überschreiben. Die Confidence zeigt, wo genaues Hinsehen nötig ist; «Tief» heisst, eine Prüfung hat widersprochen. Der gelesene Wert bleibt unter «Alle gelesenen Werte» sichtbar. |
+| «Was heisst Sehr hoch?» | Confidence | Der Wert ist zusätzlich bestätigt: Prüfziffer von IBAN oder UID, QR-Code, Summe (Netto plus MWST gleich Brutto) oder Übereinstimmung mit den Stammdaten. Der Agent allein vergibt höchstens «Hoch». |
+| «Lieferant nicht erkannt, obwohl er in den Stammdaten steht.» | Weder UID oder MWST-Nummer noch IBAN noch Name und PLZ stimmen überein, oder der Partner hat die Rolle «Lieferant» nicht | Lieferant in der Maske wählen. Danach schlägt Rebell vor, die Stammdaten zu ergänzen (z. B. die UID). |
+| «Rebell warnt vor einer neuen IBAN.» | Die IBAN der Rechnung ist beim Lieferanten nicht erfasst | Beim Lieferanten über einen bekannten Kanal nachfragen (nicht über die Angaben auf der Rechnung). Erst dann mit dem Haken übernehmen. Über Claude oder einen API-Schlüssel geht das nicht. |
+| «Die Fundstelle wird nicht markiert.» | Gescanntes PDF ohne Text, oder der Wortlaut steht anders im PDF | Rebell zeigt dann Seite und Wortlaut unter dem PDF. |
+| «Zeilen brutto weicht ab.» | Die Steuer wird je Zeile gerechnet; bei Positionen als Zeilen können Rappen abweichen | Den MWST-Betrag einer Zeile anpassen, bis die Summe stimmt, oder «Eine Zeile je MWST-Satz» wählen. Speichern geht auch mit Abweichung. |
+| «Der MWST-Code ist leer.» | Zum Satz der Rechnung passen mehrere Vorsteuer-Codes | Gegenkonto wählen (dessen MWST-Code wird übernommen) oder den Code selbst wählen. |
+| «Ich habe den Entwurf gelöscht, wo ist die Rechnung?» | Löschen des Buchungsentwurfs | Sie steht wieder als «bereit zur Prüfung» in der Eingangsliste. |
+| «Ich kann eine erfasste Rechnung nicht ändern.» | Erfasste Rechnungen sind fest | Die Buchung im Entwurf ändern; Gebuchtes stornieren. Die Rechnungsnummer bleibt nach einem Storno belegt. |

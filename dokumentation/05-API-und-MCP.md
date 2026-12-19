@@ -40,6 +40,7 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 | Journal | `…/buchungen`, `…/buchungen/{id}`, `…/{id}/buchen`, `…/{id}/stornieren`, `…/{id}/protokoll` | Entwurf anlegen, ändern, löschen; buchen; stornieren; Protokoll lesen |
 | Berichte | `…/berichte/saldenliste`, `…/berichte/bilanz`, `…/berichte/erfolgsrechnung`, `…/berichte/kontoauszug` | Als JSON, CSV oder PDF; Bilanz nach OR Art. 959a, Erfolgsrechnung nach OR Art. 959b. Kontoauszug (seit Sprint 15): `konto` (Kontonummer) und `bis` nötig, `von` freiwillig (sonst Beginn des Geschäftsjahres, in dem `bis` liegt); liefert Anfangssaldo, je Buchungszeile Datum, Belegnummer, Text, Gegenkonto (`null` bei mehreren Gegenkonten), MWST-Code, Kostenstelle, Soll, Haben und laufenden Saldo (Soll minus Haben), die Kennzeichen `storniert` und `storno`, dazu Umsatz und Endsaldo. Nur gebuchte Buchungen; unbekanntes Konto ergibt 404 |
 | Belege | `…/belege`, `…/belege/{id}`, `…/belege/{id}/inhalt`, `…/belege/{id}/buchungen/{buchungId}` | Hochladen (PDF, JPEG, PNG, höchstens 20 MB), auflisten, Angaben und Original lesen, mit Buchung verknüpfen oder lösen |
+| Lieferantenrechnungen | `…/lieferantenrechnungen`, `…/lieferantenrechnungen/{id}`, `…/{id}/erfassen`, `…/{id}/nochmals-lesen`, `…/{id}/verwerfen`, `…/{id}/stammdaten` | Seit Sprint 16. PDF hochladen (`Content-Type: application/pdf`, höchstens 10 MB und 20 Seiten, `?dateiname=`), ein archiviertes PDF aufnehmen (`{"belegId"}`) oder eine leere Maske anlegen (`{}`); Eingangsliste (`status`, `mitVerworfenen`); einzelne Rechnung mit Maske, allen Lesungen, Abgleich, Warnungen und Kontierungsvorschlägen; Maske ändern (`PATCH`); erfassen (legt den Buchungsentwurf an); nochmals lesen; verwerfen; Stammdaten des Lieferanten aus der Rechnung aktualisieren (nur Personen) |
 | Archiv | `archiv/pruefung` | Prüfwert-Kette nachrechnen, das Siegel jedes Glieds prüfen, Glieder und Belege mit dem gesperrten Speicher vergleichen |
 | Datenübernahme | `…/uebernahme/vorschau`, `…/uebernahme` | Banana-Export lesen und Zuordnung vorschlagen; Kontenplan und Saldovorträge übernehmen |
 
@@ -55,7 +56,7 @@ REST schreibt und liest, GraphQL liest nur, MCP bietet dieselben Funktionen als 
 
 ## GraphQL (nur lesend)
 
-Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer, `kostenstellenAktiv`, `debitorenAktiv`, `kreditorenAktiv`), `profil` (mit `ansicht` und `dichte`), `konten` (mit `mwst`, `kostenstelle`, `mwstCodeId`, `bebucht`, `systemkonto`, `sammelkonto`, `sammelkontoStandard`), `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll; je Zeile `mwstCode`, `mwstBetrag`, `mwstGerechnet`, `erfassterBetrag`, `mwstBezugZeile`), `mwstCodes` (Steuercodes mit Satz, Typ, Betragsart, beiden Konten, Ziffern, Gültigkeit, `verwendet`), `kostenstellen` (mit `gueltigVon`, `gueltigBis`, `bebucht`), `zahlungsbedingungen`, `geschaeftspartner` (mit `nummer`, `art`, `anzeigename`, Adresse mit `hausnummer`, `email`, `telefon`, `website`, `bemerkung`, `aktiv`, `bebucht`, `sammelkontoKunde`, `sammelkontoLieferant`, `kontaktpersonen`; das frühere Feld `zentral` gibt es nicht mehr), `saldenliste`, `bilanz`, `erfolgsrechnung`, `kontoauszug` (ein Konto, `von` freiwillig; gleiche Angaben wie REST).
+Endpunkt `/v1/graphql`, Abfragetiefe auf 7 begrenzt. Abfragen: `unternehmen` (mit Rechtsform, Adresse, UID, MWST-Nummer, `kostenstellenAktiv`, `debitorenAktiv`, `kreditorenAktiv`), `profil` (mit `ansicht` und `dichte`), `konten` (mit `mwst`, `kostenstelle`, `mwstCodeId`, `bebucht`, `systemkonto`, `sammelkonto`, `sammelkontoStandard`), `saldo`, `buchungen` (seitenweise), `buchung` (mit Zeilen und Protokoll; je Zeile `mwstCode`, `mwstBetrag`, `mwstGerechnet`, `erfassterBetrag`, `mwstBezugZeile`), `mwstCodes` (Steuercodes mit Satz, Typ, Betragsart, beiden Konten, Ziffern, Gültigkeit, `verwendet`), `kostenstellen` (mit `gueltigVon`, `gueltigBis`, `bebucht`), `zahlungsbedingungen`, `geschaeftspartner` (mit `nummer`, `art`, `anzeigename`, Adresse mit `hausnummer`, `email`, `telefon`, `website`, `bemerkung`, `aktiv`, `bebucht`, `sammelkontoKunde`, `sammelkontoLieferant`, `kontaktpersonen`; das frühere Feld `zentral` gibt es nicht mehr), `saldenliste`, `bilanz`, `erfolgsrechnung`, `kontoauszug` (ein Konto, `von` freiwillig; gleiche Angaben wie REST). Seit Sprint 16: `lieferantenrechnungen` (nach Status) und `lieferantenrechnung` (mit Lesungen und Zeilen).
 
 ## MCP-Werkzeuge
 
@@ -97,8 +98,23 @@ Endpunkt `/mcp` (Streamable HTTP), Anmeldung über OAuth 2.1 mit den Rechten `re
 | `beleg_hochladen` | Beleg archivieren | Schreibt |
 | `beleg_verknuepfen` | Beleg mit Buchung verknüpfen oder lösen | Schreibt |
 | `archiv_pruefen` | Prüfwert-Kette, Siegel jedes Glieds, Glieder und Belege im gesperrten Speicher prüfen | Liest |
+| `lieferantenrechnung_hochladen` | Lieferantenrechnung als PDF hochladen; Rebell liest sie im Hintergrund | Schreibt |
+| `lieferantenrechnungen_auflisten` | Eingangsliste nach Status | Liest |
+| `lieferantenrechnung_abrufen` | Eine Rechnung mit Maske, Lesungen (Confidence, Fundstelle), Abgleich und Warnungen | Liest |
+| `lieferantenrechnung_erfassen` | Maske ergänzen und Rechnung erfassen (legt den Buchungsentwurf an); mit `nurSpeichern` nur die Maske speichern | Schreibt |
+| `lieferantenrechnung_verwerfen` | Rechnung aus der Eingangsliste nehmen; der Beleg bleibt im Archiv | Schreibt |
 | `uebernahme_vorschau` | Banana-Export prüfen | Liest |
 | `uebernahme_ausfuehren` | Kontenplan und Saldovorträge übernehmen | Schreibt |
+
+## Regeln zu Lieferantenrechnungen (seit Sprint 16)
+
+- **Ablauf:** Hochladen antwortet sofort mit Status `wird_gelesen` (201). Das Lesen läuft im Hintergrund; danach steht die Rechnung auf `bereit` oder `fehler` (mit Grund im Feld `fehler`). Dasselbe PDF nochmals ergibt 200 mit `bereitsVorhanden` und keinen zweiten Eintrag.
+- **Schalter:** Die Atomic-Agents lesen nur, wenn beim Unternehmen `ki_auslesen_aktiv` gesetzt ist (`PATCH unternehmen/{id}` mit `kiAuslesenAktiv`, nur Inhaber; nicht über MCP). Ohne Schalter liest Rebell nur den QR-Code per Programm.
+- **Lesungen:** Jede Lesung nennt `feld`, `wert`, `wortlaut`, `seite`, `quelle` (`agent`, `qr`, `gerechnet`), `agent`, `confidenceAgent` und `confidence` (nach den Prüfungen von Rebell; `sehr_hoch` nur mit Bestätigung durch Prüfziffer, QR-Code, Summe oder Stammdaten) sowie `grund`. Ein ausgefallener Agent ergibt `nichtGelesen`, nie einen Wert.
+- **Erfassen:** verlangt Lieferant, Rechnungsnummer, Rechnungsdatum und vollständige Zeilen (Gegenkonto, Netto, Brutto). Abgelehnt werden `rechnung_doppelt` (gleiche Rechnungsnummer beim gleichen Lieferanten), `rechnung_fremdwaehrung` (nur CHF), `rechnung_unvollstaendig`, `rechnung_wird_gelesen` und `rechnung_abgeschlossen`. Warnungen (UID, MWST-ID, Zahlungsbedingung, Summe, Rechnungsempfänger) verhindern das Erfassen nicht.
+- **Buchung:** Erfassen legt einen Buchungsentwurf an (Aufwand und Vorsteuer an das Sammelkonto Kreditoren des Lieferanten; bei einer Gutschrift umgekehrt). Gebucht wird wie jeder Entwurf mit `…/buchungen/{id}/buchen`.
+- **Nur Personen:** Stammdaten aus der Rechnung aktualisieren (`…/stammdaten`) und eine IBAN anlegen können nur angemeldete Personen, kein API-Schlüssel und kein Agent (`nur_mensch`).
+- **Rechte:** Hochladen, ändern, erfassen und verwerfen dürfen Inhaber und Buchhalter; die Rolle «lesend» liest.
 
 ## Regeln zu Unternehmen und Profil
 

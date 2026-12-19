@@ -5,7 +5,7 @@ titel: Einstellungen
 adresse: /u/$u/einstellungen
 menu: Einstellungen › Unternehmen
 bausteine: [rahmen]
-stand: Sprint 12
+stand: Sprint 16
 ---
 
 # Einstellungen des Unternehmens
@@ -89,6 +89,12 @@ Angehakt: Im Menu links erscheint der Bereich «Debitoren», und jeder Kunde erh
 **Kreditoren aktivieren** (Kästchen)
 
 Angehakt: Im Menu links erscheint der Bereich «Kreditoren», und jeder Lieferant erhält ein Sammelkonto Kreditoren (ohne Angabe das Standard-Sammelkonto). Ohne Haken ist der Bereich ausgeblendet, Lieferanten brauchen kein Sammelkonto, und eine Buchung auf ein Sammelkonto Kreditoren ist nicht erlaubt. Anhaken kannst du erst, wenn im Kontenplan mindestens ein Sammelkonto Kreditoren definiert ist.
+
+## einstellungen-unternehmen.ki-auslesen
+
+**Rechnungen durch KI auslesen** (Kästchen)
+
+Angehakt: Rebell liest hochgeladene Lieferantenrechnungen mit KI aus (Lieferant, Rechnungsnummer, Beträge, Positionen) und füllt die Maske vor. Dafür geht jedes hochgeladene PDF an die Anthropic API in den USA. Ohne Haken verlässt keine Rechnung Rebell; gelesen wird dann nur der QR-Code der QR-Rechnung, und du erfasst den Rest von Hand. Nur der Inhaber kann das Kästchen ändern. Die Vorgabe ist aus.
 
 ## einstellungen-unternehmen.speichern
 

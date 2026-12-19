@@ -80,6 +80,16 @@ Gespeichert wird jede Buchung als Kopf mit mindestens zwei Zeilen; damit sind au
 
 **Sofortige Versiegelung.** Die Datenbank bildet jedes Glied selbst (Trigger). Vor dem Abschluss der Transaktion signiert die API das Glied (Mandant, Nummer, Prüfwert, Zeitpunkt der Versiegelung) mit Ed25519 und legt es als Objekt `<Mandant>/kette/<Nummer>-<Prüfwert>.json` im Speicher mit Objektsperre ab; der Anker hält Signatur und Ablageort fest. Fehlt der Anker, verweigert die Datenbank den Abschluss (`versiegelung_fehler`): ohne Siegel kein Glied, kein Beleg, kein Abruf. Die Sperrfrist der Glieder ist dieselbe wie bei Belegen (10 Jahre ab Ende des Geschäftsjahres des Eintrags).
 
+## Lieferantenrechnungen (seit Sprint 16)
+
+| Tabelle | Wichtige Angaben | Regeln |
+| --- | --- | --- |
+| `lieferantenrechnung` | Status (`wird_gelesen`, `bereit`, `erfasst`, `verworfen`, `fehler`), Beleg (das PDF), Lauf des Lesens, Grund eines Fehlers; Maske: Lieferant, Typ (Rechnung, Gutschrift), Kopftext, Rechnungsnummer, Rechnungsreferenz, Rechnungsdatum, Buchungsdatum, Währung, Netto, Brutto, Zahlungsbedingung, fällig am, IBAN, IBAN-Referenz, Kontierungszeilen; Buchung, erfasst von und am | Gleiche Rechnungsnummer beim gleichen Lieferanten nur einmal (eindeutiger Index, verworfene ausgenommen); ein Beleg gehört zu höchstens einer nicht verworfenen Rechnung; eine erfasste oder verworfene Rechnung ist nicht mehr änderbar; wird der Buchungsentwurf gelöscht, ist die Rechnung wieder `bereit`; beim Freigeben der Buchung wird das PDF in der Prüfwert-Kette mit ihr verknüpft |
+| `rechnung_lesung` | Je gelesenem Wert: Rechnung, Lauf, Feld, Position (bei Positionsfeldern), laufende Nummer (bei mehreren IBAN oder MWST-Sätzen), Wert, Wortlaut, Seite, Quelle (`agent`, `qr`, `gerechnet`), Agent, Confidence des Agents, Confidence nach den Prüfungen von Rebell, Grund, «nicht gelesen», Verweis auf den Modellaufruf | Nur anlegen und lesen; Änderungen in der Maske überschreiben die Lesungen nicht; bei «Nochmals lesen» bleiben die Lesungen früherer Läufe erhalten |
+| `unternehmen.ki_auslesen_aktiv` | Schalter «Rechnungen durch KI auslesen» | Vorgabe aus; nur der Inhaber ändert ihn |
+
+Die Funktion `rebell.rechnungen_lesen_abgebrochen()` setzt nach einem Neustart des Dienstes Rechnungen, die noch auf `wird_gelesen` stehen, auf `fehler`.
+
 ## Protokolle
 
 | Tabelle | Wichtige Angaben | Regeln |

@@ -366,6 +366,9 @@ describe("Sprint 16, N3: Rechnungsempfänger", () => {
   });
   it("ein anderes Unternehmen oder eine Person «c/o»: passt nicht", () => {
     expect(empfaengerPasst("Alpaca Finance GmbH", "ProcessOne AG")).toBe(false);
+    // ohne Rechtsform muss der Name für sich stehen
+    expect(empfaengerPasst("Alpaca Finance GmbH, Dietlikon", "Alpaca AG")).toBe(false);
+    expect(empfaengerPasst("Alpaca, Neue Winterthurerstrasse 30a", "Alpaca AG")).toBe(true);
     expect(empfaengerPasst("Reto Muster c/o ProcessOne AG", "ProcessOne AG")).toBe(false);
     expect(empfaengerPasst("ProcessOne AG c/o Treuhand Muster", "ProcessOne AG")).toBe(true);
   });

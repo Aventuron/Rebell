@@ -56,6 +56,7 @@ Claude arbeitet immer mit deinen Rechten: es sieht nur die Unternehmen, für die
 | Kostenstellen auflisten, anlegen, ändern, sperren, aktivieren, löschen, mehrere auf einmal | Kostenstellen des Unternehmens mit Gültigkeit (Pflege nur als Inhaber) |
 | Zahlungsbedingungen auflisten, Zahlungsbedingung anlegen | Zahlungsfrist, Skonto (bis zwei Stufen) und Raten |
 | Geschäftspartner suchen, anlegen, ändern, mehrere auf einmal ändern | Kunden und Lieferanten mit Partnernummer, Adresse, Kontaktangaben, Kontaktpersonen und UID (sperren, aktivieren und eine IBAN erfassen kann nur ein Mensch in Rebell) |
+| Lieferantenrechnung hochladen, auflisten, abrufen, erfassen, verwerfen | Rechnungen von Lieferanten als PDF einlesen und als Buchungsentwurf erfassen, z. B. «Lies diese Rechnung ein und zeig mir, was du gefunden hast» |
 | Belege auflisten, Beleg archivieren, Beleg verknüpfen | Belege (PDF, Foto) unveränderbar archivieren und mit Buchungen verknüpfen |
 | Archiv prüfen | Prüft, ob am Archiv etwas verändert wurde |
 | Bericht abrufen | Bilanz, Erfolgsrechnung, Saldenliste oder Kontoauszug, z. B. «Wie sieht die Bilanz per 31.12. aus?» oder «Zeig mir alle Buchungen auf dem Bankkonto im März» |
@@ -150,6 +151,23 @@ Dasselbe geht mit Claude: «Suche den Geschäftspartner Keller», «Lege die Gar
 Jeder Partner gehört zu genau einem Unternehmen. Führst du mehrere Unternehmen, legst du einen Partner in jedem Unternehmen an, das ihn braucht.
 
 **Menu:** Rebell zeigt im Menu nur, was dein Unternehmen führt. «Debitoren» und «Kreditoren» erscheinen, wenn sie aktiviert sind; «Mehrwertsteuer» und «Stammdaten › Mehrwertsteuer», wenn das Unternehmen MWST-pflichtig ist; «Stammdaten › Kostenstellen», wenn die Kostenstellen aktiviert sind. Alles stellst du unter «Einstellungen › Unternehmen» ein.
+
+## 4d. Lieferantenrechnungen erfassen
+
+Unter «Kreditoren › Buchung erfassen» erfasst du die Rechnungen deiner Lieferanten. Der Bereich «Kreditoren» erscheint, wenn er unter «Einstellungen › Unternehmen» aktiviert ist.
+
+- **Hochladen:** Ziehe ein oder mehrere PDF auf die Seite oder wähle sie mit «Rechnungen hochladen». Je PDF eine Rechnung, höchstens 10 MB und 20 Seiten. Jedes PDF liegt sofort unveränderbar im Belegarchiv.
+- **Eingangsliste:** Jede Rechnung hat einen Status: «wird gelesen», «bereit zur Prüfung», «erfasst» oder «Fehler» (mit Grund und «Nochmals lesen»). Du musst nicht warten; die Liste führt sich selbst nach.
+- **Auslesen durch KI:** Wenn der Inhaber unter «Einstellungen › Unternehmen» das Kästchen «Rechnungen durch KI auslesen» anhakt, liest Rebell jede Rechnung aus: Lieferant, Rechnungsnummer, Datum, Beträge, MWST-Sätze, Zahlungsbedingung, IBAN und die Positionen. Dafür geht das PDF an die Anthropic API in den USA. Ohne Haken liest Rebell nur den QR-Code der QR-Rechnung (IBAN, Referenz, Betrag) auf dem eigenen Server, und du erfasst den Rest von Hand.
+- **Prüfen:** Ein Klick auf die Rechnung öffnet die Maske, rechts daneben das PDF. Neben jedem gelesenen Feld steht, wie sicher der Wert ist (Tief, Mittel, Hoch, Sehr hoch). Klickst du in ein Feld, markiert Rebell die Stelle auf der Rechnung. «Sehr hoch» heisst: der Wert ist zusätzlich bestätigt, z. B. durch den QR-Code, die Prüfziffer oder deine Stammdaten.
+- **Abgleich mit den Stammdaten:** Rebell erkennt den Lieferanten über UID oder MWST-Nummer, sonst über die IBAN, sonst über Name und PLZ. Ist er unbekannt, legst du ihn mit «Lieferant anlegen» mit den gelesenen Werten an. Weichen Adresse oder Name von den Stammdaten ab, schlägt Rebell vor, sie zu aktualisieren; du wählst je Feld.
+- **Neue IBAN:** Steht auf der Rechnung eine IBAN, die beim Lieferanten nicht erfasst ist, warnt Rebell. Prüfe sie beim Lieferanten nach, bevor du sie übernimmst: Eine geänderte IBAN ist ein häufiges Betrugsmuster. Übernommen wird sie nur mit deinem ausdrücklichen Haken.
+- **Kontierung:** Rebell schlägt eine Zeile je MWST-Satz vor; mit «Rechnungspositionen als Zeilen» wird jede Position eine Zeile. Das Gegenkonto wählst du. Du gibst Netto oder Brutto ein, den Rest rechnet Rebell.
+- **Speichern:** «Als Entwurf speichern» legt die Rechnung und einen Buchungsentwurf an (Aufwand und Vorsteuer an Kreditoren). Gebucht ist er erst, wenn du ihn freigibst. Dieselbe Rechnungsnummer beim selben Lieferanten nimmt Rebell kein zweites Mal an.
+- **Fremdwährung:** Rechnungen in EUR oder USD liest Rebell, buchen lassen sie sich noch nicht.
+- **Verwerfen:** nimmt eine Rechnung aus der Liste. Das PDF bleibt im Belegarchiv.
+
+Alle gelesenen Werte bleiben gespeichert, auch die, die die Maske nicht braucht («Alle gelesenen Werte»).
 
 ## 5. API für Entwickler
 
