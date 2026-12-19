@@ -79,7 +79,7 @@ describe("F7 AK1: UID und IBAN mit Prüfziffer, auch in der Datenbank", () => {
     const p = await rebell.als(inhaber, "api", (trx, k) =>
       partnerAnlegen(trx, k, u1, { name: "Papeterie Muster AG", uid: "che116281710", lieferant: true, iban: "CH93 0076 2011 6238 5295 7", ort: "Bern" }),
     );
-    expect(p).toMatchObject({ uid: "CHE-116.281.710", iban: "CH9300762011623852957", lieferant: true, kunde: false, zentral: false });
+    expect(p).toMatchObject({ uid: "CHE-116.281.710", iban: "CH9300762011623852957", lieferant: true, kunde: false });
     expect(await fehlerCode(rebell.als(inhaber, "api", (trx, k) => partnerAnlegen(trx, k, u1, { name: "X", uid: "CHE-116.281.711", kunde: true })))).toBe("uid_ungueltig");
     expect(await fehlerCode(rebell.als(inhaber, "api", (trx, k) => partnerAnlegen(trx, k, u1, { name: "X", kunde: true, iban: "CH93 0076 2011 6238 5295 8" })))).toBe("iban_ungueltig");
   });
@@ -228,24 +228,16 @@ describe("F7 AK2: Pflicht-Kostenstelle von der Datenbank erzwungen", () => {
   });
 });
 
-describe("F7 Geschäftspartner: zentral oder dezentral (Entscheid Reto, analog SAP)", () => {
-  it("dezentral: Partner gehört dem Unternehmen; in einem anderen Unternehmen nicht verwendbar", async () => {
+describe("F7 Geschäftspartner: nur je Unternehmen (Entscheid Reto, 19.12.2026)", () => {
+  it("ein Partner gehört genau einem Unternehmen; ein anderes Unternehmen sieht und verwendet ihn nicht", async () => {
     const p = await rebell.als(inhaber, "api", (trx, k) => partnerAnlegen(trx, k, u1, { name: "Nur Eins AG", kunde: true }));
-    expect(p.zentral).toBe(false);
-    expect(await fehlerCode(rebell.als(inhaber, "api", (trx, k) => partnerAnlegen(trx, k, u2, { partnerId: p.id, kunde: true })))).toBe("bezug_fremd");
-  });
-
-  it("zentral: einmal anlegen, in mehreren Unternehmen mit eigener Rolle verwenden", async () => {
-    await rebell.als(inhaber, "api", (trx, k) => trx.updateTable("rebell.mandant").set({ partner_fuehrung: "zentral" }).where("id", "=", k.mandantId).execute());
-    const p = await rebell.als(inhaber, "api", (trx, k) => partnerAnlegen(trx, k, u1, { name: "Gemeinsam GmbH", kunde: true }));
-    expect(p.zentral).toBe(true);
-    const in2 = await rebell.als(inhaber, "api", (trx, k) => partnerAnlegen(trx, k, u2, { partnerId: p.id, lieferant: true }));
-    expect(in2).toMatchObject({ id: p.id, kunde: false, lieferant: true });
-    // Name ändern gilt überall, Rolle bleibt pro Unternehmen
-    await rebell.als(inhaber, "api", (trx, k) => partnerAendern(trx, k, u2, p.id, { name: "Gemeinsam AG", aktiv: false }));
-    const in1 = (await rebell.als(inhaber, "api", (trx, k) => partnerListe(trx, k, u1, { suche: "Gemeinsam" })))[0]!;
-    expect(in1).toMatchObject({ name: "Gemeinsam AG", kunde: true, aktiv: true });
-    await rebell.als(inhaber, "api", (trx, k) => trx.updateTable("rebell.mandant").set({ partner_fuehrung: "dezentral" }).where("id", "=", k.mandantId).execute());
+    expect(await rebell.als(inhaber, "api", (trx, k) => partnerListe(trx, k, u2, { suche: "Nur Eins" }))).toEqual([]);
+    expect(await fehlerCode(rebell.als(inhaber, "api", (trx, k) => partnerAendern(trx, k, u2, p.id, { name: "Anders AG" })))).toBe("nicht_gefunden");
+    const rolle = rebell.als(inhaber, "api", (trx, k) =>
+      sql`insert into rebell.geschaeftspartner_rolle (mandant_id, unternehmen_id, partner_id, kunde) values (${k.mandantId}, ${u2}, ${p.id}, true)`.execute(trx));
+    expect(await fehlerCode(rolle)).not.toBe("kein Fehler");
+    const ohneUnternehmen = rebell.als(inhaber, "api", (trx, k) => sql`insert into rebell.geschaeftspartner (mandant_id, name) values (${k.mandantId}, 'Zentral AG')`.execute(trx));
+    expect(await fehlerCode(ohneUnternehmen)).not.toBe("kein Fehler");
   });
 
   it("Mandantentrennung: ein fremder Mandant sieht keine Partner und Kostenstellen", async () => {
